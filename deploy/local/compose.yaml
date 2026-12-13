@@ -1,0 +1,62 @@
+name: memini-local
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: brain
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?initialize local configuration}
+      INDEXER_PASSWORD: ${INDEXER_PASSWORD:?required}
+      REST_PASSWORD: ${REST_PASSWORD:?required}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database.sql:/docker-entrypoint-initdb.d/10-brain.sql:ro
+      - ../../src/secondbrain/sql/schema.sql:/brain/schema.sql:ro
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "brain"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  rest:
+    image: postgrest/postgrest:v16.7
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PGRST_DB_URI: postgresql://authenticator:${REST_PASSWORD}@db:5432/brain
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: brain_anon
+      PGRST_JWT_SECRET: ${REST_JWT_SECRET:?required}
+      PGRST_JWT_AUD: brain-local-postgrest
+      PGRST_DB_MAX_ROWS: "100"
+    ports:
+      - "127.0.0.1:53000:3000"
+
+  auth:
+    image: quay.io/keycloak/keycloak:26.8.2
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: brain_auth
+      KC_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: brain-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:?required}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: ${AUTH_ORIGIN:?required}
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      - ./.runtime/brain-realm.json:/opt/keycloak/data/import/brain-realm.json:ro
+    ports:
+      - "127.0.0.1:51808:8080"
+
+volumes:
+  pgdata:

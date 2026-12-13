@@ -1,0 +1,325 @@
+"""Maintain the wiki and resume pending evidence from the Git checkpoint."""
+from __future__ import annotations
+
+import argparse
+import copy
+import fcntl
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+from contextlib import closing, contextmanager, nullcontext
+from pathlib import Path
+
+from . import telemetry
+from .dreamer_inputs import (
+    collect_evidence, collect_requests, context_pages, evidence_units, raw_paths, scheduled_batch_size,
+)
+from .dreamer_model import call_model
+from .dreamer_policy import FORGET, REDIRECTS, STATE, expand_forget, markdown, packed, render, classification_catalog
+from .dreamer_projects import expand_project_targets, model_actions
+from .dreamer_semantic import SemanticCandidates
+from .project_reader import ProjectReader
+from .dreamer_publish import ProposalRejected, apply_actions, refresh_navigation, resolve_redirect
+from .gitstore import Conflict, GitError, GitStore
+from .raw_layout import raw_path_aliases
+
+
+def read_record(repo, revision, files, path, empty):
+    if path not in files:
+        return copy.deepcopy(empty)
+    value = json.loads(repo.read(path, revision))
+    if not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] != 1:
+        raise ValueError(f"unrecognized control format at {path}")
+    return value
+
+
+def patch_record(changes, path, before, after):
+    if before != after:
+        changes[path] = packed(after)
+
+
+def pin_inputs(raw, initial, initial_files, writers):
+    current = raw.head()
+    if current == initial:
+        return
+    current_files = raw.files(current)
+    # A model pass may finish against its pinned evidence when only fresh notes
+    # arrived. Edits, deletions, manifests and trusted forget controls need replay.
+    for path in initial_files.keys() | current_files.keys():
+        if initial_files.get(path) == current_files.get(path):
+            continue
+        pieces = path.split("/")
+        if (path in initial_files or len(pieces) != 4 or pieces[0] != "mcp"
+                or pieces[3] != "capture.json"):
+            raise Conflict("raw advanced while preparing a revision")
+        if pieces[1] in writers:
+            capture = json.loads(raw.read(path, current))
+            if capture.get("kind") == "forget":
+                raise Conflict("new forget control requires a fresh snapshot")
+    if raw.head() != current:
+        raise Conflict("raw advanced during publication validation")
+
+
+def local_wiki_cache(checkout):
+    """Reuse local mirror bytes only under their content-derived Git blob IDs."""
+    try:
+        archived = subprocess.check_output(
+            ["git", "-C", str(checkout), "archive", "HEAD", "wiki"],
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1"}, timeout=20, stderr=subprocess.DEVNULL,
+        )
+        with tarfile.open(fileobj=io.BytesIO(archived), mode="r:") as archive:
+            blobs = {}
+            for member in archive:
+                if not member.isfile() or not member.name.endswith(".md"):
+                    continue
+                payload = archive.extractfile(member).read()
+                object_id = hashlib.sha1(f"blob {len(payload)}\0".encode() + payload).hexdigest()
+                blobs[object_id] = payload
+            return blobs
+    except (OSError, subprocess.SubprocessError, tarfile.TarError):
+        return {}
+
+
+def wiki_snapshot(wiki, sha, files, blobs):
+    """Reuse verified Git bytes while they still belong to the current wiki tree."""
+    pages = {path: blob for path, blob in files.items()
+             if path.startswith("wiki/") and path.endswith(".md")}
+    for stale in blobs.keys() - set(pages.values()):
+        del blobs[stale]
+    result = {}
+    for path, blob in pages.items():
+        if blob not in blobs:
+            blobs[blob] = wiki.read(path, sha)
+        result[path] = markdown(blobs[blob])
+    return result
+
+
+def run_once(raw, wiki, *, model=call_model, projects=None, dry_run=False, writers=(),
+             batch_size=4, chunk_chars=5500, page_limit=6, body_limit=16000,
+             review_when_idle=True, validation_feedback=(), wiki_blobs=None, semantic=None):
+    with telemetry.run(dry_run=dry_run) as monitor, telemetry.span("dreamer.attempt"):
+        result = _pass(raw, wiki, model=model, projects=projects, dry_run=dry_run, writers=writers,
+                       batch_size=batch_size, chunk_chars=chunk_chars, page_limit=page_limit,
+                       body_limit=body_limit, review_when_idle=review_when_idle,
+                       validation_feedback=validation_feedback, wiki_blobs=wiki_blobs, semantic=semantic)
+        telemetry.annotate_summary(result, monitor)
+        return result
+
+
+def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_chars, page_limit,
+          body_limit, review_when_idle, validation_feedback, wiki_blobs, semantic):
+    if not ((batch_size is None or 1 <= batch_size <= 16) and 256 <= chunk_chars <= 16000
+            and 2 <= page_limit <= 16 and 256 <= body_limit <= 24000):
+        raise ValueError("invalid Dreamer batch or context bounds")
+    with telemetry.span("dreamer.snapshot"):
+        raw_sha, wiki_sha = raw.head(), wiki.head()
+        raw_files, wiki_files = raw.files(raw_sha), wiki.files(wiki_sha)
+        state_before = read_record(wiki, wiki_sha, wiki_files, STATE, {"version": 1})
+        state = copy.deepcopy(state_before)
+        if batch_size is None:
+            batch_size = scheduled_batch_size(raw_files, state)
+        forget_before = read_record(wiki, wiki_sha, wiki_files, FORGET, {"version": 1, "entries": []})
+        forget = copy.deepcopy(forget_before)
+        links_before = read_record(wiki, wiki_sha, wiki_files, REDIRECTS, {"version": 1, "paths": {}})
+        links = copy.deepcopy(links_before)
+        originals = wiki_snapshot(wiki, wiki_sha, wiki_files, {} if wiki_blobs is None else wiki_blobs)
+    pages = dict(originals)
+    entries = forget["entries"]
+    with telemetry.span("dreamer.evidence"):
+        collect_requests(raw, raw_sha, raw_files, state, entries, set(writers))
+        # Preserve a content fingerprint even when the owner forgets an episode
+        # before it has generated a page. An exact payload replay then stays suppressed.
+        new_requests = entries[len(forget_before["entries"]):]
+        if new_requests:
+            for path in raw_paths(raw_files):
+                _, units = evidence_units(raw, raw_sha, raw_files, path)
+                for _, _, source in units:
+                    keys = {*raw_path_aliases(path), *source["evidence_ids"], *source["origin_ids"],
+                            source["fingerprint"]}
+                    for request in new_requests:
+                        if keys.intersection(request["evidence_ids"]):
+                            request["evidence_ids"] = sorted({
+                                *request["evidence_ids"], source["fingerprint"], *source["origin_ids"]})
+    for request in new_requests:
+        # A previous permalink is a durable reference to today's canonical page.
+        paths = set(request["paths"])
+        request["paths"] = sorted(paths | {resolve_redirect(path, links["paths"]) for path in paths})
+    expand_project_targets(entries)
+    removed = expand_forget(entries, pages)
+    for path in removed:
+        del pages[path]
+    for request in entries:
+        paths = set(request["paths"])
+        # Old paths pointing to a suppressed destination remain suppressed too.
+        for old, new in list(links["paths"].items()):
+            if old in paths or new in paths:
+                paths.add(old)
+                del links["paths"][old]
+        request["paths"] = sorted(paths)
+
+    # Erasure is a separate, deterministic and autonomous publication. It takes
+    # precedence even when a model provider is offline or returns malformed JSON.
+    forget_pass = forget != forget_before or bool(removed)
+    rows = []
+    consulted_projects = False
+    if not forget_pass:
+        with telemetry.span("dreamer.evidence"):
+            rows = collect_evidence(raw, raw_sha, raw_files, state, entries, batch_size, chunk_chars)
+            wiki_rows = []
+            if rows or review_when_idle:
+                candidate_lookup = None
+                if semantic is not None and pages:
+                    forget_hash = hashlib.sha256(wiki.read(FORGET, wiki_sha) if FORGET in wiki_files else b"").hexdigest()
+                    candidate_lookup = lambda seeds: semantic.candidates(pages, wiki_files, forget_hash, rows, seeds)
+                wiki_rows, editable, sources = context_pages(
+                    pages, wiki_sha, wiki, state, rows, page_limit, body_limit, blocked=bool(entries),
+                    requested_paths=[item["path"] for item in validation_feedback
+                                     if item["rule"] == "page_not_editable"],
+                    candidate_lookup=candidate_lookup)
+                sources.update((row["source"]["id"], row["source"]) for row in rows)
+        if rows or wiki_rows:
+            payload = {"raw_commit": raw_sha, "wiki_commit": wiki_sha,
+                       "episodes": rows, "wiki_pages": wiki_rows,
+                       "classification_catalog": classification_catalog(pages),
+                       "mode": "ingest-and-review" if rows else "periodic-organization"}
+            feedback = [item for item in validation_feedback
+                        if item["rule"] != "page_not_editable" or item["path"] in pages.keys() - editable]
+            if feedback:
+                payload["validation_feedback"] = feedback
+            with telemetry.span("dreamer.model"):
+                result, consulted_projects = model_actions(model, payload, projects, sources, entries)
+            with telemetry.span("dreamer.validate"):
+                apply_actions(result, pages, editable, sources, entries, links["paths"])
+                erased_again = expand_forget(entries, pages)
+                if erased_again:
+                    raise ValueError("model proposed content covered by an active forget request")
+
+    refresh_navigation(pages, entries)
+    changes = {p: None for p in originals.keys() - pages.keys()}
+    for path, (meta, body) in pages.items():
+        if originals.get(path) != (meta, body):
+            changes[path] = render(meta, body)
+    state["last_raw_sha"] = raw_sha
+    patch_record(changes, STATE, state_before, state)
+    patch_record(changes, FORGET, forget_before, forget)
+    patch_record(changes, REDIRECTS, links_before, links)
+    summary = {"mode": "forget" if forget_pass else ("ingest" if rows else "review"),
+               "raw_sha": raw_sha, "wiki_base": wiki_sha, "dry_run": dry_run,
+               "changes": sorted(changes), "episodes_examined": len(rows), "last_batch_size": batch_size}
+    with telemetry.span("dreamer.publish"):
+        if consulted_projects:
+            projects.verify()
+        if changes and not dry_run:
+            pin_inputs(raw, raw_sha, raw_files, writers)
+            summary["wiki_sha"] = wiki.commit(
+                wiki_sha, changes, f"Dreamer: {summary['mode']} from raw {raw_sha[:12]}")
+    return summary
+
+
+def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
+                project_scope=nullcontext, wiki_cache=None, **pass_options):
+    """Publish successive passes until the current raw queue is empty."""
+    if not 0 <= retries <= 5:
+        raise ValueError("retries must be between 0 and 5")
+
+    summary = None
+    wiki_blobs = {} if wiki_cache is None else wiki_cache
+    changed_paths = set()
+    episodes_examined = passes = 0
+    kind = "scheduled"
+    with telemetry.run(dry_run=dry_run, kind=kind):
+        while True:
+            validation_feedback = []
+            for attempt in range(retries + 1):
+                try:
+                    with project_scope() as projects:
+                        result = run_once(
+                            raw, wiki, dry_run=dry_run, batch_size=batch_size, projects=projects,
+                            review_when_idle=passes == 0, validation_feedback=validation_feedback, wiki_blobs=wiki_blobs,
+                            **pass_options)
+                    break
+                except ProposalRejected as rejection:
+                    if attempt == retries:
+                        raise
+                    if rejection.feedback not in validation_feedback:
+                        validation_feedback.append(rejection.feedback)
+                except Conflict:
+                    if attempt == retries:
+                        raise
+                    validation_feedback.clear()
+
+            passes += 1
+            changed_paths.update(result["changes"])
+            episodes_examined += result["episodes_examined"]
+            if summary is None:
+                summary = result.copy()
+            summary["raw_sha"] = result["raw_sha"]
+            summary["last_batch_size"] = result["last_batch_size"]
+            if result["mode"] == "ingest":
+                summary["mode"] = "ingest"
+            if "wiki_sha" in result:
+                summary["wiki_sha"] = result["wiki_sha"]
+
+            # A full batch may leave more evidence. A forget pass runs before
+            # evidence selection, so it always needs a following pass.
+            if dry_run or (result["mode"] != "forget" and result["episodes_examined"] < result["last_batch_size"]
+                           and raw.head() == result["raw_sha"]):
+                return {**summary, "changes": sorted(changed_paths), "passes": passes,
+                        "episodes_examined": episodes_examined}
+
+
+@contextmanager
+def local_lock():
+    default = Path.home() / ".local" / "state" / "memini"
+    folder = Path(os.getenv("BRAIN_STATE_DIR", str(default)))
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (folder / "dreamer.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def open_project_scope():
+    reader = ProjectReader.from_env()
+    return closing(reader) if reader is not None else nullcontext()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true", help="plan a pass without a Git write")
+    parser.add_argument("--batch-size", type=int, help="override automatic sizing with 1..16 chunks per pass")
+    parser.add_argument("--page-limit", type=int, default=6, help="wiki pages per model input (2..16)")
+    parser.add_argument("--body-limit", type=int, default=16000,
+                        help="full-page edit context in characters (256..24000)")
+    parser.add_argument("--chunk-chars", type=int, default=5500,
+                        help="maximum raw characters per input chunk (256..16000)")
+    parser.add_argument("--retries", type=int, default=2, help="retry snapshot conflicts and rejected edit proposals")
+    args = parser.parse_args(argv)
+    if not 0 <= args.retries <= 5:
+        parser.error("--retries must be between 0 and 5")
+    raw = GitStore.from_env("raw", wait_for_rate_limit=True)
+    wiki = GitStore.from_env("wiki", wait_for_rate_limit=True)
+    writers = [w.strip() for w in os.getenv("BRAIN_FORGET_WRITERS", "").split(",") if w.strip()]
+    semantic = SemanticCandidates.from_env()
+    try:
+        with local_lock():
+            wiki_cache = {}
+            result = run_pending(raw, wiki, dry_run=args.dry_run, retries=args.retries,
+                                 project_scope=open_project_scope, writers=writers, semantic=semantic,
+                                 wiki_cache=wiki_cache,
+                                 batch_size=args.batch_size, page_limit=args.page_limit,
+                                 body_limit=args.body_limit, chunk_chars=args.chunk_chars)
+            print(json.dumps(result, sort_keys=True))
+    except BlockingIOError:
+        print("Dreamer already running", file=sys.stderr)
+    finally:
+        if semantic is not None:
+            semantic.close()
+
+
+if __name__ == "__main__":
+    main()

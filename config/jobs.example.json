@@ -1,0 +1,12 @@
+{
+  "BRAIN_RAW_REPO": "YOUR_GITHUB_LOGIN/memini-raw",
+  "BRAIN_WIKI_REPO": "YOUR_GITHUB_LOGIN/memini-wiki",
+  "BRAIN_GIT_BRANCH": "main",
+  "BRAIN_GITHUB_APP_ID": "REPLACE_WITH_APP_ID",
+  "BRAIN_GITHUB_INSTALLATION_ID": "REPLACE_WITH_INSTALLATION_ID",
+  "BRAIN_GITHUB_PRIVATE_KEY_FILE": "/absolute/path/to/brain-app.pem",
+  "BRAIN_DATABASE_URL": "postgresql://brain_indexer@database.example.invalid/brain",
+  "BRAIN_DREAM_PROVIDER": "codex",
+  "BRAIN_DREAM_MODEL": "gpt-6.2-sol",
+  "BRAIN_FORGET_WRITERS": ""
+}

@@ -1,0 +1,199 @@
+"""Reproducible groupings for the read-only knowledge atlas."""
+
+from __future__ import annotations
+
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import re
+import tempfile
+
+
+TOPIC_VERSION = 1
+TOPIC_FILE = "atlas-topics.json"
+MIN_GROUP_SIZE = 3
+STRUCTURAL = {"links", "depends_on", "cites"}
+STOPWORDS = set("""
+and are can for from had has have how into its more new not one only out
+page project reference report review run that the their this use was were what
+when where which will with without you your alla alle allo anche che chi come
+con cosa cui dal dai dalla dalle degli dei del della delle dello dopo due gli
+nel nella nelle non ogni per più quale quando questa queste questo sono stato
+sui sul sulla tra una uno verso
+""".split())
+WORD = re.compile(r"[^\W\d_]{3,}(?:[-_][^\W\d_]+)*", re.UNICODE)
+
+
+def title_terms(title):
+    return set(WORD.findall(title.casefold())) - STOPWORDS
+
+
+def describe_groups(members_and_representatives, titles, stable_ids, prefix):
+    terms = {path: title_terms(title) for path, title in titles.items()}
+    document_frequency = Counter(term for words in terms.values() for term in words)
+    groups = []
+    for members, representatives in members_and_representatives:
+        members = sorted(members)
+        frequent = Counter(term for path in members for term in terms[path])
+        ranked = sorted((term for term in frequent if frequent[term] > 1),
+                        key=lambda word: (-frequent[word] / document_frequency[word], -frequent[word], word))
+        keywords = ranked[:3]
+        identity = "\n".join(sorted(stable_ids[path] for path in members))
+        groups.append({
+            "id": prefix + "-" + hashlib.sha256(identity.encode()).hexdigest()[:16],
+            "label": " · ".join(keywords) if keywords else titles[representatives[0]],
+            "members": members,
+            "representatives": representatives[:3],
+            "terms": keywords,
+        })
+    return sorted(groups, key=lambda group: (-len(group["members"]), group["id"]))
+
+
+def link_communities(nodes, edges):
+    """Use only the undirected projection of real wiki-to-wiki relationships."""
+    from networkx import Graph
+    from networkx.algorithms.community import greedy_modularity_communities
+
+    pages = {node["id"]: node for node in nodes if node["kind"] == "page"}
+    pairs = sorted({tuple(sorted((pages[a]["path"], pages[b]["path"])))
+                    for a, b, kind in edges if kind in STRUCTURAL and a != b and a in pages and b in pages})
+    if not pairs:
+        return {"eligible": len(pages), "groups": []}
+    graph = Graph()
+    graph.add_nodes_from(sorted({path for pair in pairs for path in pair}))
+    graph.add_edges_from(pairs)
+    results = []
+    for members in greedy_modularity_communities(graph):
+        if len(members) < MIN_GROUP_SIZE:
+            continue
+        local = graph.subgraph(members)
+        representatives = sorted(members, key=lambda path: (-local.degree(path), path))
+        results.append((members, representatives))
+    titles = {node["path"]: node["title"] for node in pages.values()}
+    stable_ids = {node["path"]: node["pid"] for node in pages.values()}
+    return {"eligible": len(pages), "groups": describe_groups(results, titles, stable_ids, "community")}
+
+
+def embedding_affinity(rows):
+    """Aggregate normalized passage embeddings and cluster exact cosine distances."""
+    import numpy as np
+    from scipy.cluster.hierarchy import fcluster, linkage
+    from scipy.spatial.distance import pdist, squareform
+
+    by_path = {}
+    titles = {}
+    stable_ids = {}
+    for path, page_id, title, content_hash, embedding in rows:
+        if path.endswith("/index.md"):
+            continue
+        by_path.setdefault(path, {})[content_hash] = json.loads(embedding)
+        titles[path], stable_ids[path] = title, page_id
+
+    paths, vectors = [], []
+    for path in sorted(by_path):
+        by_hash = by_path[path]
+        vector = np.mean([by_hash[key] for key in sorted(by_hash)], axis=0, dtype=np.float64)
+        norm = np.linalg.norm(vector)
+        if np.isfinite(norm) and norm > 0:
+            paths.append(path)
+            vectors.append(vector / norm)
+
+    if len(paths) < MIN_GROUP_SIZE:
+        return {"eligible": len(paths), "groups": [], "distance_cut": None}
+
+    distances = np.maximum(0, pdist(np.asarray(vectors), metric="cosine").round(8))
+    square = squareform(distances)
+    # A local neighborhood needs at least two other members. Use their
+    # typical radius to select the cut on this snapshot, not an E5-wide constant.
+    neighbors = square.copy()
+    np.fill_diagonal(neighbors, np.inf)
+    second_neighbors = np.partition(neighbors, 1, axis=1)[:, 1]
+    cut = float(np.quantile(second_neighbors, 0.75).round(8))
+    labels = fcluster(linkage(distances, method="average"), cut, criterion="distance")
+    membership = {}
+    for i, label in enumerate(labels):
+        membership.setdefault(label, []).append(i)
+    results = []
+    for members in membership.values():
+        if len(members) < MIN_GROUP_SIZE:
+            continue
+        mean_distances = square[np.ix_(members, members)].mean(axis=1).round(8)
+        representatives = [paths[i] for _, i in sorted(zip(mean_distances, members))]
+        results.append(([paths[i] for i in members], representatives))
+    return {"eligible": len(paths), "groups": describe_groups(results, titles, stable_ids, "topic"),
+            "distance_cut": cut}
+
+
+def semantic_topics(rows):
+    """Compatibility alias for the original affinity clustering API."""
+    return embedding_affinity(rows)
+
+
+def read_topic_snapshot(target: Path):
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("version") == TOPIC_VERSION else None
+
+
+def current_affinity(target: Path, graph: dict):
+    snapshot = read_topic_snapshot(target)
+    if (snapshot is None or snapshot.get("revision") != graph["revision"]
+            or snapshot.get("policy") != graph["policy"]):
+        return None
+    pages = {node["path"] for node in graph["nodes"] if node["kind"] in {"page", "hub"}}
+    try:
+        if any(not set(group["members"]) <= pages or not set(group["representatives"]) <= set(group["members"])
+               for group in snapshot["groups"]):
+            return None
+        return {key: snapshot[key] for key in ("eligible", "groups", "profile", "distance_cut")}
+    except (TypeError, KeyError):
+        return None
+
+
+def current_topics(target: Path, graph: dict):
+    return current_affinity(target, graph)
+
+
+def publish_affinity(connection, generation: str, target: Path):
+    """Materialize only the active generation, after the Indexer transaction."""
+    previous = read_topic_snapshot(target)
+    if previous is not None and previous.get("generation") == generation:
+        return previous
+    with connection.transaction(), connection.cursor() as cur:
+        cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        cur.execute("SET LOCAL statement_timeout = '30s'")
+        cur.execute("""SELECT g.wiki_sha, g.profile, g.forget_hash
+                       FROM brain_index.state s
+                       JOIN brain_index.generations g ON g.id = s.generation
+                       WHERE s.singleton AND s.generation = %s""", (generation,))
+        header = cur.fetchone()
+        if header is None:
+            return None
+        cur.execute("""SELECT c.path, c.page_id, c.title, c.content_hash, v.embedding::text
+                       FROM brain_index.chunks c
+                       JOIN brain_index.vectors v
+                         ON v.profile = c.profile AND v.content_hash = c.content_hash
+                       WHERE c.generation = %s
+                       ORDER BY c.path, c.content_hash, c.chunk_id""", (generation,))
+        rows = cur.fetchall()
+
+    revision, profile, policy = header
+    snapshot = {"version": TOPIC_VERSION, "generation": generation, "revision": revision,
+                "profile": profile, "policy": policy, **embedding_affinity(rows)}
+    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, mode="w", encoding="utf-8") as handle:
+        stage = Path(handle.name)
+        try:
+            json.dump(snapshot, handle, ensure_ascii=False, sort_keys=True, allow_nan=False)
+            handle.close()
+            stage.replace(target)
+        finally:
+            stage.unlink(missing_ok=True)
+    return snapshot
+
+
+def publish_topics(connection, generation: str, target: Path):
+    return publish_affinity(connection, generation, target)

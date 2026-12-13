@@ -1,0 +1,117 @@
+# Supabase gateway and index
+
+[Deployment options](deployment.md) · [Worker setup](workers.md) · [MCP settings](../mcp/README.md)
+
+This is a manual recipe for a dedicated, empty project. Memini supplies the [Deno handler](../mcp/mod.ts) and [database schema](../src/secondbrain/sql/schema.sql). You supply project provisioning, an Edge wrapper, OAuth registration, role credentials and rotation. No production workflow or hosted account is included.
+
+A small personal deployment can fit [Supabase Free](https://supabase.com/pricing). Check the current database size, egress, [invocation allowance](https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations) and inactivity rules. Low activity may pause a project. Vectors, text and overlapping generations use space. Monitor size during reindexing and arrange independent backups.
+
+## 1. Prepare PostgreSQL
+
+Use a private administrative connection with verified TLS, for example a configured libpq service. From the repository root, apply the schema as the migration owner in one transaction.
+
+```sh
+psql "service=memini_admin" -v ON_ERROR_STOP=1 --single-transaction \
+  -f src/secondbrain/sql/schema.sql
+```
+
+Check that pgvector is installed in `extensions`. Keep `brain_index` out of the Data API exposed schemas. Expose the search function in `public`. Review default grants including CREATE privileges on public schemas. For a fresh project the following is an example of the role split. If these roles already exist, inspect their memberships and privileges before adapting this SQL.
+
+```sql
+BEGIN;
+CREATE ROLE brain_reader NOLOGIN NOINHERIT;
+CREATE ROLE brain_indexer LOGIN NOINHERIT;
+GRANT brain_reader TO authenticator;
+GRANT USAGE ON SCHEMA public TO brain_reader, brain_indexer;
+GRANT USAGE ON SCHEMA extensions, brain_index TO brain_indexer;
+REVOKE ALL ON SCHEMA brain_index FROM PUBLIC, anon, authenticated, brain_reader;
+REVOKE ALL ON ALL TABLES IN SCHEMA brain_index FROM PUBLIC, anon, authenticated, brain_reader;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA brain_index TO brain_indexer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA brain_index
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO brain_indexer;
+REVOKE ALL ON FUNCTION public.brain_search(text,text,integer,text,text,text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brain_search(text,text,integer,text,text,text) TO brain_reader;
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+```
+
+Set the writer password interactively with `\password brain_indexer` in psql. Put the writer DSN in the local Indexer's `BRAIN_DATABASE_URL`. Use a direct connection or session pooler with the host, CA and username from the project connection panel. Keep administrative credentials off the worker and out of the Edge Function.
+
+## 2. Separate the three identities
+
+| Connection | Configuration and verification |
+| --- | --- |
+| Assistant → MCP | Register a client at an OAuth issuer such as Auth0. Use authorization code with PKCE S256, the exact callback URI shown by the client, restricted sign-in and a dedicated API audience. Use the complete public function URL as the audience where supported. Issue signed JWTs with issuer, audience, subject, expiration and scopes. Start with `brain:read`. |
+| MCP → PostgREST | Use a project publishable key as `BRAIN_POSTGREST_API_KEY` and an expiring JWT with role `brain_reader` as `BRAIN_POSTGREST_TOKEN`. Configure a [supported signing arrangement](https://supabase.com/docs/guides/auth/signing-keys) first. Use a trusted issuer or an operator-held active imported signing key. Keep private signing material out of Edge secrets. Schedule renewal before expiry. |
+| MCP → GitHub | Use the App installed on the selected private repositories. Configure its PEM value on the gateway. The worker uses a local PEM file path. Do not copy model sessions, database passwords or the GitHub App key into client settings. |
+
+If you cannot issue a restricted reader token, stop here and resolve database authentication or use the [local deployment](../deploy/local/README.md). A service-role key grants much broader privileges.
+
+## 3. Package a function
+
+Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). From the repository root create a separate staging directory. Copy only runtime modules. Rebuild the stage when upgrading.
+
+```sh
+ROOT="$PWD"
+STAGE="$(mktemp -d)"
+cd "$STAGE"
+supabase init
+mkdir -p supabase/functions/{memini-mcp,_shared/memini}
+cp "$ROOT/mcp/mod.ts" "$ROOT"/mcp/*.mjs supabase/functions/_shared/memini/
+rm -f supabase/functions/_shared/memini/*.test.mjs
+```
+
+Create `supabase/functions/memini-mcp/index.ts` in that stage.
+
+```ts
+import { createHandler } from "../_shared/memini/mod.ts";
+
+Deno.serve(createHandler((key: string) =>
+  key === "BRAIN_MCP_INTERNAL_PATH" ? "/memini-mcp" : Deno.env.get(key)
+));
+```
+
+For external OAuth, set this **only for this function** in the stage's `supabase/config.toml`. The [Edge platform check](https://supabase.com/docs/guides/functions/auth) expects a different token. Memini's handler must still validate the caller and enforce scopes. Do not deploy a wrapper that bypasses it.
+
+```toml
+[functions.memini-mcp]
+verify_jwt = false
+```
+
+## 4. Set secrets and deploy
+
+Use a private file outside both checkouts with mode 0600. These are placeholders. Replace the illustrative origin with the actual project origin everywhere, preserve the issuer's exact trailing slash and use the issuer's advertised JWKS URL.
+
+```dotenv
+BRAIN_MCP_URL=https://project.example.invalid/functions/v1/memini-mcp
+BRAIN_OAUTH_ISSUER=https://login.example.invalid/
+BRAIN_OAUTH_AUDIENCE=https://project.example.invalid/functions/v1/memini-mcp
+BRAIN_OAUTH_JWKS_URL=https://login.example.invalid/.well-known/jwks.json
+BRAIN_GITHUB_APP_ID=REPLACE_APP_ID
+BRAIN_GITHUB_INSTALLATION_ID=REPLACE_INSTALLATION_ID
+BRAIN_GITHUB_PRIVATE_KEY=REPLACE_WITH_ESCAPED_PEM
+BRAIN_RAW_REPO=YOUR_GITHUB_LOGIN/memini-raw
+BRAIN_WIKI_REPO=YOUR_GITHUB_LOGIN/memini-wiki
+BRAIN_POSTGREST_URL=https://project.example.invalid/rest/v1
+BRAIN_POSTGREST_API_KEY=REPLACE_PUBLISHABLE_KEY
+BRAIN_POSTGREST_TOKEN=REPLACE_EXPIRING_READER_JWT
+```
+
+Sign in to the CLI. Set `PROJECT_REF` to the intended project reference in your shell. Verify the target before applying settings from the staging directory.
+
+```sh
+supabase projects list
+supabase secrets set --project-ref "${PROJECT_REF:?set PROJECT_REF}" \
+  --env-file "$HOME/.config/memini/edge.env"
+supabase functions deploy memini-mcp --project-ref "$PROJECT_REF"
+cd "$ROOT"
+```
+
+## 5. Test the boundaries
+
+- Check the function URL followed by `/.well-known/oauth-protected-resource`. Verify the resource and issuer. If the gateway returns 404, compare the function slug, public path and forwarded path.
+- Use an MCP client. An unauthenticated tool call and a token for the wrong audience must fail. A reader can fetch `wiki/index.md` and must be denied capture. Grant `brain:capture` to a test writer and run the [round trip](deployment.md#first-end-to-end-check).
+- Confirm that anonymous and ordinary authenticated Data API clients cannot execute the search RPC and that the reader cannot read index tables. If fetch works but search fails, check writer publication, reader expiry, grants, schema cache and the current forget ledger.
+- Start without `BRAIN_EMBED_URL`. Search will report lexical mode. To enable hybrid search provide a reachable HTTPS `/embed` endpoint and `BRAIN_EMBED_TOKEN`. Match the Indexer's embedding profile and 384 dimensions. A hosted function cannot reach the Mac through its own loopback address. Protect the endpoint and verify the returned search mode.
+- Add [Ideas](ideas.md) only after the core flow works. Keep a last-known-good stage and a secure record of secret versions for rollback. Recheck access after every deployment.

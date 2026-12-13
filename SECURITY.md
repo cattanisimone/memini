@@ -1,0 +1,12 @@
+# Security and privacy
+
+Treat each installation as a single trust boundary. All readers with Wiki access can see all its contexts. Keep personal and work installations separate.
+
+- Keep Raw, Wiki and optional Ideas private. Store credentials outside the checkout. Use separate GitHub App installations with access limited to the required repositories.
+- Keep the control room on loopback. It has no general user login. The optional Ideas bridge has its own device checks. Do not expose the control room to the internet.
+- Authenticate MCP clients and verify scope grants in your own OAuth tenant. A capture permission allows writes. Review source permissions before attaching any project reader.
+- Start with invented notes. Check provider data handling before enabling model calls or transcript capture. Redaction can miss sensitive content.
+- A forget request controls what Memini presents. Git history, existing clones, provider logs and backups may retain older data.
+- Keep any public development environment separate from production machines, credentials and runners.
+
+For a suspected security issue, contact the maintainer privately through the channel used to arrange access. Keep secrets, live URLs, real notes and logs out of public issues and pull requests.

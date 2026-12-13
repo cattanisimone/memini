@@ -1,0 +1,60 @@
+[
+  {
+    "uuid": "10000000-0000-4000-8000-000000000001",
+    "name": "Synthetic weather station",
+    "created_at": "2026-02-01T09:00:00Z",
+    "updated_at": "2026-02-01T10:00:00Z",
+    "account": {
+      "email": "omitted@example.test"
+    },
+    "chat_messages": [
+      {
+        "uuid": "20000000-0000-4000-8000-000000000001",
+        "sender": "human",
+        "text": "Can we test the sensor?",
+        "created_at": "2026-02-01T10:00:00Z",
+        "updated_at": "2026-02-01T10:00:00Z",
+        "attachments": [
+          {
+            "extracted_content": "omitted attachment"
+          }
+        ]
+      },
+      {
+        "uuid": "20000000-0000-4000-8000-000000000002",
+        "sender": "assistant",
+        "text": "omitted flattened legacy",
+        "created_at": "2026-02-01T10:00:00Z",
+        "updated_at": "2026-02-01T10:00:00Z",
+        "parent_message_uuid": "20000000-0000-4000-8000-000000000001",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "omitted private block"
+          },
+          {
+            "type": "text",
+            "text": "Place it in the calibration fixture."
+          },
+          {
+            "type": "tool_result",
+            "content": "omitted tool output"
+          }
+        ]
+      },
+      {
+        "uuid": "20000000-0000-4000-8000-000000000003",
+        "sender": "assistant",
+        "text": "",
+        "created_at": "2026-02-01T10:00:00Z",
+        "updated_at": "2026-02-01T10:00:00Z",
+        "content": [
+          {
+            "type": "tool_use",
+            "name": "omitted tool name"
+          }
+        ]
+      }
+    ]
+  }
+]

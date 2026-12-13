@@ -1,0 +1,2368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/png" href="/assets/second-brain-icon.png">
+<title>Memini · Control room</title>
+<style>
+.brand-icon-wrap{display:inline-grid;flex:none;place-items:center;width:34px;height:34px}
+.brand-icon-wrap>*{grid-area:1/1}
+.brand-icon-wrap::after{content:"";grid-area:1/1;width:100%;height:100%;
+  background:linear-gradient(112deg,#404e60 32%,#66829b 78%);
+  mask:url("/assets/second-brain-icon.png") center/contain no-repeat}
+.brand-icon-wrap .brand-icon{opacity:0;width:100%;height:100%}
+:root.dark .brand-icon-wrap::after{background:linear-gradient(112deg,#e1e9ee 32%,#96b8cf 78%)}
+@media (forced-colors:active){.brand-icon-wrap::after{background:CanvasText;forced-color-adjust:none}}
+/* Tokens. Categorical colors (c1-c5, cn) and the freshness ramp (f1-f4) are checked for contrast on both themes.
+   Every color encoding is paired with a shape, a label or a stroke pattern. */
+:root{color-scheme:light;
+  --atlas-canvas:#eef1f4;--atlas-focus:#617891;
+  --mineral-blue:#4a70b6;--mineral-jade:#287d70;--mineral-amber:#9c681e;--mineral-lavender:#7458b4;
+  --mineral-terracotta:#b45739;--mineral-sage:#57772f;--mineral-rose:#a64c6c;--mineral-slate:#68758a;
+  --mineral-hue-lightness:37%;--mineral-hue-saturation:46%;
+  --cluster-lightness:40%;--ink:#17191b;--muted:#5d6166;--line:#e2e3e5;--paper:#fff;--soft:#f4f4f5;--rail:#f9f9fa;--sel:#ebebed;--dot:#e2e3e5;
+  /* Monitoring and Architecture share status colors. Purple tracks amounts,
+     slate tracks the comparison or queue, and blue is reserved for bytes. */
+  --measure:#6156c8;--baseline:#495d77;--volume:#2866ad;--ok:#096c53;
+  --warn:#8f5d0c;--danger:#ac382f;--edge:#5f6368;--edge-dim:#c6c8cb;
+  --c1:#0b6fae;--c2:#c4510a;--c3:#078a63;--c4:#a8508a;--c5:#946800;--cn:#85888c;
+  --f1:#0b3f66;--f2:#1d68a2;--f3:#4a86b8;--f4:#8a8d91;
+  --a-intake:#7a56a8;--a-git:#4f78b0;--a-proc:#3a8a72;--a-mcp:#b07a22;--a-shared:#8a929b;
+  --sans:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+:root.dark{color-scheme:dark;
+  --atlas-canvas:#1b2028;--atlas-focus:#93abc8;
+  --mineral-blue:#81a9f2;--mineral-jade:#6ccdbd;--mineral-amber:#e6b76c;--mineral-lavender:#b49bea;
+  --mineral-terracotta:#e89479;--mineral-sage:#a7c37a;--mineral-rose:#de8ca5;--mineral-slate:#98a4b5;
+  --mineral-hue-lightness:69%;--mineral-hue-saturation:54%;
+  --cluster-lightness:67%;--ink:#ececed;--muted:#a6a8ac;--line:#323336;--paper:#161618;--soft:#1f1f22;--rail:#1a1a1c;--sel:#2b2b2e;--dot:#29292c;
+  --measure:#afa4ff;--baseline:#afbed3;--volume:#86b8ee;--ok:#6dd8b5;
+  --warn:#e5b35f;--danger:#f18b81;--edge:#a3a5a9;--edge-dim:#4a4b4f;
+  --c1:#62b0ec;--c2:#f08a50;--c3:#45c79b;--c4:#e08ac4;--c5:#e3b443;--cn:#8f9296;
+  --f1:#a8d6ff;--f2:#6aaee8;--f3:#3f7fb6;--f4:#6b6e72;
+  --a-intake:#c3a6ea;--a-git:#8fb4ea;--a-proc:#84cdb4;--a-mcp:#e5b35f;--a-shared:#9aa1a9}
+body{margin:0;color:var(--ink);background:var(--paper);font:400 13px/1.45 var(--sans);font-variant-numeric:tabular-nums;font-synthesis:none}
+.mono,code,pre{font-family:var(--mono)}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+button,input[type=search]{background:none;border:0;padding:0;margin:0}
+button{cursor:pointer}
+:is(a,button,input,select):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.g{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cap{font:500 10px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.nav-i{display:flex;align-items:center;gap:10px;min-height:34px;white-space:nowrap;padding:0 10px;border-radius:0;color:var(--muted);text-decoration:none;font-weight:400;text-align:left;width:100%;box-sizing:border-box}
+.nav-i:hover,.hov:hover{background:var(--soft);color:var(--ink)}
+.nav-i[aria-current=page]{background:var(--sel);color:var(--ink);font-weight:500}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:0}
+.seg button{height:26px;padding:0 10px;border-radius:0;color:var(--muted);font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--ink);font-weight:500}
+.km{width:9px;height:9px;border:1.4px solid currentColor;box-sizing:border-box;display:inline-block;flex:none;border-radius:50%}
+.node .shape{fill:var(--paper)}.node.on .shape{fill:currentColor}.node.on .detail{stroke:var(--paper)}
+.node .lbl{text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 2px var(--paper)}
+.node:hover .lbl,.hov2:hover .lbl{text-decoration:underline}
+.st{width:7px;height:7px;display:inline-block;flex:none;box-sizing:border-box}
+.st-ok{border-radius:50%;background:currentColor}.st-warn{background:currentColor;transform:rotate(45deg) scale(.85)}.st-fail{background:currentColor}.st-off{border-radius:50%;border:1.3px solid currentColor}
+.ctl{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:0;font-size:12px;color:var(--muted);background:var(--paper)}
+.ctl select{height:28px;border:0;background:transparent;font-weight:500;color:var(--ink)}
+.chip{display:inline-flex;gap:6px;align-items:center;height:24px;padding:0 8px;border:1px solid var(--line);border-radius:0}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:1px solid var(--line);border-radius:0;font-size:12px;font-weight:500;text-decoration:none}
+.sec-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;padding-bottom:8px;border-bottom:1px solid var(--ink)}
+.sec-h h2,.sec-h h3{margin:0;font-size:15px;font-weight:650;letter-spacing:-.02em}
+.sec-h h3{font-size:14px}
+.sec-h>span{font-size:11px;color:var(--muted)}
+.title-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin:22px 0 18px}
+.title-row h1{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.02em;font-weight:600}
+.title-row p{margin:6px 0 0;color:var(--muted);font-size:12.5px}
+.arrow-link{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;text-decoration:none;border-bottom:1px solid var(--edge-dim);padding-bottom:1px}
+table{border-collapse:collapse}
+.dotgrid{position:relative;aspect-ratio:2/1;background-color:var(--paper);background-image:radial-gradient(var(--dot) 1px,transparent 1.2px);background-size:18px 18px}
+@media(max-width:1020px){.board{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:860px){.pipe{grid-template-columns:minmax(0,1fr)!important}.pipe .conn{padding:10px 30%!important}}
+@media(prefers-reduced-motion:no-preference){.nav-i,.hov,.seg button{transition:background-color .12s}}
+
+.live-scroll { overflow-x:auto; min-width:0 }
+.live-table { width:100%; min-width:max-content; text-align:left }
+.live-table :is(th,td) { padding:8px; border-bottom:1px solid var(--line); font-size:12px; vertical-align:top }
+.live-table thead th { color:var(--muted); font-weight:500; text-transform:uppercase; font-size:10px }
+.live-table th { font-weight:600 }
+.live-table td:last-child { white-space:normal; max-width:32ch }
+/* Architecture */
+.arch-page { --arch-max-width:1480px; width:100%; min-width:0 }
+.arch-page[data-layout=deployment] { --arch-max-width:1600px }
+.arch-actions,.arch-alerts,.arch-legend,.arch-badge { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.arch-alerts { margin:0 0 12px }
+.arch-alerts .btn { height:auto; min-height:28px; text-align:left }
+.arch-board { min-width:0 }
+.arch-page .title-row{align-items:center;margin:14px 0}
+.arch-actions [aria-label="Reading direction"] button{padding:0 7px}
+.arch-actions .seg button:hover{background:var(--soft)}
+/* Narrow screens pan with the page, never inside a second scroll container. */
+.arch-canvas{min-width:var(--diagram-min)}
+
+.arch-graph { width:min(100%,var(--arch-max-width)); height:auto; display:block; margin-inline:auto; font-family:var(--sans) }
+.arch-legend { gap:5px 16px; color:var(--muted); font-size:11px; padding:6px 0; border-top:1px solid var(--line) }
+.arch-legend-group { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px }
+.arch-legend-group strong { color:var(--ink); font-weight:600 }
+.arch-legend-item { display:inline-flex; align-items:center; gap:6px }
+.arch-legend-item svg { width:24px; height:12px; flex:none }
+
+.arch-zone { fill:var(--rail); stroke:var(--line) }
+.arch-zone-name { fill:var(--muted); font:600 11px var(--mono); letter-spacing:.09em; text-transform:uppercase }
+.arch-edge { fill:none; stroke:var(--edge); stroke-width:1.55; stroke-linejoin:round }
+.arch-edge.major,.arch-edge.branch,.arch-edge.browser { stroke:var(--c1); stroke-width:1.85 }
+.arch-edge.secondary,.arch-edge.browser { stroke-dasharray:5 4 }
+.arch-arrow { fill:var(--edge) }
+.arch-arrow.major,.arch-arrow.browser { fill:var(--c1) }
+.arch-edge-label { fill:var(--ink); font-size:12px; font-weight:520; paint-order:stroke; stroke:var(--paper); stroke-width:4.5px; stroke-linejoin:round }
+.arch-node { cursor:pointer; outline:none }
+.arch-node-box { fill:var(--paper); stroke:var(--line) }
+.arch-node:hover .arch-node-box,.arch-node:focus-visible .arch-node-box,.arch-node[aria-pressed=true] .arch-node-box { stroke:var(--c1); stroke-width:1.8 }
+.arch-node:focus-visible .arch-node-box,.arch-node[aria-pressed=true] .arch-node-box { fill:var(--sel) }
+.arch-store .arch-node-box { stroke:var(--a-git) }
+.arch-db-bg { fill:var(--soft) }
+.arch-db-icon { fill:none; stroke:var(--c1); stroke-width:1.4; stroke-linejoin:round }
+.arch-node-icon { fill:none; stroke:var(--muted); stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round }
+.arch-node-title { fill:var(--ink); font-size:14px; font-weight:600 }
+.arch-node-subtitle { fill:var(--muted); font-size:12px }
+.arch-node-state { fill:var(--ink); font-size:12px }
+.arch-dot { --status-color:var(--muted); display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; background:var(--status-color); fill:var(--status-color) }
+.arch-dot.ok { --status-color:var(--ok) }
+.arch-dot.warn { --status-color:var(--warn) }
+.arch-dot.fail { --status-color:var(--danger) }
+.arch-inspector { position:fixed; inset:0 0 0 auto; width:min(max(50vw,560px),100vw); box-shadow:-12px 0 35px #0002; min-width:0; height:100dvh; box-sizing:border-box; z-index:20; padding:0 16px 18px; border-left:1px solid var(--line); background:var(--paper); overflow-y:auto; overscroll-behavior:contain }
+.arch-inspector[hidden]{display:none}
+.arch-inspector>header{position:sticky;top:0;background:var(--paper);z-index:1;padding:18px 0 12px;border-bottom:1px solid var(--line)}
+.arch-history{margin-top:20px}
+.arch-history h3{margin:0 0 8px;font-size:13px;font-weight:640}
+.arch-history-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:12px}
+.arch-history-row .mono{font-size:10px;color:var(--muted)}
+.arch-history-row a{text-decoration:none}
+.arch-history-row a:hover{text-decoration:underline}
+.arch-inspector header { display:flex; align-items:start; justify-content:space-between; gap:8px 14px }
+.arch-inspector h2 { margin:0; font-size:16px }
+.arch-inspector header span,.arch-observation-source { font-size:11.5px; color:var(--muted) }
+.arch-inspector-content > p { margin:7px 0 }
+.arch-observation { border-top:1px solid var(--line); margin-top:8px; padding-top:7px }
+.arch-observation p { margin:3px 0 0 }
+.arch-badge { display:inline-flex; font-size:11px; gap:5px; margin-left:6px }
+
+.workspace-shell{display:flex;flex-wrap:nowrap;align-items:stretch;width:100%;height:100dvh;overflow:hidden}
+.workspace-main{flex:1 1 0;min-width:0;height:100dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:0 22px 24px}
+.workspace-rail{flex:0 0 218px;min-width:0;height:100dvh;box-sizing:border-box;overflow:hidden;background:var(--rail);border-right:1px solid var(--line);padding:16px 10px 12px;display:flex;flex-direction:column;gap:24px}
+.workspace-rail .rail-brand{display:flex;align-items:center;gap:6px;min-width:0}
+.workspace-rail .rail-brand>a{flex:1;min-width:0}
+.rail-toggle{display:grid;place-items:center;flex:none;width:26px;height:28px;border-radius:0;color:var(--muted)}
+.rail-toggle svg{width:17px;height:17px}
+.workspace-shell.rail-collapsed .workspace-rail{flex-basis:58px;padding:12px 6px;gap:18px}
+.rail-collapsed .rail-brand{flex-direction:column;gap:9px}
+.rail-collapsed .rail-brand>a{flex:none;padding:0!important}
+.rail-collapsed .nav-i{justify-content:center;padding:0;height:36px}
+.rail-collapsed .rail-label,.rail-collapsed .workspace-rail .cap,.rail-collapsed .rail-note,.rail-collapsed .rail-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rail-collapsed .workspace-rail .seg{flex-direction:column;padding:2px;align-self:center!important}
+.rail-collapsed .workspace-rail .seg button{padding:0 6px;justify-content:center}
+.rail-collapsed .rail-footer{padding-inline:0!important}
+@media(max-height:430px){.workspace-rail{gap:10px!important;padding-block:8px!important}.rail-note{display:none!important}.rail-footer{gap:4px!important;padding-top:5px!important}.workspace-rail .nav-i{min-height:28px}}
+.atlas-shell:not(.rail-collapsed) .workspace-rail{flex-basis:190px;gap:20px;padding:14px 8px 10px}
+.atlas-shell.rail-collapsed .workspace-rail{flex-basis:58px}
+
+.atlas-main{display:flex;flex-direction:column;height:100dvh;padding:0 14px 10px!important}
+.atlas-main>header{min-height:40px!important}
+.graph-toolbar{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:12px}
+.atlas-main .graph-toolbar{margin-bottom:8px}
+.cluster-picker select{max-width:min(36vw,280px);text-overflow:ellipsis}
+.cluster-info{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.cluster-info button{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.atlas-main .graph-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:7px;flex:none}
+.graph-search-row{position:relative;display:flex;min-width:0;width:100%}
+.graph-search-row>label{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid var(--line);border-radius:0;background:var(--paper);color:var(--muted)}
+.graph-search-row input[type=search]{width:100%;min-width:0;flex:1;font-size:12.5px;color:var(--ink);outline:none}
+.graph-search-row>label:focus-within{border-color:var(--atlas-focus);box-shadow:0 0 0 1px var(--atlas-focus)}
+.graph-config-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0}
+.atlas-board{position:relative;flex:1 0 310px;min-height:0;display:block!important}
+.atlas-board>section{height:100%;box-sizing:border-box;display:flex;flex-direction:column}
+.atlas-board .legend-keys{display:none!important}
+.atlas-shell{--atlas-drawer-width:min(clamp(420px,44vw,680px),calc(100vw - 58px))}
+.atlas-inspector{position:fixed;top:0;right:0;bottom:0;z-index:20;width:var(--atlas-drawer-width);height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border-left:1px solid var(--line);box-shadow:-12px 0 35px #0003}
+.atlas-inspector h2{overflow-wrap:anywhere}
+.atlas-inspector .inspector-close{position:sticky;top:0;z-index:1;background:var(--paper);align-items:center;justify-content:space-between!important;padding:12px 16px!important}
+.atlas-inspector .inspector-close .cap{font-size:11px}
+.atlas-shell:has(.atlas-inspector) .atlas-tools{left:9px;right:auto}
+.atlas-shell:has(.atlas-inspector) :is(.atlas-hint,.relational-status){bottom:48px}
+@media(max-width:600px){.atlas-shell:has(.atlas-inspector) .atlas-tools{display:none}}
+.atlas-inspector .inspector-close{display:flex;justify-content:flex-end;padding:6px;border-bottom:1px solid var(--line)}
+.atlas-shell.expanded .workspace-rail,.atlas-shell.expanded .atlas-main>header{display:none!important}
+.atlas-surface{position:relative;background:var(--atlas-canvas);flex:1;min-height:0}
+#wiki-atlas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;background:var(--atlas-canvas)}
+#wiki-atlas:focus{outline:none}
+#wiki-atlas:focus-visible{outline:2px solid var(--atlas-focus);outline-offset:-2px}
+#wiki-atlas.panning,#wiki-atlas.panning *{cursor:grabbing}
+.atlas-edge{stroke:var(--edge);stroke-width:1;opacity:.34;pointer-events:none;vector-effect:non-scaling-stroke}
+.atlas-edge[data-relation="nav"],.atlas-edge.cross-cluster{opacity:.16}
+.atlas-edge.focused{stroke:var(--ink);stroke-width:1.55;opacity:.85}
+.atlas-page{fill:var(--node-color);stroke:var(--atlas-canvas);stroke-width:.7;cursor:pointer}
+.atlas-page .hit{fill:transparent;stroke:none}
+.atlas-page .halo{fill:var(--atlas-canvas);stroke:var(--ink);stroke-width:1.5}
+.atlas-page:hover .hit,.atlas-page:focus-visible .hit{fill:var(--ink);opacity:.28}
+.atlas-page.neighbor{stroke:var(--ink);stroke-width:.9}
+.atlas-culled{display:none}
+.atlas-label{fill:var(--ink);stroke:var(--atlas-canvas);paint-order:stroke;stroke-linejoin:round;font-weight:600}
+.atlas-label.selected{font-weight:690}
+.atlas-cluster-outline{fill:var(--cluster-color);fill-opacity:.045;stroke:var(--cluster-color);stroke-width:1.55;stroke-dasharray:6 5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.atlas-cluster-label{font-weight:680}
+.atlas-loading{display:grid;place-items:center;flex:1;min-height:180px;color:var(--muted);font-size:13px}
+.ctl:has(input:disabled){opacity:.6}
+.atlas-divider{stroke:var(--line);stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
+.atlas-tools{position:absolute;right:9px;bottom:9px;display:flex;background:var(--paper);border:1px solid var(--line);border-radius:0}
+.atlas-tools button{min-width:32px;height:30px;padding:0 8px;font-size:13px;font-weight:500}
+.atlas-tools button+button{border-left:1px solid var(--line)}
+.atlas-tools button:hover{background:var(--soft)}
+.atlas-hint{position:absolute;left:8px;bottom:9px;background:var(--atlas-canvas);padding:3px 4px;color:var(--muted);font:10px var(--mono);pointer-events:none}
+@media(max-width:980px){.workspace-main{padding:0 12px 18px}}
+@media(max-width:700px){
+  .atlas-main{flex-basis:0!important;padding:0 6px 6px!important}
+  .atlas-main>header>div:first-child,.atlas-main>header .mono>span:last-child{display:none}
+  .atlas-hint{font-size:9px}
+}
+/* Relational cartography — approved mockup 03, isolated from the other views. */
+.relational-surface{--map-water:var(--atlas-canvas);--map-coast:#71808e;--map-text:#27333f;--map-soft:#485867;--map-shadow:#f5f6f7;--map-land:#f3f5f6;background:var(--map-water)}
+:root.dark .relational-surface{--map-coast:#a1afbe;--map-text:#f3f5f8;--map-soft:#c2cbd6;--map-shadow:#11151b;--map-land:#252b35}
+#wiki-atlas.atlas-relational{background:var(--map-water)}
+.relational-feature{fill:color-mix(in srgb,var(--land-color) 45%,var(--map-land));stroke:var(--map-coast);stroke-opacity:.66;stroke-width:1.15;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:zoom-in}
+.relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 37%,var(--map-land));stroke-opacity:.57;stroke-width:.8}
+.relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 32%,var(--map-land));stroke-opacity:.48;stroke-width:.65;cursor:pointer}
+.relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 39%,var(--map-land))}
+:root:not(.dark) .relational-feature{fill:color-mix(in srgb,var(--land-color) 24%,var(--map-land))}
+:root:not(.dark) .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 20%,var(--map-land))}
+:root:not(.dark) .relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 17%,var(--map-land))}
+.relational-feature:hover{filter:brightness(1.13);stroke-opacity:.95}
+.relational-feature.selected{stroke:var(--map-text);stroke-width:2;stroke-opacity:1;filter:brightness(1.14)}
+.relational-coast{stroke:var(--map-coast);stroke-width:1.65;stroke-opacity:.62;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.relational-arc{fill:none;stroke:var(--map-soft);stroke-opacity:.30;stroke-dasharray:3 6;vector-effect:non-scaling-stroke}
+.relational-arc.focused{stroke-opacity:.68}
+.relational-label,.relational-sub{text-anchor:middle;dominant-baseline:middle;fill:var(--map-text);font-family:Inter,system-ui,sans-serif;paint-order:stroke;stroke:var(--map-shadow);stroke-opacity:.44;stroke-linejoin:round;pointer-events:none}
+.relational-label{font-weight:570;letter-spacing:normal;text-rendering:optimizeLegibility}
+.r-label-country{font-weight:620}
+.relational-sub{fill:var(--map-soft);font-weight:400;stroke-width:0}
+.relational-excerpt{text-anchor:middle;dominant-baseline:middle;fill:var(--map-text);font-family:Inter,system-ui,sans-serif;font-weight:400;pointer-events:none}
+.map-frame .atlas-tools{z-index:4}
+.map-frame .atlas-tools button{touch-action:manipulation}
+
+.relational-map-heading{position:absolute;top:15px;left:15px;display:flex;flex-direction:column;gap:4px;color:var(--map-soft);pointer-events:none;font-size:11px;max-width:45%}
+.relational-map-heading .cap{color:var(--map-soft);opacity:.8}
+.relational-status{position:absolute;bottom:12px;left:15px;color:var(--map-soft);font:10px var(--mono);pointer-events:none}
+.relational-minimap{display:none;position:absolute;right:9px;top:49px;width:134px;height:81px;border:1px solid color-mix(in srgb,var(--map-coast) 30%,transparent);border-radius:0;overflow:hidden;background:var(--map-water);box-shadow:0 4px 15px #0002}
+.relational-minimap.visible{display:block}
+.relational-minimap svg{width:100%;height:100%;cursor:crosshair}
+.relational-legend{display:flex;gap:9px 14px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.relational-legend span{display:inline-flex;align-items:center;gap:5px}
+.relational-legend i{width:9px;height:9px;border-radius:0;display:inline-block}
+@media(max-width:700px){.relational-minimap{width:100px;height:63px}.relational-map-heading{top:9px;left:9px}.relational-status{left:9px}}
+
+.nav-i>svg.g{flex:0 0 16px!important;width:16px!important;height:16px!important;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail-count{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 4px;box-sizing:border-box;font:600 11px var(--sans);border-radius:0;color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+.rail-active{display:block;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.wiki-reading{padding:1px 14px 16px;font-size:14px;line-height:1.64;overflow-wrap:anywhere;white-space:pre-wrap}
+.wiki-reading strong{font-weight:650}.wiki-reading h3,.wiki-reading h4{margin:18px 0 6px;font-size:15px;line-height:1.4}.wiki-reading p{margin:0 0 10px}.wiki-reading code{font-size:.9em;background:var(--soft);border-radius:0;padding:1px 3px}
+.dm-subnav{margin:0 0 3px 18px;border-left:1px solid var(--line);display:grid}
+.dm-subnav a.nav-i{min-height:26px;font-size:12px;padding:0 12px;color:var(--muted)}
+.dm-subnav a.nav-i[aria-current=page]{box-shadow:inset 2px 0 var(--ink);background:var(--soft);color:var(--ink);font-weight:500}
+.rail-collapsed .dm-subnav{margin:0;border:0}
+.rail-collapsed .dm-subnav a.nav-i{height:26px;font-size:11px;padding:0}
+.dm{--panel-line:color-mix(in srgb,var(--line) 75%,transparent);display:grid;gap:14px;padding:18px 0;max-width:1530px;margin:auto;min-width:0;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums}
+
+.dm h1{font-size:24px;letter-spacing:-.02em;font-weight:600;margin:0}.dm h2{font-size:16px;letter-spacing:-.025em;font-weight:625;margin:0}
+.dm p,.dm small,.dm-kpi span{color:var(--muted);font-size:12px;line-height:1.55;margin:0}.dm p{margin-top:7px}.dm .dm-warning{margin:0;color:var(--warn)}
+.dm-heading,.dm-actions,.dm-row,.dm-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dm-heading,.dm-row{justify-content:space-between}.dm .dm-actions{gap:12px}.dm select{font:inherit;font-size:13px;background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:0;padding:8px 10px;max-width:100%}
+.dm-panel{background:var(--paper);border:1px solid var(--line);border-radius:0;padding:20px;min-width:0}
+.dm-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:15px 0}.dm-kpi>div{display:grid;gap:3px;padding:0 16px;align-content:start}.dm-kpi>div+div{border-left:1px solid var(--line)}.dm-kpi span{font-size:13px;font-weight:520}.dm-kpi strong{font-size:clamp(23px,2.1vw,33px);letter-spacing:-.04em;font-weight:625;overflow-wrap:anywhere}
+.dm .accent,.dm .dm-link{color:var(--measure)}.dm .pass{color:var(--ok)}.dm .setup{color:var(--warn)}.dm .danger,.dm .fail{color:var(--danger)}
+.dm-pair{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(335px,1fr);gap:17px}.dm-pair.half{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dm-legend{gap:18px;margin:12px 0 4px;color:var(--muted);font-size:12px}.dm-legend span:before,.dm-badge:before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--measure)}.dm-legend .failed-cost:before{background:var(--danger)}
+.dm-scroll{overflow:auto;min-width:0}.dm-plot{height:170px;margin:27px 8px 32px 50px;position:relative;display:flex}.dm-gridline{position:absolute;left:0;right:0;border-top:1px solid var(--panel-line)}.dm-gridline span{position:absolute;right:calc(100% + 9px);top:-9px;color:var(--muted);font-size:11px}
+.dm .dm-bar{background:transparent;border:none;position:relative;display:flex;justify-content:center;align-items:flex-end;flex:1 1 0;min-width:0;cursor:pointer;padding:0;color:var(--ink)}
+.dm .dm-bar:hover,.dm-bar.selected{background:color-mix(in srgb,var(--measure) 6%,transparent);border-radius:0}
+.dm-pillar{width:68%;max-width:64px;background:var(--measure);position:relative;border-radius:0}.dm-pillar i{display:block;background:var(--danger);border-radius:inherit}.dm-pillar b,.dm-axis{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px}.dm-pillar b{bottom:calc(100% + 5px);font-weight:600}.dm-axis{top:calc(100% + 8px);color:var(--muted)}
+.dm .dm-link,.dm-drivers button,.dm-list button{font:inherit;font-size:13px;cursor:pointer;border:none;background:none;text-align:left;padding:0;text-decoration:none}
+.dm-drivers button,.dm-list button{display:block;width:100%;margin:16px 0;color:var(--ink)}.dm-drivers button:hover,.dm-list button:hover,.dm .dm-link:hover{color:var(--measure);text-decoration:underline}
+.dm-drivers small{margin:4px 0 7px}.dm-track{display:block;background:var(--soft);border-radius:0;height:7px;overflow:hidden}.dm-track i{height:100%;display:block;border-radius:inherit;background:var(--measure);min-width:0}
+.dm-table{padding:0;overflow:hidden}.dm-table>.dm-row{padding:18px 20px}.dm-table>p{padding:4px 20px 14px}
+.dm table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}.dm th,.dm td{text-align:right;border-top:1px solid var(--panel-line);padding:11px 15px}.dm th{background:var(--soft);font-size:12px;color:var(--muted);font-weight:510}.dm th:first-child,.dm td:first-child,.dm-table:not(.dm-heat) :is(td,th):nth-child(2){text-align:left}.dm-table .dm-scroll .dm-link{font-weight:580;color:var(--ink)}.dm-share{display:flex;align-items:center;gap:10px}.dm-share .dm-track{width:clamp(54px,8vw,135px)}
+.dm-badge{display:inline-flex;align-items:center;font-size:12px;font-weight:540;border-radius:0;padding:4px 8px;background:color-mix(in srgb,currentColor 10%,transparent);width:max-content}.dm-badge:before{background:currentColor;width:6px;height:6px}
+.dm-issue{display:grid;align-items:center;grid-template-columns:minmax(130px,1fr) minmax(122px,1fr) 3fr auto;gap:16px;padding:14px 0;font-size:13px}.dm-issue+.dm-issue{border-top:1px solid var(--line)}.dm-issue:last-child{padding-bottom:0}.dm-issue>span:not(.dm-badge){color:var(--muted);line-height:1.55}
+.dm .dm-actions :is(.btn,select){height:32px;box-sizing:border-box;padding:0 10px;font-size:12px}
+.dm-chart,.dm-matrix,.dm-table{container-type:inline-size}
+.dm-chart .dm-row strong{font-size:20px;font-weight:550;letter-spacing:-.02em}
+.dm .dm-readout{font-size:12px;color:var(--ink);min-height:19px}
+.dm-gridline span{white-space:nowrap}
+.dm-bar.unknown:after{content:'';position:absolute;bottom:1px;width:62%;max-width:50px;height:4px;background:repeating-linear-gradient(120deg,var(--muted) 0 1px,transparent 1px 3px)}
+.dm-bar.zero:after{content:'';position:absolute;bottom:0;background:var(--measure);height:2px;width:50%}
+.dm-axis,.dm-pillar b{font-size:11px}
+.dm-bar:first-of-type .dm-axis{left:0;transform:none}
+.dm-bar:last-of-type .dm-axis{left:auto;right:0;transform:none}
+.dm-legend span.unknown:before{border-radius:0;background:repeating-linear-gradient(120deg,var(--muted) 0 1px,transparent 1px 3px)}
+.dm-rank{display:grid;gap:4px;width:100%;margin-top:13px;font-size:12px;text-align:left}
+.dm-rank .dm-row{gap:4px;flex-wrap:nowrap}
+.dm-rank .dm-row span:first-child{margin-right:auto;overflow-wrap:anywhere}
+.dm-rank .dm-row small{min-width:52px;text-align:right}
+.dm-rank:hover .dm-track{outline:1px solid var(--muted)}
+.dm-track{height:6px}
+.dm-topruns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.dm-topruns button{margin:10px 0 0}
+.dm-now{border-left:3px solid currentColor;padding:12px 16px}
+.dm-now .dm-row{gap:6px 12px}
+.dm-now h2{font-size:15px;letter-spacing:0;font-weight:600}
+.dm-now .dm-badge{font-size:11px}
+.dm-now .dm-other{color:var(--muted)}
+.dm-now .dm-issue{color:var(--ink);font-size:12px;padding:10px 0;gap:8px}
+.dm-now .dm-issue:last-child{padding-bottom:0}
+.dm-now details{margin-top:8px;color:var(--muted);font-size:12px}
+.dm-now summary{cursor:pointer}
+.dm-matrix{padding:16px}
+.dm-matrix .dm-row{margin-bottom:10px}
+.dm-mrow{display:grid;grid-template-columns:145px minmax(0,1fr) 85px 122px;gap:14px;align-items:center;padding:5px 0;font-size:12px}
+.dm-mrow+.dm-mrow{border-top:1px solid var(--panel-line)}
+.dm-mrow .dm-link{font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.dm-mrow>span{text-align:right}
+.dm-mrow .dm-badge{font-size:11px}
+.dm-mrow .dm-rate{font-weight:550}
+.dm-days{display:grid;grid-template-columns:repeat(var(--days),minmax(0,1fr));gap:3px;position:relative}
+.dm-dates{height:16px;font-size:10px;color:var(--muted)}
+.dm-dates span{position:absolute;white-space:nowrap;transform:translateX(-50%)}
+.dm-dates span:first-child{left:0!important;transform:none}
+.dm-dates span:last-child{left:auto!important;right:0;transform:none}
+.dm .dm-cell{min-width:0;height:24px;font-size:11px;cursor:pointer;background:color-mix(in srgb,currentColor 16%,var(--paper))}
+.dm .dm-cell:not(:disabled):hover{outline:1px solid currentColor}
+.dm-cell.mixed{color:var(--warn)}
+.dm-cell.blank{cursor:default;color:var(--muted);background:var(--soft)}
+.dm-cell.fail{background:var(--danger);color:var(--paper)}
+.dm-cell.pass{background:color-mix(in srgb,var(--ok) 18%,var(--paper))}
+.dm-cell.setup{background:repeating-linear-gradient(120deg,var(--paper) 0 4px,color-mix(in srgb,var(--warn) 16%,var(--paper)) 4px 6px)}
+.dm-key{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:11px;color:var(--muted);margin:10px 0 4px}
+.dm-key i{font-style:normal}
+.dm-table>.dm-scroll{overflow:visible}
+.dm-table table{table-layout:fixed;white-space:normal;overflow-wrap:anywhere}
+.dm-table :is(td,th){padding:10px 8px;font-size:12px}
+.dm-table .dm-share .dm-track{flex:1;min-width:0}
+@container(max-width:780px){
+ .dm-mrow{grid-template-columns:115px minmax(0,1fr) 64px 108px;gap:8px}
+ .dm-table :is(td,th):nth-child(6){display:none}
+}
+@container(max-width:600px){
+ .dm-mrow{grid-template-columns:105px minmax(0,1fr) 58px;gap:6px}
+ .dm-mrow .dm-last{display:none}
+ .dm-days{gap:2px}
+ .dm-table :is(td,th):is(:nth-child(4),:nth-child(7)){display:none}
+}
+@container(max-width:410px){
+ .dm-mrow{grid-template-columns:minmax(0,1fr) auto}
+ .dm-days{grid-column:1/-1;grid-row:2}
+ .dm-table :is(td,th):nth-child(2){display:none}
+}
+@media(max-width:950px){.dm-topruns{grid-template-columns:1fr}}
+.dm-list{margin-top:12px}.dm-list .dm-row{display:flex;margin:0;font-size:13px;padding:8px 0}.dm-list .dm-row+.dm-row{border-top:1px solid var(--panel-line)}
+dialog.dm-modal{display:none;border:0;padding:22px;border-radius:0;color:var(--ink);background:var(--paper);width:min(980px,92vw);max-height:83dvh;box-shadow:0 12px 60px #10183035}
+dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}dialog.dm-modal::backdrop{background:#12192c50}
+@media(max-width:1120px){.dm-pair,.dm-pair.half{grid-template-columns:minmax(0,1fr)}.dm-kpi{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}.dm-kpi>div:nth-child(3){border:0}.dm-issue{grid-template-columns:1fr auto}.dm-issue span:not(.dm-badge){grid-column:1/-1}}
+
+/* Compact atlas chrome; expanding the key never resizes the map. */
+.workspace-main>header b{font-weight:500}
+.graph-title{display:grid;gap:8px;margin-top:10px}
+.graph-title h1{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.015em;margin:0}
+
+.graph-config-row{gap:6px}
+.graph-config-row :is(.ctl,.btn),.arch-actions>.btn{height:32px;box-sizing:border-box;font-size:12px}
+.graph-config-row select{font-weight:500}
+.graph-config-row .ctl{padding-left:8px;gap:5px}
+.graph-config-row select{field-sizing:content;max-width:180px}
+.map-frame{position:relative;display:flex;flex:1;min-height:0;overflow:hidden}
+.map-inspect.btn{position:absolute;right:9px;top:9px;z-index:4;display:flex;gap:6px;align-items:center;height:32px;background:var(--paper)}
+.map-inspect.btn:hover{background:var(--soft)}
+.map-frame .atlas-tools button{display:grid;place-items:center}
+.legend-slot{position:relative;flex:0 0 34px}
+.graph-legend{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:10px;background:var(--paper);border-top:1px solid var(--line);padding:0 10px;height:33px;z-index:4}
+.graph-legend details{flex:none}
+.graph-legend summary{cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:500;line-height:30px}
+.graph-legend summary::-webkit-details-marker{display:none}
+.graph-legend summary:before{content:'';width:5px;height:5px;border-right:1.5px solid;border-top:1.5px solid;transform:rotate(45deg)}
+.graph-legend details[open] summary:before{transform:rotate(135deg)}
+.legend-more{color:var(--muted);font-size:11px;width:4ch}
+.legend-strip,.legend-items{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.legend-strip{min-width:0;flex:1}
+.legend-strip :is(.relational-legend,.legend-items){flex:1 1 200px;min-width:0}
+.legend-strip .cluster-info button{height:24px;box-sizing:border-box;font-size:11.5px}
+.legend-strip .cluster-info{max-width:100%}
+.legend-strip .cluster-info nav{max-width:100%}
+.graph-legend:has(details[open]) .cluster-info{width:100%}
+.legend-strip :is(button,span,i){flex:none;white-space:nowrap}
+.graph-legend:not(:has(details[open])) .legend-strip{height:26px;overflow:clip;align-content:flex-start}
+.graph-legend:not(:has(details[open])) .legend-strip :is(.relational-legend,.legend-items){row-gap:8px}
+.graph-legend:not(:has(details[open])) .legend-strip :is(.relational-legend,.legend-items)>*{height:26px;box-sizing:border-box;display:inline-flex;align-items:center}
+.graph-legend:has(details[open]){display:block;height:auto;max-height:min(38vh,300px);overflow:auto;padding-bottom:8px;box-shadow:0 -4px 14px #0001}
+.graph-legend:has(details[open]) .legend-strip{margin-top:5px}
+.graph-legend:has(details[open]) .legend-more{display:none}
+@media(max-width:700px){.graph-title h1{font-size:19px}.atlas-hint,.relational-status{bottom:48px}}
+ .host-link,.host-link *{cursor:pointer;pointer-events:all}.host-link:hover .arch-zone-name{fill:var(--ink);text-decoration:underline}
+.idea-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin:12px 0;color:var(--muted)}
+.workspace-main:has(.idea-page){padding-bottom:0;overflow:hidden}
+.idea-page{height:100%;display:flex;flex-direction:column;max-width:1670px;margin:auto;--wash:color-mix(in srgb,var(--mineral-blue) 8%,var(--paper));--accent:var(--volume);overflow-wrap:anywhere}
+.idea-page *{box-sizing:border-box}
+.idea-page .title-row{align-items:center;margin:20px 0 15px}
+.idea-page button,.idea-page a{transition:background .12s}
+.idea-page button:disabled{opacity:.48;cursor:default}
+.idea-page svg{width:16px;height:16px;flex-shrink:0}
+.ir-line,.ir-btn,.ir-meta,.ir-tabs,.ir-label,.ir-foot,.ir-src{display:flex;align-items:center;gap:8px}
+.ir-between{justify-content:space-between}
+.ir-meta{font-size:12px;color:var(--muted);gap:10px;flex-wrap:wrap}
+.ir-meta kbd{font:11px var(--mono);padding:1px 5px;border:1px solid var(--line);border-radius:4px}
+.ir-tabs{gap:20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ir-tabs button{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;border-bottom:2px solid transparent;padding:8px 0 11px}
+.ir-tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);font-weight:550}
+.ir-tabs span{font-size:11px;background:var(--soft);border-radius:6px;min-width:20px;padding:1px 5px}
+.ir-tabs [aria-pressed=true] span{background:var(--wash);color:var(--accent)}
+.ir-btn{font-size:13px;font-weight:500;justify-content:center;min-height:33px;padding:6px 11px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:var(--paper)}
+.ir-btn:hover:not(:disabled),.ir-src:hover,.idea-row:hover{background:var(--soft)}
+.ir-btn.primary{background:var(--ok);color:var(--paper);border-color:transparent}
+.ir-btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--ok) 86%,var(--ink))}
+.ir-btn.negative{color:var(--danger)}
+.ir-btn.flat{border-color:transparent;background:none}
+.ir-grid{flex:1;min-height:0;display:grid;grid-template-columns:clamp(290px,30%,440px) minmax(0,1fr)}
+.ir-list,.ir-reading{min-width:0;min-height:0;display:flex;flex-direction:column}
+.ir-list{border-right:1px solid var(--line);padding:16px 14px 0 0;gap:12px}
+.ir-find{border:1px solid var(--line);border-radius:7px;padding:7px 10px;color:var(--muted);gap:9px}
+.ir-find:focus-within{border-color:var(--accent)}
+.ir-find input{width:100%;min-width:0;outline:none!important;color:var(--ink);font:inherit}
+.ir-stack,.ir-scroll{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
+.idea-row{display:block;width:100%;padding:14px;text-align:left;border:1px solid transparent;border-radius:9px;margin-bottom:5px}
+.idea-row[aria-current=true]{border-color:color-mix(in srgb,var(--accent) 25%,var(--line));background:var(--wash)}
+.idea-row strong{display:block;font-size:14px;font-weight:550;line-height:1.42;margin:7px 0 5px;letter-spacing:-.01em}
+.idea-row .ir-preview{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.ir-kind{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--kind);font-size:12px}
+.ir-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px 26px;gap:10px}
+.ir-bar .ir-btn{min-height:26px;padding:3px 6px}
+.ir-content{max-width:830px;margin:auto;padding:10px clamp(16px,3vw,52px) 25px}
+.ir-content h2{font-size:clamp(20px,1.65vw,27px);line-height:1.27;font-weight:580;letter-spacing:-.026em;margin:4px 0 16px}
+.ir-content p{font-size:14.5px;line-height:1.63;margin:6px 0 0;white-space:pre-line}
+.ir-content code{font:13px var(--mono);background:var(--soft);padding:1px 4px;border-radius:3px}
+.ir-label,.ir-content summary{font-size:13px;font-weight:560}
+.ir-label{margin:19px 0 3px}
+.ir-step{padding:14px 17px;border-radius:9px;margin:18px 0;background:color-mix(in srgb,var(--mineral-jade) 7%,var(--paper));border-left:3px solid var(--mineral-jade)}
+.ir-step .ir-label{color:var(--ok);margin:0}
+.ir-content details{border-top:1px solid var(--line)}
+.ir-content summary{cursor:pointer;padding:13px 0}
+.ir-content summary span{color:var(--muted);font-weight:400;margin-left:10px;font-size:12px}
+.ir-content details p,.ir-event{color:var(--muted);font-size:13px;margin:0 0 14px}
+.ir-src{padding:7px 4px;color:var(--accent);text-decoration:none;font-size:13px;border-radius:5px}
+.ir-src:last-child{margin-bottom:10px}
+.ir-src svg:last-child{margin-left:auto}
+.ir-foot{flex-direction:column;align-items:stretch;gap:9px;border-top:1px solid var(--line);padding:13px 0 16px 24px}
+.ir-foot textarea,.ir-foot input{font:inherit;line-height:1.45;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.ir-foot textarea{width:100%;display:block;min-height:38px;max-height:100px;resize:vertical}
+.ir-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ir-actions .ir-push{margin-left:auto}
+.ir-empty{margin:auto;padding:32px;text-align:center;color:var(--muted)}
+.ir-empty h3{margin:8px 0;color:var(--ink);font-size:16px;font-weight:550}
+.ir-note{padding:9px 12px;color:var(--ok);background:var(--rail);border-bottom:1px solid var(--line)}
+.ir-error{color:var(--danger)}
+.ir-back{display:none}
+@media(max-width:1050px){.ir-grid{grid-template-columns:260px minmax(0,1fr)}.ir-actions .ir-btn{font-size:12px;padding:5px 7px}.ir-bar,.ir-foot{padding-left:12px}.ir-meta.ir-keys{display:none}.ir-tabs{gap:13px}}
+@media(max-width:875px){.ir-grid{display:flex}.ir-grid>*{width:100%}.ir-list{padding-right:0;border:0}.ir-grid.open .ir-list,.ir-grid:not(.open) .ir-reading{display:none}.ir-back{display:flex}.ir-tabs{gap:8px}.ir-bar,.ir-foot{padding-left:0}.ir-content{padding-inline:3px}.ir-tabs button{font-size:12px}.ir-tabs span{min-width:15px}.ir-actions{gap:4px}}
+.dm-prior{position:absolute;left:11%;width:78%;height:2px;background:var(--baseline);box-shadow:0 0 0 1px var(--paper);pointer-events:none}
+.dm-legend span.prior-key:before{width:15px;height:2px;background:var(--baseline);border-radius:0;vertical-align:middle}
+.dm-delta{display:grid;grid-template-columns:1fr 1.15fr auto;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-size:12px;margin:12px 0}
+.dm-delta:hover{color:var(--measure);background:var(--soft)}
+.dm-delta b{min-width:60px;text-align:right;font-weight:550}
+.dm-scale{position:relative;height:26px;background:linear-gradient(90deg,transparent 49.5%,var(--line) 49.5% 50.5%,transparent 50.5%)}
+.dm-scale i{position:absolute;top:6px;height:14px;background:var(--measure)}
+.dm-change .dm-row{margin:12px 0;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+.dm-change a{display:inline-block;margin-top:14px}
+.dm-fresh>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:12px}
+.dm-fresh article{background:var(--soft);padding:12px;position:relative}
+.dm-fresh article+article:before{content:'→';position:absolute;left:-15px;top:40%;color:var(--muted)}
+.dm-fresh strong{display:block;font-size:18px;margin:8px 0 3px;font-weight:550}
+.dm-week{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:10px 0}
+.dm-week button{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.dm-week small{font-size:11px}
+.dm-week .dm-cell{display:grid;place-items:center}
+.dm-mini{gap:10px;padding:12px 0}
+.dm-mini .dm-panel{padding:10px 0;border:none;border-bottom:1px solid var(--line)}
+.dm-mini .dm-kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dm-mini .dm-kpi>div{padding:0 7px}
+.dm-mini .dm-kpi strong{font-size:16px;letter-spacing:-.01em}
+.dm-mini .dm-kpi span,.dm-mini .dm-kpi small{font-size:11px}
+.dm-mini .dm-plot{height:125px}
+.dm-mini .dm-legend{gap:10px;font-size:11px}
+@media(max-width:850px){.dm-fresh>div{grid-template-columns:1fr}.dm-fresh article+article:before{display:none}}
+@media(max-width:520px){.dm-mini .dm-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.dm-week .dm-cell{font-size:9px}}
+
+/* Raw uses measured counts, volume, completion and queue colors shared with Monitoring. */
+.raw-view .dm-panel:not(.dm-kpi){padding:15px 16px}
+.raw-view .dm-pair{gap:14px}
+.raw-view .queue{color:var(--baseline)}
+.raw-review{border-left:3px solid var(--warn);padding:10px 14px;background:color-mix(in srgb,var(--warn) 7%,var(--paper))}
+.raw-review summary{cursor:pointer;font-size:13px;font-weight:550}
+.raw-review summary span{color:var(--warn)}
+.raw-review .dm-row{border-top:1px solid var(--line);padding:6px 0;font-size:12px}
+.raw-view h2{font-size:15px;font-weight:600}
+.raw-panel{container-type:inline-size}
+.raw-heat{display:grid;grid-template-columns: minmax(84px,1.9fr) repeat(7,minmax(0,1fr)) minmax(46px,1.15fr);align-items:stretch;gap:3px;margin:12px 0;font-size:11px}
+.raw-heat>*{min-width:0;display:grid;align-items:center;text-align:center;padding:5px 0;overflow-wrap:anywhere}
+.raw-heat .src{text-align:left;font-size:12px}
+.raw-heat .total{text-align:right;font-weight:550}
+.raw-heat .raw-value{background:color-mix(in srgb,var(--series) var(--intensity),var(--paper));color:var(--ink);height:30px;box-sizing:border-box}
+.raw-heat .strong{color:var(--paper);font-weight:550}
+.raw-heat .zero,.raw-heat .gap{background:var(--soft);color:var(--muted)}
+.raw-heat .gap{background:repeating-linear-gradient(130deg,var(--soft) 0 4px,var(--line) 4px 5px)}
+.raw-heat .day-total{border-top:1px solid var(--line);font-weight:550}
+.raw-view .dm-row small{font-size:11px}
+.raw-scale{display:inline-flex;gap:5px;align-items:center;font-size:10px;color:var(--muted)}
+.raw-scale i{width:72px;height:8px;background:linear-gradient(to right,var(--soft),var(--series))}
+.raw-chart{display:block;width:100%;margin-top:8px;font-size:11px;fill:var(--muted)}
+.raw-chart .label{font-weight:550;fill:var(--ink)}
+.raw-sw{display:inline-block;width:10px;height:10px;margin:0 6px 0 10px}
+.raw-queue{display:grid;grid-template-columns:1.45fr 1fr 2fr .85fr .9fr .9fr .85fr;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:12px}
+.raw-queue>*{text-align:right;overflow-wrap:anywhere}
+.raw-queue>:first-child{text-align:left}
+.raw-queue .raw-track{display:flex;height:10px}
+.raw-queue small{font-size:11px}
+.raw-queue .raw-track i{height:100%}
+.raw-queue:first-of-type{margin-top:10px}
+.raw-view .dm-kpi strong{font-size:23px}
+@container(max-width:445px){.raw-heat{font-size:10px;gap:2px;grid-template-columns:70px repeat(7,minmax(0,1fr)) 40px}.raw-heat .src{font-size:11px}}
+@media(max-width:900px){.raw-queue{grid-template-columns:1.3fr repeat(4,1fr)}.raw-queue>:nth-child(2),.raw-queue>:nth-child(3){display:none}}
+</style>
+</head>
+<body>
+<noscript><p style="padding:24px">The control room requires JavaScript.</p></noscript>
+<div id="app"></div>
+<script src="/assets/wiki-atlas.js"></script>
+<script src="/assets/relational-atlas.js"></script>
+<script>
+'use strict';
+/* ------------------------------------------------------------------ helpers */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const act = (name, arg) => `data-act="${name}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ''}`;
+const ARROW = '<svg class="g" viewBox="0 0 24 24" style="width:13px;height:13px" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>';
+const TONE = { ok: ['st st-ok', 'var(--ink)'], warn: ['st st-warn', 'var(--warn)'], fail: ['st st-fail', 'var(--danger)'], off: ['st st-off', 'var(--muted)'] };
+const mark = (tone, label, extra = '') => `<span style="display:inline-flex;align-items:center;gap:6px;font-weight:540;color:${TONE[tone][1]};${extra}"><i class="${TONE[tone][0]}"></i>${esc(label)}</span>`;
+
+
+const S = { view: 'graph', sel: '', mode: 'atlas', colorBy: 'class:domain', sizeBy: 'links', relationalSizeBy: 'relevance',
+  nav: false, hidden: {}, q: '', src: false, copied: false, run: 0, span: 0,
+  unlinked: false, detail: 'auto', inspect: false, expanded: false,
+  groupBy: 'none', groupStrength: 'medium', classDims: [], classDepth: 1, cluster: '', clusterOutlines: false, atlasStyle: 'relational', archLayout: 'components', archDirections: {}, archSelection: '' };
+let railPreference=null;
+try{const saved=localStorage.getItem('secondbrain-rail-collapsed');if(saved!==null)railPreference=saved==='true';}catch{}
+const railMedia=matchMedia('(max-width:980px)');
+const railCollapsed=()=>railPreference??railMedia.matches;
+let N = [], E = [], byId = Object.create(null), lastAtlasTarget = null;
+let graph = null, health = null, runData = null;
+const emptyClusters = { groups: [], byPath: new Map(), eligible: 0 };
+let clusters = {};
+const isClassificationMode = mode => mode === 'classification' || mode.startsWith('class:');
+const isClusterMode = mode => mode === 'community' || mode === 'topic' || isClassificationMode(mode);
+const clusterView = (mode = S.colorBy) => isClassificationMode(mode)
+  ? classificationView(mode === 'classification' ? S.classDims : [mode.slice(6)])
+  : clusters[mode] || emptyClusters;
+const layoutClusters = () => clusterView(S.groupBy);
+const builtinClassDims = ['@context', '@type'];
+let availableClassDims = [...builtinClassDims];
+const classViews = new Map();
+const classLabel = key => key === '@context' ? 'Context' : key === '@type' ? 'Page type'
+  : key.replaceAll('-', ' ').replace(/^./, c => c.toUpperCase());
+const classPathLabel = value => value ? value.split('/').map(classLabel).join(' / ') : 'Unclassified';
+function classificationView(dimensions) {
+  const dims = [...new Set(dimensions)].filter(d => availableClassDims.includes(d)).sort();
+  if (!dims.length) return emptyClusters;
+  const cacheKey = JSON.stringify([dims, S.classDepth]);
+  if (classViews.has(cacheKey)) return classViews.get(cacheKey);
+  const groups = new Map();
+  const pages = N.filter(n => n.kind === 'page' || n.kind === 'hub');
+  for (const n of pages) {
+    const values = dims.map(d => {
+      if (d === '@context') return n.ctx || '';
+      if (d === '@type') return n.type || '';
+      const primary = n.classification?.[d]?.[0];
+      return typeof primary === 'string' ? primary.split('/').slice(0, S.classDepth).join('/') : '';
+    });
+    const id = 'classification-' + encodeURIComponent(JSON.stringify([dims, values]));
+    if (!groups.has(id)) groups.set(id, {id, label: values.map(classPathLabel).join(' · '), members: [], representatives: []});
+    groups.get(id).members.push(n.path);
+  }
+  for (const group of groups.values()) {
+    group.members.sort();
+    group.representatives = group.members.slice(0, 3);
+  }
+  const view = readClusters({eligible: pages.length, groups: [...groups.values()].sort((a,b) =>
+    b.members.length-a.members.length || a.id.localeCompare(b.id))});
+  if (classViews.size >= 12) classViews.delete(classViews.keys().next().value);
+  classViews.set(cacheKey, view);
+  return view;
+}
+function prepareClassification() {
+  const dimensions = new Set([...builtinClassDims, 'domain', 'project']);
+  for (const n of N) for (const dim of Object.keys(n.classification || {})) dimensions.add(dim);
+  availableClassDims = [...dimensions].sort();
+  for (const key of Object.keys(DIMS)) if (key.startsWith('class:')) delete DIMS[key];
+  for (const dim of availableClassDims.filter(d => !builtinClassDims.includes(d))) {
+    DIMS['class:'+dim] = {label: classLabel(dim), vals: []};
+  }
+  S.classDims = S.classDims.filter(d => dimensions.has(d));
+  if (!S.classDims.length) S.classDims = [dimensions.has('domain') ? 'domain' : '@context'];
+  if (!Object.hasOwn(DIMS,S.colorBy)) S.colorBy = 'class:domain';
+  classViews.clear();
+}
+
+function readClusters(data) {
+  if (!data) return emptyClusters;
+  const byPath = new Map();
+  for (const group of data.groups) for (const path of group.members) byPath.set(path, group);
+  return { ...data, byPath };
+}
+
+// Mineral is shared by graph, map and their legends. Tokens remain stable
+// across theme changes; geometry and taxonomy never depend on colour.
+const MINERAL_DOMAINS=Object.freeze({
+  technology:'blue',finance:'jade',product:'amber',personal:'lavender',
+  design:'terracotta',learning:'sage',communication:'rose',unclassified:'slate'
+});
+const MINERAL_CATEGORIES=Object.freeze({
+  context:{work:'blue',personal:'lavender',general:'jade',other:'slate',none:'slate'},
+  type:{concept:'blue',project:'jade',decision:'lavender',playbook:'amber',reference:'terracotta',todo:'rose',index:'slate',other:'slate',evidence:'slate'},
+  source:{chatgpt:'jade',claude:'terracotta',supermemory:'lavender',mcp:'blue',agent:'rose',project:'amber',other:'slate',none:'slate'},
+  author:{dreamer:'blue',hand:'terracotta',override:'lavender',raw:'slate'},
+  fresh:{d1:'blue',d7:'jade',d30:'sage',old:'slate',unknown:'slate'}
+});
+const mineralToken=name=>'var(--mineral-'+name+')';
+const mineralHash=key=>Array.from(String(key)).reduce((h,c)=>Math.imul(h^c.codePointAt(0),16777619)>>>0,2166136261);
+function mineralExtra(key){
+  return 'hsl('+(mineralHash(key)%360)+' var(--mineral-hue-saturation) var(--mineral-hue-lightness))';
+}
+function mineralCategory(mode,key){
+  const mapping=MINERAL_CATEGORIES[mode];
+  const known=mapping&&Object.hasOwn(mapping,key)?mapping[key]:null;
+  return known?mineralToken(known):key==='none'||key==='other'||key==='unknown'||!key?mineralToken('slate'):mineralExtra(mode+':'+key);
+}
+function clusterColor(group){
+  if(!group)return mineralToken('slate');
+  if(group.id.startsWith('classification-')){
+    try{
+      const [dims,values]=JSON.parse(decodeURIComponent(group.id.slice('classification-'.length)));
+      if(values.every(v=>!v))return mineralToken('slate');
+      if(dims.length===1){
+        const dim=dims[0],value=values[0];
+        if(dim==='@context'||dim==='@type')return mineralCategory(dim.slice(1),value);
+        // Keep the approved root domain colour at every taxonomy depth.
+        // Unlisted roots and non-domain dimensions receive stable accents.
+        if(dim==='domain'){
+          const root=value.split('/')[0];
+          return Object.hasOwn(MINERAL_DOMAINS,root)?mineralToken(MINERAL_DOMAINS[root]):mineralExtra('domain:'+root);
+        }
+        return mineralExtra(dim+':'+value);
+      }
+    }catch{}
+  }
+  return mineralExtra(group.id);
+}
+const loading = new Set(['graph','status','runs']);
+const failures = new Set();
+const short = sha => esc(sha?.slice(0, 7) || '—');
+const signal = key => health?.signals.find(item => item.key === key);
+const runs = () => runData?.runs || [];
+const runState = () => runData?.state || (loading.has('runs') ? 'Loading receipts…' : 'Receipts unavailable');
+const W = () => short(graph?.revision || health?.revisions.wiki);
+const R = () => short(health?.revisions.raw);
+const P = () => short(health?.revisions.index);
+const observed = () => esc(health?.observedAt?.replace('T', ' ').replace(/(?:Z|\+00:00)$/, ' UTC') || 'No live observation');
+const since = date => {
+  if (!date) return '—';
+  const elapsed = Math.max(0, (Date.now() - Date.parse(date)) / 1000);
+  return elapsed < 90 ? Math.round(elapsed) + ' s ago' : elapsed < 5400
+    ? Math.round(elapsed / 60) + ' min ago' : Math.round(elapsed / 3600) + ' h ago';
+};
+const empty = (title, message) => `<div class="title-row"><div><h1>${title}</h1><p role="status">${esc(message)}</p></div><button type="button" class="hov btn" ${act('refresh')}>Refresh</button></div>`;
+
+function setGraph(snapshot) {
+  graph = snapshot;
+  N = snapshot?.nodes || [];
+  E = snapshot?.edges || [];
+  byId = Object.assign(Object.create(null), Object.fromEntries(N.map(n => [n.id, n])));
+  neighbors = new Map(N.map(n => [n.id, []]));
+  for (const edge of E) {
+    neighbors.get(edge[0]).push(edge);
+    neighbors.get(edge[1]).push(edge);
+  }
+  clusters = { community: readClusters(snapshot?.communities), topic: readClusters(snapshot?.affinity ?? snapshot?.topics) };
+  prepareClassification();
+  if (!layoutClusters().groups.some(group => group.id === S.cluster)) S.cluster = '';
+  prepareAtlas();
+  if (!byId[S.sel]) {
+    S.sel = atlasPages.reduce((best,n) => !best || degree(n.id)>degree(best.id) ? n : best, null)?.id || N[0]?.id || '';
+    S.inspect=false;
+  }
+}
+
+let refreshing = false;
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    await Promise.all(['graph','status','runs'].map(async name => {
+      let value = null;
+      try {
+        const response = await fetch('/api/' + name, { cache: 'no-store', signal: AbortSignal.timeout(60000) });
+        if (!response.ok) throw new Error('Unavailable');
+        value = await response.json();
+        failures.delete(name);
+      } catch {
+        failures.add(name);
+      }
+      loading.delete(name);
+      if (name === 'graph') setGraph(value);
+      if (name === 'status') health = value;
+      if (name === 'runs') runData = value;
+      route();
+    }));
+  } finally {
+    refreshing = false;
+  }
+}
+
+const DIMS = {
+  community: { label: 'Link communities', vals: [] },
+  topic: { label: 'Embedding affinity', vals: [] },
+  classification: { label: 'Classification', vals: [] },
+  context: { label: 'Context', vals: [['work', 'Work', 'c1'], ['personal', 'Personal', 'c2'], ['general', 'General', 'c5'], ['other', 'Other context', 'cn'], ['none', 'Evidence · no context', 'cn']] },
+  type: { label: 'Page type', vals: [['concept', 'Concept', 'c1'], ['project', 'Project', 'c3'], ['decision', 'Decision', 'c4'], ['playbook', 'Playbook', 'c5'], ['reference', 'Reference', 'c2'], ['todo', 'Todo', 'c4'], ['index', 'Index', 'ink'], ['other', 'Other page type', 'cn'], ['evidence', 'Evidence', 'cn']] },
+  source: { label: 'Evidence source', vals: [['chatgpt', 'ChatGPT export', 'c3'], ['claude', 'Claude export', 'c2'], ['supermemory', 'Supermemory import', 'f3'], ['mcp', 'MCP capture', 'c1'], ['agent', 'Agent session', 'c4'], ['project', 'Project file', 'c5'], ['other', 'Other raw evidence', 'cn'], ['none', 'No citations', 'cn']] },
+  author: { label: 'Authorship', vals: [['dreamer', 'Dreamer only', 'ink'], ['hand', 'Hand-edited text', 'c2'], ['override', 'Owner field override', 'c4'], ['raw', 'Immutable evidence', 'cn']] },
+  fresh: { label: 'Last change', vals: [['d1', '≤ 1 day', 'f1'], ['d7', '≤ 7 days', 'f2'], ['d30', '≤ 30 days', 'f3'], ['old', 'Older', 'f4'], ['unknown', 'Unknown', 'cn']] }
+};
+const REL = { nav: ['lists', 'listed in index'], links: ['links to', 'linked from'], depends_on: ['depends on', 'required by'], cites: ['cites', 'cited by'] };
+const DASH = { nav: 'none', links: 'none', depends_on: '7 5', cites: '1.5 5' };
+const KIND = { hub: 'Hub page', page: 'Wiki page', ev: 'Raw evidence', file: 'Project file' };
+const AUTH = { dreamer: ['Dreamer only', 'The page has no preserved manual body.'], hand: ['Hand-edited text', 'The page has a manual or edited body.'], override: ['Owner field override', 'The Dreamer preserves designated owner fields.'] };
+const isPage = n => n.kind === 'page' || n.kind === 'hub';
+const cv = k => k === 'ink' ? 'var(--ink)' : 'var(--' + k + ')';
+let neighbors = new Map();
+const relationships = id => neighbors.get(id) || [];
+const citesOf = id => relationships(id).filter(e => e[0] === id && e[2] === 'cites').map(e => byId[e[1]]);
+const citedEvidence = id => citesOf(id).filter(n => !isPage(n));
+const citedBy = id => relationships(id).filter(e => e[1] === id && e[2] === 'cites').length;
+const degree = id => relationships(id).filter(e => e[2] === 'links' || e[2] === 'depends_on').length;
+function dimVal(n, d) {
+  if (isClusterMode(d)) return clusterView(d).byPath.get(n.path)?.id || 'none';
+  if (d === 'context') return isPage(n) ? n.ctx : 'none';
+  if (d === 'type') return isPage(n) ? n.type : 'evidence';
+  if (d === 'source') {
+    if (!isPage(n)) return n.src;
+    const c = citedEvidence(n.id); if (!c.length) return 'none';
+    const cnt = {}; c.forEach(x => cnt[x.src] = (cnt[x.src] || 0) + 1);
+    return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  }
+  if (d === 'author') return isPage(n) ? n.author : 'raw';
+  return !Number.isFinite(n.age) ? 'unknown' : n.age <= 1 ? 'd1' : n.age <= 7 ? 'd7' : n.age <= 30 ? 'd30' : 'old';
+}
+function dimEntry(n, d) {
+  if (isClusterMode(d)) {
+    const group = clusterView(d).byPath.get(n.path);
+    return group ? [group.id, group.label, 'cn'] : ['none', 'Ungrouped', 'cn'];
+  }
+  return DIMS[d].vals.find(v => v[0] === dimVal(n, d)) || ['none', '—', 'cn'];
+}
+function knowledgeColorInfo(n,mode=S.colorBy){
+  const [key,label]=dimEntry(n,mode);
+  const group=isClusterMode(mode)?clusterView(mode).byPath.get(n.path):null;
+  return {key,label,color:isClusterMode(mode)?clusterColor(group):mineralCategory(mode,key)};
+}
+const colorOf = n => knowledgeColorInfo(n).color;
+const dotStyle = (c, round) => `width:9px;height:9px;flex:none;display:inline-block;background:${c};border-radius:${round ? '50%' : '2px'}`;
+const ndot = n => `<i style="${dotStyle(colorOf(n), isPage(n))}"></i>`;
+const shown = n => n.id === S.sel || !S.hidden[S.colorBy + ':' + dimVal(n, S.colorBy)];
+
+const defaultSpan = r => Math.max(0, r.spans.findIndex(p => p[3] === 'error'));
+
+/* ------------------------------------------------------------------ chrome */
+const ICON = {
+  ideas:'<path d="M9 17h6m-5 4h4M9 14C8 12 5 11 5 8a7 7 0 1 1 14 0c0 3-3 4-4 6"/>',
+  graph:'<path d="M8 6.5 16 8M6.5 9 10 16M13 16 17 11"/><circle cx="5" cy="6" r="3"/><circle cx="19" cy="9" r="3"/><circle cx="11" cy="19" r="3"/>',
+  architecture:'<path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+  runs:'<rect x="2" y="3" width="20" height="17" rx="3"/><path d="M2 12h5l2.7-5.2L14 16l2.5-4H22"/>'
+};
+const VIEW_TITLE = { raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', graph: 'Knowledge graph', architecture: 'Architecture', runs: 'Monitoring' };
+
+function sidebar() {
+  const navItem = (v, extra = '') => `<a class="nav-i" title="${esc(VIEW_TITLE[v])}" href="#${v === 'runs' ? 'monitoring' : v}"${S.view === v ? ' aria-current="page"' : ''}><svg class="g" viewBox="0 0 24 24" style="width:16px;height:16px" aria-hidden="true">${ICON[v]}</svg><span class="rail-label" style="flex:1">${esc(VIEW_TITLE[v])}</span>${extra ? `<span class="rail-status">${extra}</span>` : ''}</a>`;
+  const warnings = health?.signals.filter(item => item.tone === 'warn' || item.tone === 'fail').length || 0;
+  const statusMark = warnings ? '<span class="rail-count" aria-label="'+warnings+(warnings===1?' alert':' alerts')+'">'+warnings+'</span>' : '';
+  const worker = runData?.worker;
+  const workerMark = worker === 'Running' ? '<span class="rail-active" role="status" title="Running" aria-label="Running"></span>' : '';
+  const dark = document.documentElement.classList.contains('dark');
+  const collapsed=railCollapsed(),toggleLabel=collapsed?'Expand sidebar':'Collapse sidebar';
+  return `<aside class="workspace-rail" aria-label="Workspace menu">
+  <div class="rail-brand"><a href="#graph" aria-label="Memini" style="display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;letter-spacing:-.015em;padding:0 3px">
+    <span class="brand-icon-wrap"><img class="brand-icon" src="/assets/second-brain-icon.png" alt="" width="34" height="34"></span><span class="rail-label">Memini</span></a>
+    <button class="rail-toggle hov" type="button" aria-label="${toggleLabel}" title="${toggleLabel}" aria-expanded="${!collapsed}" ${act('railToggle')}><svg class="g" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16${collapsed?'m4-11 3 3-3 3':'m3-11-3 3 3 3'}"/></svg></button>
+  </div>
+  <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">
+    <div class="cap" style="padding:0 10px 6px">Workspace</div>
+    ${navItem('graph')}${navItem('ideas')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
+    <div class="dm-subnav">${['raw','costs','health'].map(k=>'<a class="nav-i" href="#monitoring/'+k+'" title="'+VIEW_TITLE[k]+'" aria-label="'+VIEW_TITLE[k]+'" '+(S.view===k?'aria-current="page"':'')+'><span>'+VIEW_TITLE[k]+'</span></a>').join('')}</div>
+  </nav>
+  <div class="rail-footer" style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:12px 6px 0;border-top:1px solid var(--line)">
+    <div class="mono rail-note" style="display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);white-space:nowrap"><i class="st st-off"></i>Private control room</div>
+    <div class="seg" role="group" aria-label="Appearance" style="align-self:flex-start">
+      <button type="button" aria-label="Light" title="Light" aria-pressed="${!dark}" ${act('theme', 'light')}><svg class="g" viewBox="0 0 24 24" style="width:13px;height:13px" aria-hidden="true"><circle cx="12" cy="12" r="3.7"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg><span class="rail-label">Light</span></button>
+      <button type="button" aria-label="Dark" title="Dark" aria-pressed="${dark}" ${act('theme', 'dark')}><svg class="g" viewBox="0 0 24 24" style="width:13px;height:13px" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg><span class="rail-label">Dark</span></button>
+    </div>
+  </div>
+</aside>`;
+}
+function topbar() {
+  if(S.view==='ideas')return '';
+  if(S.view==='raw'){
+    const at=health?.rawMonitor?.at;
+    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b>Raw</b></span><span>'+(at?'Git snapshot · '+dTime(at)+' Rome':'Waiting for Git snapshot')+'</span></header>';
+  }
+  if(S.view==='costs'||S.view==='health'){
+    const m=runData?.monitor;
+    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b style="color:var(--ink)">'+VIEW_TITLE[S.view]+'</b></span><span>'+(m?'Grafana snapshot · '+dTime(m.at)+' Rome':'Waiting for Grafana')+'</span></header>';
+  }
+  const behind = health?.revisions.index && health.revisions.wiki && health.revisions.index !== health.revisions.wiki;
+  const index = `<a href="#architecture" class="chip" style="text-decoration:none">${health?.indexEvidence === 'worker_log' ? 'indexer log' : behind ? 'stale index' : 'index'} <b>${P()}</b></a>`;
+  return `<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;min-height:52px;border-bottom:1px solid var(--line)">
+    <div style="font-size:12px;color:var(--muted)">Control room <span aria-hidden="true" style="margin:0 5px">/</span> <b style="color:var(--ink);font-weight:580">${esc(VIEW_TITLE[S.view])}</b></div>
+    <div class="mono" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;color:var(--muted)">
+      <span class="chip">raw <b style="color:var(--ink);font-weight:500">${R()}</b></span>
+      <span class="chip">wiki <b style="color:var(--ink);font-weight:500">${W()}</b></span>
+      ${index}
+      <span style="margin-left:6px">${observed()}</span>
+    </div>
+  </header>`;
+}
+
+/* ------------------------------------------------------------------ knowledge graph */
+function graphView() {
+  const sel=byId[S.sel];
+  if (!sel || !atlasPages.length) return empty('Knowledge graph', loading.has('graph') ? 'Loading wiki…' : failures.has('graph')
+    ? 'The current wiki and forget policy could not be verified.' : 'No visible wiki pages.');
+  const relational=S.atlasStyle==='relational';
+  const layout = relational ? atlasLayout : atlasScene();
+  const groupedLayout = isClusterMode(S.groupBy);
+  const clusterColors = isClusterMode(S.colorBy);
+  const clusterMode = groupedLayout ? S.groupBy : S.colorBy;
+  const grouping = clusterView(clusterMode);
+  const group = groupedLayout ? grouping.groups.find(item => item.id === S.cluster) : null;
+  const members = new Set(group?.members);
+  const representatives = group ? group.representatives.map(path => atlasPages.find(node => node.path === path)).filter(Boolean) : [];
+  const unlinked = relational ? 0 : layout?.isolated.size || 0;
+  const mixed = !group && unlinked > 0 && unlinked < atlasPages.length;
+  const mapPages = atlasPages.filter(n=>shown(n)
+    && (!group || members.has(n.path))
+    && (!mixed || S.unlinked || !layout.isolated.has(n.id) || (S.inspect && n.id===S.sel)));
+  const pageIds = new Set(mapPages.map(n=>n.id));
+  const mapEdges = atlasEdges.filter(([a,b,k])=>pageIds.has(a) && pageIds.has(b) && (S.nav || k!=='nav'));
+  const dimLabel = DIMS[S.colorBy].label;
+  const q = S.q.trim().toLowerCase();
+  const results = q ? N.filter(n => (n.title + ' ' + n.path).toLowerCase().includes(q)).slice(0, 6) : [];
+
+  const body = relational ? relationalAtlasView(mapPages,mapEdges) : !atlasLayout ? '<p role="status" class="atlas-loading">Positioning Wiki pages…</p>' : mapPages.length ? atlasSvg(mapPages,mapEdges) : '<p role="status" style="padding:16px">All pages are filtered out. Select a category below to show it.</p>';
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
+  const outlinesAvailable = atlasOutlineClusters().groups.length > 0;
+  const legend = DIMS[S.colorBy].vals.map(([v, label, c]) => {
+    const n = atlasPages.filter(x => dimVal(x, S.colorBy) === v).length; if (!n) return '';
+    const key = S.colorBy + ':' + v, off = !!S.hidden[key];
+    return `<button type="button" class="hov" aria-pressed="${!off}" ${act('legend', key)} title="Show or hide ${esc(label)}" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:0;font-size:11.5px;${off ? 'opacity:.45;text-decoration:line-through' : ''}"><i style="${dotStyle(mineralCategory(S.colorBy,v), true)}"></i>${esc(label)}<span class="mono" style="font-size:10px;color:var(--muted)">${n}</span></button>`;
+  }).join('');
+  const groupingInfo = groupedLayout || clusterColors ? (group
+    ? `<div class="cluster-info"><i style="${dotStyle(clusterColor(group), true)}"></i><b>${esc(group.label)}</b>
+       <span>${group.members.length} pages</span>
+       <nav aria-label="Representative pages" style="display:inline-flex;gap:4px;flex-wrap:wrap">${representatives.map(n =>
+         `<button class="btn hov" type="button" title="${esc(n.title)}" ${act('find', n.id)}>${esc(n.title)}</button>`).join('')}</nav></div>`
+    : clusterMode === 'topic' && !(graph?.affinity ?? graph?.topics)
+      ? '<div class="cluster-info">Waiting for embedding affinity for this Wiki revision.</div>' : '') : '';
+
+  const expandLabel = S.expanded ? 'Exit expanded view' : 'Expand graph';
+  return `<div class="graph-toolbar">
+    <div class="graph-title"><h1>Knowledge graph</h1>
+    <div class="graph-search-row">
+    <label>
+      <svg class="g" viewBox="0 0 24 24" style="width:14px;height:14px" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
+      <span class="sr">Find page, source or path</span>
+      <input id="q" type="search" placeholder="Find page, source or path" value="${esc(S.q)}" ${act('q')} autocomplete="off" aria-controls="matches">
+    </label>
+    ${results.length ? `<div id="matches" aria-label="Matches" style="position:absolute;z-index:5;left:0;top:38px;width:min(560px,100%);max-width:100%;padding:4px;border:1px solid var(--line);border-radius:0;background:var(--paper);box-shadow:0 8px 24px rgba(0,0,0,.12)">
+      ${results.map(n => `<button type="button" class="hov" ${act('find', n.id)} style="width:100%;display:grid;grid-template-columns:12px minmax(0,1fr);gap:2px 8px;align-items:center;padding:6px 8px;border-radius:0;text-align:left">${ndot(n)}<span style="font-size:12.5px;font-weight:580">${esc(n.title)}</span><span></span><span class="mono" style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.path)}</span></button>`).join('')}
+    </div>` : q ? `<div id="matches" role="status" style="position:absolute;z-index:5;left:0;top:38px;padding:8px 12px;border:1px solid var(--line);border-radius:0;background:var(--paper);font-size:12px;color:var(--muted)">No page, source or path matches.</div>` : ''}
+    </div>
+    </div>
+    <div class="graph-config-row" role="group" aria-label="Visualization settings">
+    <label class="ctl">Atlas style <select aria-label="Atlas style" ${act('atlasStyle')}>${opt('graph', 'Graph', S.atlasStyle)}${opt('relational', 'Relational cartography', S.atlasStyle)}</select></label>
+    <label class="ctl">Group layout <select aria-label="Group layout" ${act('groupBy')}>
+      ${opt('none', relational ? 'Affinity layout' : 'None', S.groupBy)}${opt('community', 'Link communities', S.groupBy)}${opt('topic', 'Embedding affinity', S.groupBy)}${opt('classification', 'Classification', S.groupBy)}
+    </select></label>
+    <label class="ctl">Color by <select aria-label="Color by" ${act('colorBy')}>
+      <optgroup label="Main">${opt('class:domain', 'Domain', S.colorBy)}${opt('class:project', 'Project', S.colorBy)}</optgroup>
+      <optgroup label="Alternative">${['context','type','source','author','fresh','community','topic',...Object.keys(DIMS).filter(key=>key.startsWith('class:')&&!['class:domain','class:project'].includes(key))].map(key=>opt(key,esc(DIMS[key].label),S.colorBy)).join('')}</optgroup>
+    </select></label>
+    <label class="ctl">Size by <select aria-label="Size by" ${act(relational?'relationalSizeBy':'sizeBy')}>${relational?opt('relevance','Relevance',S.relationalSizeBy):''}${opt('cites', 'Citations', relational?S.relationalSizeBy:S.sizeBy)}${opt('links', 'Page links', relational?S.relationalSizeBy:S.sizeBy)}${opt('uniform', 'Uniform', relational?S.relationalSizeBy:S.sizeBy)}</select></label>
+    ${S.groupBy === 'classification' ? `<div class="ctl" role="group" aria-label="Classification dimensions" style="height:auto;min-height:32px;flex-wrap:wrap;padding:4px 8px;max-width:100%;box-sizing:border-box">
+      <span>Dimensions</span>${availableClassDims.map(dim=>`<label style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap"><input type="checkbox" ${act('classDim',dim)}${S.classDims.includes(dim)?' checked':''}${S.classDims.length===1 && S.classDims.includes(dim)?' disabled':''}> ${esc(classLabel(dim))}</label>`).join('')}
+      </div><label class="ctl">Tag depth <select aria-label="Tag depth" ${act('classDepth')}>${[1,2,3,4,5,6].map(d=>opt(d,d===6?'All levels':d,S.classDepth)).join('')}</select></label>` : ''}
+    ${atlasLayout && !relational ? `<label class="ctl" style="padding-right:8px"${outlinesAvailable ? '' : ' title="No cluster data available"'}>
+      <input type="checkbox" ${act('clusterOutlines')}${outlinesAvailable ? (S.clusterOutlines ? ' checked' : '') : ' disabled'}>Cluster outlines</label>` : ''}
+    ${groupedLayout && grouping.groups.length ? `${relational ? '' : `<label class="ctl">Strength <select aria-label="Grouping strength" ${act('groupStrength')}>
+      ${opt('light', 'Light', S.groupStrength)}${opt('medium', 'Medium', S.groupStrength)}${opt('strong', 'Strong', S.groupStrength)}
+    </select></label>`}
+    <label class="ctl cluster-picker">Cluster
+      <select aria-label="Cluster" ${act('cluster')}><option value="">All groups</option>
+      ${grouping.groups.map(item => opt(item.id, esc(item.label) + ' · ' + item.members.length, S.cluster)).join('')}
+      </select></label>` : ''}
+    <label style="display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 4px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox"${S.nav ? ' checked' : ''} ${act('nav')} style="width:14px;height:14px;margin:0;accent-color:var(--ink)">Index links</label>
+    <label class="ctl">Detail <select aria-label="Detail" ${act('detail')}>
+      ${opt('auto', 'Adaptive', S.detail)}${opt('sparse', 'Sparse', S.detail)}${opt('dense', 'Dense', S.detail)}
+    </select></label>
+    ${relational ? `<button class="btn hov" type="button" aria-pressed="${relationalLinks}" ${act('relationalLinks')}>${relationalLinks?'Hide links':'Show links'}</button>` : ''}
+    ${mixed ? `<label class="ctl" style="padding-right:8px"><input type="checkbox"${S.unlinked ? ' checked' : ''} ${act('unlinked')}>${groupedLayout && grouping.groups.length ? 'Unlinked and ungrouped' : 'Unlinked pages'} (${unlinked})</label>` : ''}
+    </div>
+  </div>
+  <div class="board atlas-board">
+    <section aria-label="Graph" style="min-width:0;border:1px solid var(--line);border-radius:0;overflow:hidden;background:var(--paper)">
+      <div class="map-frame">
+        ${body}
+        <button type="button" class="map-inspect btn hov" ${act('inspect')} aria-label="Inspector" title="Inspector" aria-expanded="${S.inspect}">
+          <svg class="g" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16"/><path d="M14 4v16"/></svg>Inspector
+        </button>
+        <div class="atlas-tools" role="group" aria-label="Map controls">
+          <button type="button" ${act('atlasZoom','out')} aria-label="Zoom out">−</button>
+          <button type="button" ${act('atlasZoom','in')} aria-label="Zoom in">+</button>
+          <button type="button" ${act('atlasZoom','fit')}>Fit</button>
+          <button type="button" aria-label="${expandLabel}" title="${expandLabel}" aria-pressed="${S.expanded}" ${act('expand')}>
+            <svg class="g" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="${S.expanded?'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6'}"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="legend-slot">
+        <div class="graph-legend">
+          <details><summary>Legend<span class="legend-more"></span></summary>
+        ${graph?.classification_coverage ? `<div class="cluster-info" aria-label="Classification coverage" title="Visible non-index pages; reviewed means the current classification matches the Dreamer publication digest.">Classification: ${graph.classification_coverage.tagged} / ${graph.classification_coverage.eligible} tagged · ${graph.classification_coverage.agent_reviewed} reviewed by Dreamer · ${graph.classification_coverage.pending} pending${graph.classification_coverage.owner_managed?' · '+graph.classification_coverage.owner_managed+' owner-managed':''}${graph.classification_coverage.invalid?' · '+graph.classification_coverage.invalid+' invalid':''}</div>` : ''}
+          </details>
+          <div class="legend-strip">
+            ${groupingInfo}
+            ${relational ? relationalLegend(mapPages) : !clusterColors ? `<div class="legend-items"><span class="cap">${esc(dimLabel)}</span>${legend}</div>` : ''}
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>`;
+}
+
+function refOf(n) {
+  const repo = n.repo || (isPage(n) ? 'memini-wiki' : 'memini-raw');
+  return { repo, ref: repo + '@' + n.rev + ':' + n.path + (n.anchor ? '#' + n.anchor : '') };
+}
+
+let pageRequest;
+async function readInspector(){
+  pageRequest?.abort();
+  const target=app.querySelector('.wiki-reading');
+  if(!target)return;
+  const id=target.dataset.page,revision=graph.revision;
+  const controller=pageRequest=new AbortController();
+  try{
+    const response=await fetch('/api/page-body?'+new URLSearchParams({id,revision}),{cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    if(data.id!==id||data.revision!==revision||typeof data.body!=='string')throw Error();
+    if(!target.isConnected)return;
+    target.replaceChildren();
+    const text=data.body.trim().replace(/^# (.+)\n/, (line,title)=>title.trim()===byId[id]?.title?'':line);
+    for(const block of text.split(/\n\s*\n/)){
+      if(!block.trim())continue;
+      const heading=block.match(/^#{1,6}\s+([^\n]+)$/);
+      const el=document.createElement(heading?'h3':'p');
+      el.textContent=(heading?heading[1]:block).replace(/^[-*] /gm,'• ').replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g,'$1').replace(/\*\*([^*\n]+)\*\*/g,'$1');
+      target.append(el);
+    }
+    if(!target.childNodes.length)target.textContent='This page has no body text.';
+  }catch(error){
+    if(!controller.signal.aborted)target.textContent='Page unavailable at this revision. Refresh the graph to try again.';
+  }
+}
+function atlasInspector(){
+  const node=byId[S.sel];
+  if(!S.inspect||!node||!atlasPages.length)return '';
+  return '<aside class="atlas-inspector" aria-label="Inspector" data-node-id="'+esc(node.id)+'">'+
+    '<div class="inspector-close"><span class="cap">Inspector</span><button type="button" class="btn hov" '+act('inspect')+'>Close inspector</button></div>'+
+    nodeInspector(node)+'</aside>';
+}
+function nodeInspector(S0) {
+  const { repo, ref } = refOf(S0);
+  const conns = relationships(S0.id).filter(e => S.nav || e[2] !== 'nav').map(e => { const out = e[0] === S0.id, o = byId[out ? e[1] : e[0]]; return { o, rel: REL[e[2]][out ? 0 : 1], k: e[2] === 'nav' ? 9 : out ? 0 : 1 }; }).sort((a, b) => a.k - b.k);
+  const chips = isPage(S0) ? ['type: ' + S0.type, 'context: ' + S0.ctx] : [dimEntry(S0, 'source')[1]];
+  const classifications = isPage(S0) ? Object.entries(S0.classification || {}) : [];
+  const facts = isPage(S0)
+    ? [['Repository', repo], ['Path', S0.path], ['Revision', S0.rev], ['Last change', S0.when]]
+    : [['Repository', repo], ['Path', S0.path], ['Revision', S0.rev + (S0.anchor ? ' · ' + S0.anchor : '')], ['Evidence id', S0.eid], ['Document', S0.doc]];
+  const author = isPage(S0) ? `<div style="display:flex;gap:8px;margin-top:10px;padding:8px 10px;border-radius:0;background:var(--soft);font-size:11.5px;line-height:1.5"><i style="${dotStyle(cv(DIMS.author.vals.find(v => v[0] === S0.author)[2]), true)};margin-top:4px"></i><span><b style="font-weight:620">${AUTH[S0.author][0]}</b><br><span style="color:var(--muted)">${esc(AUTH[S0.author][1])}</span></span></div>` : '';
+  return `<div style="display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:0 14px;border-bottom:1px solid var(--line)">
+      <span class="cap">${KIND[S0.kind]}</span>
+      <span style="display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:560">${ndot(S0)}${esc(dimEntry(S0, S.colorBy)[1])}</span>
+    </div>
+    <div style="padding:14px">
+      <h2 style="margin:0 0 6px;font-size:20px;line-height:1.2;letter-spacing:-.035em;font-weight:640">${esc(S0.title)}</h2>
+      <p style="margin:0;font-size:12.5px;line-height:1.55;color:var(--muted)">${esc(S0.desc)}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px">${chips.map(t => `<span class="mono" style="font-size:10.5px;padding:2px 6px;border:1px solid var(--line);border-radius:0;color:var(--muted)">${esc(t)}</span>`).join('')}</div>
+    </div>
+    ${isPage(S0)?'<article class="wiki-reading" aria-label="Page text" data-page="'+esc(S0.id)+'">Loading page…</article>':''}
+    <div style="padding:12px 14px;border-top:1px solid var(--line)">
+      <div class="cap" style="margin-bottom:8px">Provenance</div>
+      <div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 10px;font-size:11.5px">${facts.map(([k, v]) => `<span style="color:var(--muted)">${k}</span><code style="font-size:11px;overflow-wrap:anywhere">${esc(v)}</code>`).join('')}</div>
+      ${author}
+      ${classifications.length ? `<div style="margin-top:12px"><div class="cap" style="margin-bottom:6px">Classification</div>${classifications.map(([dim,paths])=>`<div style="font-size:11.5px;margin-bottom:4px"><b>${esc(classLabel(dim))}:</b> ${paths.map((path,i)=>`<span style="font-weight:${i===0?600:400}">${esc(classPathLabel(path))}</span>`).join(' · ')}</div>`).join('')}</div>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+        <button type="button" class="hov btn" ${act('src')} aria-expanded="${S.src}">${S.src ? 'Hide pinned reference' : 'Pinned reference'}</button>
+      </div>
+      ${S.src ? `<div style="margin-top:10px;border:1px solid var(--line);border-radius:0;background:var(--soft)">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line)">
+          <code style="flex:1;min-width:0;font-size:10px;color:var(--muted);overflow-wrap:anywhere">${esc(ref)}</code>
+          <button type="button" class="hov btn" ${act('copy')} style="flex:none;height:26px;padding:0 8px;font-size:11px;background:var(--paper)">${S.copied === 'fail' ? 'Copy blocked' : S.copied ? 'Copied' : 'Copy reference'}</button>
+        </div></div>` : ''}
+    </div>
+    <div style="padding:12px 14px;border-top:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="cap">Connections</span><span class="mono" style="font-size:10.5px;color:var(--muted)">${conns.length}</span></div>
+      ${conns.map(c => `<button type="button" class="hov" ${act('pick', c.o.id)} style="width:100%;display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:31px;padding:0 4px;border-radius:0;text-align:left;font-size:12px">${ndot(c.o)}<span>${esc(c.o.title)}</span><span class="mono" style="font-size:10px;color:var(--muted)">${c.rel}</span></button>`).join('')}
+    </div>
+`;
+}
+
+/* ------------------------------------------------------------------ system status */
+
+function dreamerCosts(executions, grafana) {
+  const receipts = executions.filter(run => run.job === 'Dreamer');
+  const calls = receipts.flatMap(run => run.calls || []);
+  const formatSeconds = seconds => `${seconds.toLocaleString(undefined, { maximumFractionDigits: 1 })} s`;
+  const count = (rows, key) => rows.filter(call => Number.isFinite(call[key])).length;
+  const sum = (rows, key) => rows.reduce((total, call) => total + (call[key] ?? 0), 0);
+  const estimate = rows => count(rows, 'estimate') ? `$${sum(rows, 'estimate').toFixed(5)}` : 'Unavailable';
+  const tokens = (rows, key) => count(rows, key) ? sum(rows, key).toLocaleString() : '—';
+  const both = rows => rows.filter(call => Number.isFinite(call.input) && Number.isFinite(call.output)).length;
+  const coverage = (reported, rows) => rows.length ? `${reported} of ${rows.length} calls` : 'No recorded calls';
+  const groups = new Map();
+  for (const call of calls) {
+    const key = call.provider || 'Unknown';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(call);
+  }
+  const link = `<a class="arrow-link" href="${esc(grafana)}" target="_blank" rel="noopener noreferrer">Open Grafana ${ARROW}</a>`;
+  const metric = (name, value, detail) => `<div style="border:1px solid var(--line);border-radius:0;padding:10px 12px"><dt class="cap">${name}</dt><dd style="margin:5px 0;font-size:19px;font-weight:600">${esc(value)}</dd><dd style="margin:0;font-size:11.5px;color:var(--muted)">${esc(detail)}</dd></div>`;
+  const period = receipts.length
+    ? `${receipts.length} finished Dreamer ${receipts.length === 1 ? 'receipt' : 'receipts'} · UTC start times ${receipts.at(-1).time} to ${receipts[0].time}${runData?.state === 'Partial' ? ' · Some receipts could not be read' : ''}`
+    : runState();
+  const providerRows = [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([provider, rows]) => `
+    <tr><th scope="row">${esc(provider)}</th><td>${rows.length}</td><td>${formatSeconds(sum(rows, 'duration'))}</td>
+    <td>${tokens(rows, 'input')} / ${tokens(rows, 'output')}<br>${both(rows)}/${rows.length} with both</td>
+    <td>${estimate(rows)}<br>${coverage(count(rows, 'estimate'), rows)}</td></tr>`).join('');
+  return `<section aria-labelledby="dreamer-costs" style="margin-bottom:24px">
+    <header class="sec-h"><h2 id="dreamer-costs">Dreamer costs</h2>${link}</header>
+    <p style="font-size:12px;color:var(--muted)">${esc(period)}</p>
+    <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0">
+      ${metric('CLI API-equivalent estimate', estimate(calls), coverage(count(calls, 'estimate'), calls))}
+      ${metric('Billed subscription cost', 'Unknown', 'Receipts contain no billed charges')}
+      ${metric('Complete token usage', coverage(both(calls), calls), `${tokens(calls, 'input')} input / ${tokens(calls, 'output')} output reported`)}
+      ${metric('Recorded provider time', calls.length ? formatSeconds(sum(calls, 'duration')) : 'Unavailable', receipts.length ? `${formatSeconds(sum(receipts, 'duration'))} total run wall time` : 'No finished Dreamer receipts')}
+    </dl>
+    ${providerRows ? `<div class="live-scroll"><table class="live-table" aria-label="Recorded usage by provider"><thead><tr><th>Provider</th><th>Calls</th><th>Call time</th><th>Reported input / output tokens</th><th>API-equivalent estimate</th></tr></thead><tbody>${providerRows}</tbody></table></div>` : ''}
+    <p style="font-size:11.5px;color:var(--muted)">Totals include the available finished receipts, including failed attempts. Estimates sum the values reported by the CLI. Receipts do not attribute individual usage or cost to skills.</p>
+  </section>`;
+}
+
+
+const dash={healthJob:"",days:7,job:'',monthly:false,month:'',healthDays:7};
+const dSum=(rs,k)=>rs.reduce((a,r)=>a+(r[k]??0),0);
+const dMoney=v=>v==null?'—':'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dNum=n=>n.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:2});
+const dPct=x=>Number.isFinite(x)?(100*x).toFixed(1)+'%':'—';
+const dCost=rs=>rs.some(r=>r.usd!=null&&r.pricedRuns!==0)?dSum(rs,'usd'):null;
+const dDayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'});
+const dDay=secs=>dDayFormat.format(new Date(secs*1000));
+const dDate=(day,opt={day:'numeric',month:'short'})=>new Date(day+'T12:00Z').toLocaleDateString('en-GB',{...opt,timeZone:'Europe/Rome'});
+const dTime=secs=>new Date(secs*1000).toLocaleString('en-GB',{timeZone:'Europe/Rome',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const dDuration=n=>!Number.isFinite(n)?'—':n>=3600?`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`:n>=60?`${Math.floor(n/60)}m ${Math.floor(n%60)}s`:n.toFixed(1)+'s';
+const dFailed=rs=>rs.filter(r=>r.state==='error');
+const dRows=()=>runData?.monitor?.runs||[];
+const dBadge=(label,tone)=>`<span class="dm-badge ${tone}">${esc(label)}</span>`;
+const dState=r=>r?dBadge(r.state==='ok'?'Success':r.state==='setup-required'?'Setup needed':'Failed',r.state==='ok'?'pass':r.state==='setup-required'?'setup':'fail'):'—';
+function dWindow(n,now){
+  const end=Date.parse(dDay(now)+'T12:00Z');
+  return Array.from({length:n},(_,i)=>new Date(end-86400000*(n-i-1)).toISOString().slice(0,10));
+}
+function dKpis(items){
+  return `<section class="dm-panel dm-kpi">${items.map(([name,value,note,color])=>`<div><span>${esc(name)}</span><strong class="${color||''}">${esc(value)}</strong><small>${esc(note)}</small></div>`).join('')}</section>`;
+}
+function dSelect(name,label,value,options){
+  return `<select aria-label="${label}" ${act(name)}>${options.map(([k,v])=>`<option value="${esc(String(k))}"${String(value)===String(k)?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
+}
+function dTable(headers,body){
+  return `<div class="dm-scroll"><table><thead><tr>${headers.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function dTitle(title,description,controls){
+  const m=runData?.monitor;
+  const stale=m&&Date.now()/1000-m.at>900;
+  const notes=m?[stale?'Stale snapshot':'',m.read!=='OK'?'Grafana read unavailable':'',m.export!=='OK'?'Export unavailable':'',m.limited?'Partial Grafana results':'',m.skipped?m.skipped+' unreadable receipts':'',m.pending?m.pending+' pending uploads':'',m.local?m.local+' local-only runs':''].filter(Boolean):[];
+  return `<div class="dm-heading"><div><h1>${title}</h1><p>${esc(description)} · Europe/Rome</p></div><div class="dm-actions">${controls}<button class="btn hov" ${act('refresh')}>Refresh</button></div></div>
+    ${notes.length?`<p class="dm-warning" role="status">${esc(notes.join(' · '))}</p>`:''}
+    ${!m?'<p role="status" class="dm-warning">No Grafana snapshot available. Check the worker or open Dreamer history.</p>':''}`;
+}
+function dTotals(rs){
+  let usd=0,priced=0,n=0,bad=0,tokens=0,calls=0;
+  for(const r of rs){
+    n+=r.n??1; priced+=r.pricedRuns??Number(r.usd!=null); usd+=r.usd||0;
+    bad+=r.failedUsd??(r.state==='error'?r.usd||0:0);
+    tokens+=r.tokens??((r.input||0)+(r.output||0));calls+=r.priced||0;
+  }
+  return {usd:priced?usd:null,priced,n,bad,tokens,calls};
+}
+
+const componentJobs={dream:'Dreamer',ext:'ChatGPT',index:'Indexer',mail:'Mail',portfolio:'Portfolio','signal:extractor':'ChatGPT','signal:dreamer':'Dreamer','signal:index':'Indexer'};
+const dLink=(view,job)=>'#monitoring/'+view+'/'+encodeURIComponent(job);
+const dSigned=v=>v==null?'—':(v<0?'−':v>0?'+':'')+dMoney(Math.abs(v));
+function dCompare(a,b){
+ const unit=a.priced?a.usd/a.priced:null,old=b.priced?b.usd/b.priced:null;
+ if(unit==null||old==null)return {unit,old,delta:null};
+ return {unit,old,delta:a.usd-b.usd,volume:(a.priced-b.priced)*old,price:(unit-old)*a.priced};
+}
+function dChangeCard(a,b,job){
+ const {unit,old,delta,volume,price}=dCompare(a,b);
+ return `<section class="dm-panel dm-change"><h2>What changed in ${esc(job)}?</h2>
+ <p>${b.priced}/${b.n} priced before · ${a.priced}/${a.n} now</p>
+ ${delta==null?'<p>Both periods need priced runs to explain the change.</p>':
+ [['Priced runs',b.priced+' → '+a.priced,volume],['Cost per run',dMoney(old)+' → '+dMoney(unit),price],['Measured change','',delta]].map(([label,from,v])=>`<div class="dm-row"><span>${label}</span><small>${from}</small><b>${dSigned(v)}</b></div>`).join('')+
+ '<p>Volume uses the previous unit cost. The remaining change reflects cost per priced run.</p>'}
+ <a class="dm-link" href="${dLink('health',job)}">Inspect run health →</a></section>`;
+}
+function dChanges(groups,previous,summary){
+ const values=groups.map(g=>({...g,...dCompare(g,dTotals(previous.filter(r=>r.job===g.j)))})).sort((a,b)=>Math.abs(b.delta||0)-Math.abs(a.delta||0));
+ const max=Math.max(.000001,...values.map(x=>Math.abs(x.delta||0)));
+ return `<section class="dm-panel"><h2>Change by component</h2><p>${esc(summary)} · vs previous period</p>
+ ${values.map(({j,delta})=>`<a class="dm-delta" href="${dLink('costs',j)}"><span>${esc(j)}</span><span class="dm-scale">${delta==null?'':`<i style="width:${Math.abs(delta)/max*50}%;${delta<0?'right:50%;background:var(--baseline)':'left:50%'}"></i>`}</span><b>${dSigned(delta)}</b></a>`).join('')}
+ <p>— No estimate in one or both periods. Select a component to separate volume and unit cost.</p></section>`;
+}
+function dFresh(){
+ const f=health?.exportCheckpoint,now=health?.observedAt?new Date(health.observedAt):new Date();
+ let delayed=false,through=null;
+ if(f?.windowEnd&&health.backlogCurrent){
+   const rome=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+   const schedule=health.schedules?.extractor;
+   through=dDay(Date.parse(f.windowEnd)/1000);
+   delayed=!!schedule&&through<dWindow(2,+now/1000)[rome>=schedule?1:0];
+ }
+ const last=job=>dRows().filter(r=>r.job===job&&r.state==='ok').sort((a,b)=>b.end-a.end)[0];
+ const cards=[['ChatGPT export',through?'Through '+dDate(through):'Unverified',through?'Window end · '+dTime(Date.parse(f.windowEnd)/1000)+' · best effort':'No current Raw checkpoint',delayed?'Delayed':through?'Recorded':'Unknown'],
+ ['Dreamer',last('Dreamer')?dTime(last('Dreamer').end):'—','Last successful run',signal('checkpoint')?.state||'Unverified'],
+ ['Search index',last('Indexer')?dTime(last('Indexer').end):'—','Last successful run · '+(health?.indexEvidence==='worker_log'?'worker log':'database check'),signal('index')?.state||'Unverified']];
+ const warning=delayed?'ChatGPT export has not reached the expected window. Check the source before relying on the latest Wiki.':signal('extractor')?.tone==='fail'?'The last ChatGPT extraction failed. Verify the export window before relying on a later Dreamer run.':'';
+ return {warning,html:`<section class="dm-panel dm-fresh"><h2>Data freshness</h2>${warning?`<p class="dm-warning">${warning}</p>`:''}
+ <div>${cards.map(([name,value,detail,state],i)=>`<article><div class="dm-row"><b>${name}</b><small class="${i===0?(delayed?'setup':through?'pass':''):({ok:'pass',warn:'setup',fail:'fail'}[signal(i===1?'checkpoint':'index')?.tone]||'')}">${esc(state)}</small></div><strong>${esc(value)}</strong><small>${esc(detail)}</small></article>`).join('')}</div>
+ <p>Run times indicate execution success. Revision checks show whether published data has caught up.</p></section>`};
+}
+function dRunStrip(job,days){
+ const rs=dRows().filter(r=>r.job===job).sort((a,b)=>b.end-a.end);
+ const lastError=rs.find(r=>r.state==='error'&&dDay(r.end)>=days[0]);
+ const recovery=lastError&&rs.filter(r=>r.end>lastError.end&&r.state==='ok').at(-1);
+ return `<section class="dm-panel dm-strip"><div class="dm-row"><h2>Run history</h2>${S.view==='architecture'?`<a href="${dLink('health',job)}" class="dm-link">Open Health →</a>`:''}</div>
+ <div class="dm-week">${days.map(d=>{
+   const cell=rs.filter(r=>dDay(r.end)===d),bad=dFailed(cell).length,setup=cell.some(r=>r.state==='setup-required');
+   const duration=cell.filter(r=>Number.isFinite(r.duration));
+   const label=!cell.length?'—':bad===cell.length?'Failed':bad?'Mixed':setup?'Setup':'Passed';
+   return `<button ${act('dmHistory','cell|'+job+'|'+d)} ${cell.length?'':'disabled'}><small>${dDate(d)}</small><span class="dm-cell ${!cell.length?'blank':bad===cell.length?'fail':bad?'mixed':setup?'setup':'pass'}">${label}</span><small>${duration.length?dDuration(dSum(duration,'duration')):'—'}</small><small>${dMoney(dCost(cell))}</small></button>`;
+ }).join('')}</div><p>${lastError?recovery?'Recovered '+dTime(recovery.end)+' after failure '+dTime(lastError.end)+'.':'Last failure '+dTime(lastError.end)+' · no subsequent success recorded.':'Daily outcome · total timed duration · measured cost'}</p></section>`;
+}
+
+function previousMonth(key){
+ const date=new Date(key+'-01T12:00Z');date.setUTCMonth(date.getUTCMonth()-1);return date.toISOString().slice(0,7);
+}
+function dChart({rows,days,now,monthly=false,months,key,totals,job,compact=false}){
+  const before=monthly?months.map(previousMonth):dWindow(days.length*2,now).slice(0,days.length);
+  const bins=(monthly?months:days).map((k,i)=>{
+    const rs=rows.filter(r=>r.date.startsWith(k));
+    return {k,prior:dTotals(rows.filter(r=>r.date.startsWith(before[i]))).usd,...dTotals(rs),label:monthly?dDate(k+'-01',{month:'short',year:'2-digit'}):dDate(k)};
+  });
+  const peak=Math.max(0.01,...bins.map(b=>Math.max(b.prior||0,b.usd||0)));
+  const mag=10**Math.floor(Math.log10(peak/4)),step=Math.ceil(peak/(4*mag))*mag,cap=4*step;
+  const summary=monthly?dDate(key+'-01',{month:'long',year:'numeric'}):days.length===1?dDate(days[0]):dDate(days[0])+' – '+dDate(days.at(-1));
+  const readout=summary+' · '+dMoney(totals.usd)+' · '+totals.priced+' of '+totals.n+' runs priced';
+  return `<section class="dm-panel dm-chart"><div class="dm-row"><h2>Cost over time</h2>${compact?`<a class="dm-link" href="${dLink('costs',job)}">Open Costs →</a>`:`<div class="seg" role="group" aria-label="Cost granularity">${['Daily','Monthly'].map((l,i)=>`<button ${act('dmMode',i?'month':'day')} aria-pressed="${!!i===monthly}">${l}</button>`).join('')}</div>`}</div>
+  <div class="dm-legend"><span>Cost of successful runs</span><span class="failed-cost">Cost of failed runs</span><span class="prior-key">Previous ${monthly?'month':'period'}</span><span class="unknown">No estimate</span></div>
+  <div class="dm-plot" data-series>
+    ${[0,1,2,3,4].map(i=>`<div class="dm-gridline" style="bottom:${i*25}%"><span>$${i*step>=1000?dNum(i*step):+(i*step).toFixed(4)}</span></div>`).join('')}
+    ${bins.map(b=>{
+      const label=b.label+' · '+(b.usd==null?b.n?'Unpriced':'No runs':dMoney(b.usd)+' total · '+dMoney(b.bad)+' failed')+' · '+b.priced+'/'+b.n+' priced · previous '+dMoney(b.prior);
+      return `<button ${compact?act('dmHistory','cell|'+job+'|'+b.k):act('dmBin',b.k)} aria-label="${esc(label)}" class="dm-bar${monthly&&b.k===key?' selected':''}${b.usd==null?' unknown':b.usd===0?' zero':''}">
+        <span class="dm-pillar" style="height:${b.usd?100*b.usd/cap:0}%"><b>${b.usd==null?'':dMoney(b.usd)}</b><i style="height:${b.usd?100*b.bad/b.usd:0}%"></i></span>
+        ${b.prior==null?'':`<i class="dm-prior" style="bottom:${100*b.prior/cap}%"></i>`}<span class="dm-axis">${b.label}</span></button>`;
+    }).join('')}</div>
+    <p class="dm-readout">${esc(readout)}</p><small>${monthly?'Select a month to inspect its costs. Partial months included.':'Select a day for run details.'}</small></section>`;
+}
+
+
+function rawAge(seconds){
+ if(seconds==null)return '—';
+ if(seconds<60)return '<1 min';
+ return '≥ '+(seconds>=86400?Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h':seconds>=3600?Math.floor(seconds/3600)+'h':Math.floor(seconds/60)+'m');
+}
+function rawHeat(days,names,volume){
+ const column=volume?1:0;
+ const rows=names.map(name=>({name,values:days.map(d=>!d?null:Object.hasOwn(d.sources,name)?d.sources[name][column]:0)}));
+ const sum=values=>values.some(v=>v==null)?null:values.reduce((a,b)=>a+b,0);
+ const total=days.map((day,i)=>day?sum(rows.map(r=>r.values[i])):null);
+ const max=Math.max(0,...rows.flatMap(row=>row.values));
+ const power=volume?Math.max(0,Math.min(3,Math.floor(Math.log10(Math.max(1,max))/3))):0;
+ const unit=volume?['B','KB','MB','GB'][power]:'files',factor=1000**power;
+ const fmt=v=>v==null?'—':v>0&&v/factor<.1?'&lt;0.1':(v/factor).toLocaleString('en-US',{notation:v/factor>=1000?'compact':'standard',maximumFractionDigits:1});
+ const title=volume?'Data volume by source':'New files by source';
+ const cells=rows.map(({name,values})=>`<span class="src">${esc(name)}</span>`+values.map((v,i)=>{
+   const level=v?Math.ceil(v/max*5):0,amount=[0,12,24,38,86,100][level];
+   const tip=name+' · '+dDate(days[i]?.date||rawDays[i])+' · '+(v==null?'Unavailable':v.toLocaleString('en-US')+(volume?' bytes':' files'));
+   return `<span class="raw-value ${v==null?'gap':!v?'zero':level>3?'strong':''}" style="--intensity:${amount}%" title="${esc(tip)}" aria-label="${esc(tip)}">${fmt(v)}</span>`;
+ }).join('')+`<span class="total">${fmt(sum(values))}</span>`).join('');
+ return `<section class="dm-panel raw-panel" style="--series:var(${volume?'--volume':'--measure'})"><div class="dm-row"><h2>${title}</h2><b>${fmt(sum(total))} ${unit}</b></div>
+ <div class="raw-heat"><small class="src">Source</small>${rawDays.map((d,i)=>`<span>${dDate(d)}${days[i]?.initial?'¹':''}</span>`).join('')}<small class="total">Total</small>${cells}
+ <span class="day-total src">Daily total</span>${total.map(n=>`<span class="day-total">${fmt(n)}</span>`).join('')}<span class="day-total total">${fmt(sum(total))}</span></div>
+ <div class="dm-row"><span class="raw-scale">0<i></i>${fmt(max)} ${unit}</span><small>${sum(total)>0?rawLeader(rows,sum,total):'— Unavailable · 0 No intake'}</small></div></section>`;
+}
+function rawLeader(rows,sum,total){
+ const sorted=rows.map(r=>[r.name,sum(r.values)]).sort((a,b)=>b[1]-a[1]);
+ return esc(sorted[0][0])+' · '+dPct(sorted[0][1]/sum(total))+' of total';
+}
+function rawPlot(days,queue){
+ const incoming=days.map(d=>d?Object.values(d.sources).reduce((n,v)=>n+v[0],0):null);
+ const scans=days.map(d=>d?.scans??null),pending=days.map(d=>d?.pending??null);
+ const top=Math.max(1,Math.ceil(Math.max(...(queue?pending:incoming.concat(scans)))/3));
+ const x=i=>69+i*66,y=v=>144-112*v/(3*top);
+ const total=values=>values.includes(null)?'—':values.reduce((a,b)=>a+b,0).toLocaleString('en-US');
+ const header=queue?'Pending at end of day':'Intake vs completed scans';
+ const key=queue?'Files still waiting at midnight':`<i class="raw-sw" style="background:var(--measure)"></i>${total(incoming)} new files<i class="raw-sw" style="background:var(--ok)"></i>${total(scans)} scanned`;
+ return `<section class="dm-panel raw-panel"><div class="dm-row"><h2>${header}</h2><small>${key}</small></div>
+ <svg class="raw-chart" viewBox="0 0 504 174" role="img" aria-label="${header}">
+ ${[0,1,2,3].map(n=>`<path fill="none" stroke="var(--line)" d="M37 ${y(n*top)}H500"/><text x="32" y="${y(n*top)+4}" text-anchor="end">${dNum(n*top)}</text>`).join('')}
+ ${days.map((d,i)=>{
+   const label=dDate(rawDays[i]),v=pending[i];
+   const marks=!d?`<text x="${x(i)}" y="95" text-anchor="middle">—</text>`:queue?`
+     ${i&&pending[i-1]!=null?`<path stroke="var(--baseline)" stroke-width="2.5" d="M${x(i-1)} ${y(pending[i-1])}L${x(i)} ${y(v)}"/>`:''}
+     <circle cx="${x(i)}" cy="${y(v)}" r="4" fill="var(--baseline)"/><text class="label" x="${x(i)}" y="${y(v)-10}" text-anchor="middle">${dNum(v)}</text>`:
+     [incoming[i],scans[i]].map((n,j)=>`<rect x="${x(i)-19+j*20}" y="${y(n)}" width="18" height="${144-y(n)}" fill="var(${j?'--ok':'--measure'})"/>`).join('');
+   return `<g><title>${label} · ${!d?'Unavailable':queue?v+' pending':incoming[i]+' new · '+scans[i]+' completed'}</title>${marks}<rect x="${x(i)-30}" width="60" height="144" fill="transparent"/><text x="${x(i)}" y="166" text-anchor="middle">${label}</text></g>`;
+ }).join('')}</svg></section>`;
+}
+let rawDays=[];
+function rawView(){
+ const raw=health?.rawMonitor;
+ if(!raw)return empty('Raw',loading.has('status')?'Loading Raw observations…':'No verified Raw observations available.');
+ rawDays=dWindow(8,raw.at).slice(0,7);
+ const {days,sources,oldest}=raw;
+ const names=[...new Set([...sources.map(g=>g.name),...days.flatMap(d=>Object.keys(d?.sources||{}))])].sort();
+ const total=k=>sources.reduce((n,g)=>n+g[k],0);
+ const n=total('pending'),aged=total('aged'),max=Math.max(1,...sources.map(g=>g.pending));
+ const prior=days.at(-1)?.pending,delta=prior==null?null:n-prior;
+ const timing=dDate(rawDays[0])+' – '+dDate(rawDays[6])+' · 7 complete days · Europe/Rome';
+ const review=oldest.length?`<details class="raw-review"><summary>${aged?aged+' pending for at least 24 h':'No confirmed waits of 24 h or longer'} · <span>Inspect oldest files (${oldest.length})</span></summary>
+ ${oldest.map(o=>`<div class="dm-row"><code>${esc(o.ref)}</code><span>${esc(o.source)}</span><span>${o.partial?'Partial':'Unscanned'}</span><span>${o.bytes==null?'—':o.bytes.toLocaleString('en-US')+' B'}</span><b>${esc(rawAge(o.age))}</b></div>`).join('')}<p>Anonymous version references · ages are lower bounds from observations.</p></details>`:'<p class="pass">No pending files at the last observation.</p>';
+ const stats=dKpis([['Eligible files',total('files').toLocaleString('en-US'),(total('files')-n).toLocaleString('en-US')+' fully scanned'],['Waiting for Dreamer',n,delta==null?'No prior close':(delta>0?'+':'')+delta+' since midnight','queue'],['At least 24 h',aged,n?dPct(aged/n)+' of pending files':'Queue empty',aged?'setup':''],['Oldest pending file',rawAge(oldest[0]?.age),oldest[0]?.source||'Queue empty']]);
+ return `<div class="dm raw-view"><div class="dm-heading"><h1>Raw</h1><div class="dm-actions"><small>${timing}</small><button class="btn hov" ${act('refresh')}>Refresh</button></div></div>
+ ${!health.backlogCurrent?'<p role="status" class="dm-warning">Stale snapshot · showing last known values.</p>':''}
+ ${days.some(d=>!d)?'<p class="dm-warning">Incomplete history · — marks unavailable observations. Totals require all seven days.</p>':''}
+ ${review}${stats}
+ ${days.some(d=>d?.initial)?'<p class="dm-warning">¹ '+dDate(days.find(d=>d?.initial).date)+' includes the initial repository import. It is included in totals.</p>':''}
+ <div class="dm-pair half">${rawHeat(days,names,false)}${rawHeat(days,names,true)}</div>
+ <div class="dm-pair half">${rawPlot(days,false)}${rawPlot(days,true)}</div>
+ <section class="dm-panel"><div class="dm-row"><h2>Pending by source</h2><small><i class="raw-sw" style="background:var(--baseline)"></i>Under 24 h or uncertain<i class="raw-sw" style="background:var(--warn)"></i>At least 24 h</small></div>
+ <div class="raw-queue">${['Source','Last intake*','Queue age','Pending','≥ 24 h','Oldest','Partial'].map(k=>`<small>${k}</small>`).join('')}</div>
+ ${sources.map(g=>`<div class="raw-queue"><b>${esc(g.name)}</b><span>${g.last?dDate(g.last):'—'}</span><span class="raw-track"><i style="width:${100*(g.pending-g.aged)/max}%;background:var(--baseline)"></i><i style="width:${100*g.aged/max}%;background:var(--warn)"></i></span><b>${g.pending}</b><span class="${g.aged?'setup':''}">${g.aged}</span><span>${esc(rawAge(g.age))}</span><span>${g.partial}</span></div>`).join('')}
+ <p>* Last new file in the chart period. The queue is current as of ${dTime(raw.at)}. Ages show minimum observed waits.</p></section>
+ <p>Git snapshots at local midnight · new eligible paths and their file sizes, excluding archives and manifests. Completed scans include revised evidence. Changes between snapshots may be missed. A scan does not guarantee Wiki publication.</p>
+ ${dmLinks()}</div>`;
+}
+
+function costView(){
+  const m=runData?.monitor,now=m?.at||Date.now()/1000,today=dDay(now),month=today.slice(0,7);
+  const data=dRows().map(r=>({...r,date:dDay(r.end)})).concat(m?.daily||[]);
+  const names=[...new Set(['Dreamer','Dreamer dry run','ChatGPT','External profile','Indexer','Mail','Portfolio',...data.map(r=>r.job)])];
+  const rows=data.filter(r=>!dash.job||dash.job===r.job);
+  const days=dWindow(dash.days,now);
+  const months=Array.from({length:12},(_,i)=>{const d=new Date(month+'-01T12:00Z');d.setUTCMonth(d.getUTCMonth()-11+i);return d.toISOString().slice(0,7)});
+  const key=dash.monthly&&months.includes(dash.month)?dash.month:month;
+  const selected=rows.filter(r=>dash.monthly?r.date.startsWith(key):r.date>=days[0]&&r.date<=today);
+  const totals=dTotals(selected),mt=dTotals(rows.filter(r=>r.date.startsWith(month))),td=dTotals(rows.filter(r=>r.date===today));
+  const jobs=dSelect('dmJob','Component',dash.job,[['','All components'],...names.map(j=>[j,j])]);
+  const period=dash.monthly?dSelect('dmMonth','Reporting month',key,[...months].reverse().map(k=>[k,dDate(k+'-01',{month:'long',year:'numeric'})])):dSelect('dmPeriod','Cost period',dash.days,[1,7,14,30].map(n=>[n,n===1?'Today':`Last ${n} days`]));
+  const first=m?.coverageStart?dDay(m.coverageStart):data.map(r=>r.date).sort()[0];
+  const range=first?`History starts ${dDate(first,{day:'numeric',month:'short',year:'numeric'})}`:'Waiting for observations';
+  const priorDays=dWindow(days.length*2,now).slice(0,days.length);
+  const previous=rows.filter(r=>dash.monthly?r.date.startsWith(previousMonth(key)):priorDays.includes(r.date));
+  const prior=dTotals(previous),change=dCompare(totals,prior);
+  const stats=dKpis([['Measured spend',dMoney(totals.usd),'Previous '+dMoney(prior.usd),'accent'],['Change',dSigned(change.delta),prior.usd&&change.delta!=null?dPct(change.delta/prior.usd)+' vs previous':'No percentage baseline'],['Cost per priced run',dMoney(change.unit),'Previous '+dMoney(change.old)],['Estimate coverage',totals.priced+' / '+totals.n,'Previous '+prior.priced+' / '+prior.n]]);
+  const chart=dChart({rows,days,now,monthly:dash.monthly,months,key,totals});
+  const summary=dash.monthly?key:dDate(days[0])+' – '+dDate(today);
+  const top=selected.filter(r=>r.end&&r.usd!=null).sort((a,b)=>b.usd-a.usd).slice(0,3);
+  const drivers=`<section class="dm-panel dm-drivers"><h2>Largest individual runs</h2><div class="dm-topruns">
+  ${top.map(r=>`<button ${act('dmHistory','run|'+r.id)}><span class="dm-row"><b>${esc(r.job)}</b><b>${dMoney(r.usd)}</b></span><small class="dm-row"><span${r.state==='error'?' class="danger"':''}>${dTime(r.end)} · ${dDuration(r.duration)} · ${r.state==='error'?'Failed':'Success'}</span>${dPct(r.usd/totals.usd)}</small><span class="dm-track"><i style="width:${totals.usd?r.usd/totals.usd*100:0}%;background:${r.state==='error'?'var(--danger)':'var(--measure)'}"></i></span></button>`).join('')}
+  </div><small class="accent">${selected.some(r=>r.n)?'Run details retained for 62 days. Older totals are included in the chart.':top.length&&totals.usd?'Top run accounts for '+dPct(top[0].usd/totals.usd)+' of measured spend.':'No priced runs in this selection.'}</small></section>`;
+  const groups=names.filter(j=>!dash.job||j===dash.job).map(j=>({j,...dTotals(selected.filter(r=>r.job===j))})).filter(g=>g.n||dash.job||previous.some(r=>r.job===g.j)).sort((a,b)=>(b.usd??-1)-(a.usd??-1));
+  const ranking=dash.job?dChangeCard(totals,prior,dash.job):dChanges(groups,previous,summary);
+  const breakdown=dTable(['Component','Share of known cost','Previous','Est. USD','Cost / run','Priced / runs','Failed cost'],groups.map(g=>`<tr><td><button class="dm-link" ${act('dmHistory','cost|'+g.j)}>${esc(g.j)} ›</button></td>
+    <td>${g.priced&&totals.usd?`<span class="dm-share"><span class="dm-track"><i style="width:${100*g.usd/totals.usd}%"></i></span>${dPct(g.usd/totals.usd)}</span>`:'<small>No price reported</small>'}</td>
+    <td>${dMoney(dTotals(previous.filter(r=>r.job===g.j)).usd)}</td><td><b>${dMoney(g.usd)}</b></td><td>${dMoney(g.priced?g.usd/g.priced:null)}</td><td>${g.priced} / ${g.n}</td><td>${dMoney(g.priced?g.bad:null)}</td></tr>`).join(''));
+  return `<div class="dm">${dTitle('Costs','API-equivalent estimates in USD',jobs+period)}${stats}<div class="dm-row"><small>Today ${dMoney(td.usd)} · Month to date ${dMoney(mt.usd)} · ${range}</small><small>${dash.monthly?key+" vs "+previousMonth(key):summary+" vs "+dDate(priorDays[0])+" – "+dDate(priorDays.at(-1))} · Current day and month are partial</small></div><div class="dm-pair">${chart}${ranking}</div>
+    <section class="dm-panel dm-table"><div class="dm-row"><h2>Cost by component</h2><button class="dm-link" ${act('dmHistory','cost|')}>View runs →</button></div>${breakdown}${!groups.length?'<p>No runs recorded in this period.</p>':''}</section>
+    ${drivers}<p>GPT-6.2 Sol Standard rates with 30-minute cache writes and Claude CLI estimates. Missing values are excluded. Subscription fees and local compute are not included.</p>${dmLinks()}</div>`;
+}
+
+function dmLinks(){
+ const url=/^https:\/\//.test(health?.grafanaUrl||'')?health.grafanaUrl:'https://grafana.com/';
+ return `<div class="dm-actions"><a class="dm-link" href="#runs">Dreamer history →</a><a class="dm-link" href="${esc(url)}" target="_blank" rel="noopener">Open Grafana ↗</a></div>`;
+}
+function dChecks(){
+ const m=runData?.monitor;
+ const list=(health?.signals||[]).filter(s=>s.tone!=='off').map(s=>({...s}));
+ if(!health)list.push({label:'Control room',state:'Unavailable',tone:'warn',detail:'Service checks could not be loaded.'});
+ const broken=!m||m.read!=='OK'||m.export!=='OK'||Date.now()/1000-m.at>900||m.pending||m.skipped||m.limited;
+ list.push({label:'Grafana',tone:broken?'warn':'ok',state:broken?'Check snapshot':'Connected',detail:m?`${m.remote} remote · ${m.local} local only · ${m.pending||0} pending · updated ${dTime(m.at)}`:'Waiting for the first snapshot.'});
+ for(const name of ['Mail','Portfolio','Indexer','Ideator']){
+   const r=dRows().find(x=>x.job===name);
+   if(name==='Mail'&&m?.googleAuthorized===false){
+     list.push({label:'Mail & Calendar',tone:'setup',state:'Setup needed',detail:'Google authorization is pending on the Mac worker.'});
+     continue;
+   }
+   if(!r)continue;
+   const stale=Date.now()/1000-r.end>(name==='Ideator'?691200:name==='Indexer'?7200:93600);
+   list.push({label:name+' job',tone:r.state==='error'?'fail':r.state==='setup-required'?'setup':stale?'warn':'ok',
+     state:r.state==='error'?'Last run failed':r.state==='setup-required'?'Setup needed':stale?'Overdue':'Success',
+     detail:`Last execution ${dTime(r.end)} · ${dDuration(r.duration)}`});
+ }
+ return list;
+}
+function healthView(){
+ const now=runData?.monitor?.at||Date.now()/1000,days=dWindow(dash.healthDays,now),all=dRows().filter(r=>!dash.healthJob||r.job===dash.healthJob),a=all.filter(r=>dDay(r.end)>=days[0]);
+ const failed=dFailed(a),done=a.filter(r=>r.state!=='setup-required'),successful=done.length-failed.length;
+ const checks=dChecks(),issues=checks.filter(s=>s.tone!=='ok'),setup=issues.filter(x=>x.tone==='setup'),open=issues.filter(x=>x.tone!=='setup'),ok=checks.filter(s=>s.tone==='ok');
+ const jobs=dash.healthJob?[dash.healthJob]:[...new Set(['Dreamer','Dreamer dry run','ChatGPT','External profile','Indexer','Mail','Portfolio',...all.map(r=>r.job)])];
+ const critical=open.filter(x=>x.tone==='fail'),warnings=open.length-critical.length;
+ const unknown=(health?.signals||[]).filter(s=>s.tone==='off');
+ const severity={fail:0,warn:1,setup:2};
+ const fresh=dFresh();
+ const headline=fresh.warning&&!critical.length?'Source needs attention':critical.length?'Failures detected':warnings?'Checks need attention':setup.length?'Setup incomplete':unknown.length?'Reported checks healthy':'All checks healthy';
+ const alerts=issues.sort((a,b)=>severity[a.tone]-severity[b.tone]).map(x=>`<div class="dm-issue"><b>${esc(x.label)}</b>${dBadge(x.state,x.tone==='fail'?'fail':'setup')}<span>${esc(x.detail||x.state)}</span>${x.key?`<button class="dm-link" ${act('dmSignal',x.key)}>Inspect →</button>`:''}</div>`).join('');
+ const status=`<section class="dm-panel dm-now ${critical.length?'fail':issues.length||fresh.warning?'setup':'pass'}">
+   <div class="dm-row"><h2>${headline}</h2><div class="dm-actions">${dBadge(ok.length+' healthy','pass')}${critical.length?dBadge(critical.length+' failed','fail'):''}${warnings?dBadge(warnings+' degraded','setup'):''}${setup.length?dBadge(setup.length+' setup','setup'):''}${unknown.length?dBadge(unknown.length+' unobserved','dm-other'):''}</div></div>
+   ${alerts}
+   ${unknown.length?`<details><summary>Unobserved · ${esc(unknown.map(s=>s.label).join(', '))}</summary>${unknown.map(s=>`<p>${esc(s.label)} · ${esc(s.detail||s.state)}</p>`).join('')}</details>`:''}
+ </section>`;
+ const series=jobs.map(j=>{
+    const rs=a.filter(r=>r.job===j),completed=rs.filter(r=>r.state!=='setup-required');
+    const bad=dFailed(rs).length,latest=all.filter(r=>r.job===j).sort((a,b)=>b.end-a.end)[0];
+    const byDay=new Map();
+    for(const r of rs){const key=dDay(r.end);if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(r)}
+    return {j,latest,byDay,bad,count:completed.length,rate:completed.length?1-bad/completed.length:null};
+ }).sort((a,b)=>b.bad-a.bad||b.count-a.count);
+ const slow=done.map(r=>r.duration).filter(n=>Number.isFinite(n)&&n>=0).sort((a,b)=>a-b);
+ const stats=dKpis([['Success rate',done.length?dPct(successful/done.length):'—',successful+' of '+done.length+' completed',failed.length?'':'pass'],
+   ['Failed runs',failed.length,failed.length?series[0].j+' · '+series[0].bad+' failed':'No failures recorded',failed.length?'danger':''],
+   ['Run volume',a.length,new Set(a.map(r=>r.job)).size+' processes · '+(a.length-done.length)+' setup attempts'],
+   ['Duration · p95',slow.length?dDuration(slow[Math.ceil(slow.length*.95)-1]):'—','Across '+slow.length+' timed runs']]);
+ const caption='Select a day to inspect runs. Success excludes setup attempts.';
+ const heat=`<section class="dm-panel dm-matrix" style="--days:${days.length}">
+  <div class="dm-row"><h2>Run health by component</h2><button class="dm-link" ${act('dmHistory','health|')}>All executions →</button></div>
+  <div class="dm-mrow"><small>Component</small><div class="dm-days dm-dates" data-series>${days.map((d,i)=>`<span style="left:${100*(i+.5)/days.length}%">${dDate(d)}</span>`).join('')}</div><span>Success</span><span class="dm-last">Latest result</span></div>
+  ${series.map(({j,latest,byDay,count,bad,rate})=>`<div class="dm-mrow">
+    <button class="dm-link" ${act('dmHistory','health|'+j)}>${esc(j)} ›</button><div class="dm-days">${days.map(d=>{
+      const cell=byDay.get(d)||[],e=dFailed(cell).length,n=cell.length,blocked=cell.filter(r=>r.state==='setup-required').length;
+      const tone=!n?'blank':e===n?'fail':e?'mixed':blocked?'setup':'pass';
+      const label=j+' · '+dDate(d)+' · '+(n?(n-e-blocked)+' passed · '+e+' failed · '+blocked+' setup':'No runs');
+      return `<button ${act('dmHistory','cell|'+j+'|'+d)} ${n?'':'disabled'} class="dm-cell ${tone}" aria-label="${esc(label)}">${!n?'–':e===n?'×':e?'!':blocked?'·':'✓'}</button>`;
+    }).join('')}</div><span class="dm-rate ${bad===count&&bad?'danger':bad?'setup':''}" title="${bad} failures in ${count} completed runs">${rate==null?'—':dPct(rate)}</span>
+    <span class="dm-last" title="${latest?dTime(latest.end):'No runs'}">${j==='Mail'&&runData?.monitor?.googleAuthorized===false?dBadge('Setup needed','setup'):latest?.state==='ok'&&bad?dBadge('Recovered','pass'):dState(latest)}</span></div>`).join('')}
+  <div class="dm-key"><i class="pass">✓ Passed</i><i class="setup">! Mixed</i><i class="danger">× Failed</i><i class="setup">· Setup</i><i>– No runs</i></div>
+  <p class="dm-readout">${caption}</p></section>`;
+ return `<div class="dm">${dTitle('Health','Latest checks · period applies to runs only',dSelect('dmHealthJob','Health component',dash.healthJob,[['','All components'],...[...new Set([...Object.values(componentJobs),...dRows().map(r=>r.job),dash.healthJob].filter(Boolean))].map(j=>[j,j])])+dSelect('dmHealthDays','Health period',dash.healthDays,[[1,'Today'],[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days']]))}
+ ${status}${fresh.html}${stats}${dash.healthJob&&days.length<=7?dRunStrip(dash.healthJob,days):''}${heat}
+ <div class="dm-pair half"><section class="dm-panel"><div class="dm-row"><h2>Recent failures</h2><button class="dm-link" ${act('dmHistory','failed|')}>See all ${failed.length} →</button></div>
+ <div class="dm-list">${failed.slice(0,5).map(r=>`<button class="dm-row" ${act('dmHistory','run|'+r.id)}><b>${esc(r.job)}</b><small>${dTime(r.end)}</small>${all.some(x=>x.job===r.job&&x.end>r.end&&x.state==='ok')?dBadge('Later run passed','pass'):dBadge('Inspect','fail')}</button>`).join('')||'<p>No failed runs in this period.</p>'}</div></section>
+ <section class="dm-panel"><h2>Healthy checks</h2><div class="dm-list">${ok.map(x=>`<div class="dm-row" title="${esc(x.detail)}"><span>${esc(x.label)}</span>${dBadge(x.state,'pass')}</div>`).join('')||'<p>No successful checks available.</p>'}</div></section></div>${dmLinks()}</div>`;
+}
+
+// Thin only axis labels, preserving each interval and its inspection target.
+let seriesObserver;
+function bindSeries(){
+ seriesObserver?.disconnect();
+ const axis=app.querySelector('[data-series]');
+ if(!axis)return;
+ const panel=axis.closest('.dm-panel'),note=panel.querySelector('.dm-readout'),summary=note.textContent;
+ const ticks=axis.querySelectorAll('.dm-axis,.dm-dates>span');
+ const fit=()=>{
+   const width=axis.clientWidth,n=ticks.length,slots=Math.max(2,Math.floor(width/66));
+   const visible=new Set(Array.from({length:Math.min(slots,n)},(_,i)=>Math.round(i*(n-1)/Math.max(1,Math.min(slots,n)-1))));
+   ticks.forEach((tick,i)=>tick.hidden=!visible.has(i));
+   axis.querySelectorAll('.dm-pillar b').forEach(el=>el.hidden=width/n<74);
+ };
+ seriesObserver=new ResizeObserver(fit);
+ seriesObserver.observe(axis);fit();
+ const selector='.dm-cell,.dm-bar';
+ for(const event of ['pointerover','focusin','pointerout','focusout']){
+   panel.addEventListener(event,e=>{
+     const node=e.target.closest(selector);
+     if(node)note.textContent=event.endsWith('out')?summary:node.getAttribute('aria-label');
+   });
+ }
+}
+function dmHistory(arg){
+ const [kind,value,date]=arg.split('|'),cost=S.view==='costs',now=runData?.monitor?.at||Date.now()/1000;
+ const start=dWindow(cost?dash.days:dash.healthDays,now)[0],month=dash.month||dDay(now).slice(0,7);
+ const selected=dRows().filter(r=>{
+   const d=dDay(r.end);
+   if(kind==='run')return r.id===value;
+   if(cost&&dash.job&&dash.job!==r.job)return false;
+   if(S.view==='health'&&dash.healthJob&&r.job!==dash.healthJob)return false;
+   if(kind==='day')return d===value;
+   if(kind==='cell')return d===date&&r.job===value;
+   if(cost&&dash.monthly?!d.startsWith(month):d<start)return false;
+   if(kind==='failed')return r.state==='error';
+   return !value||r.job===value;
+ });
+ const recent=new Set(runs().map(r=>r.id));
+ const title=kind==='run'?'Run details':kind==='failed'?'Failed runs':kind==='day'?dDate(value):value||'Run history';
+ const dialog=document.createElement('dialog');
+ dialog.className='dm dm-modal';dialog.setAttribute('aria-label',title);
+ dialog.innerHTML=`<div class="dm-row"><h2>${esc(title)}</h2><button class="btn hov" autofocus>Close</button></div><p>${selected.length} runs · ${dFailed(selected).length} failed · ${dMoney(dCost(selected))} estimated · Europe/Rome</p>`+
+ dTable(['End','Component','Outcome','Duration','Tokens in / out','Est. USD','Source'],selected.map(r=>`<tr><td>${dTime(r.end)}</td><td>${recent.has(r.id)?`<a href="#runs/${encodeURIComponent(r.id)}">${esc(r.job)} →</a>`:esc(r.job)}</td><td>${dState(r)}</td><td>${dDuration(r.duration)}</td><td>${r.input==null?'—':dNum(r.input)} / ${r.output==null?'—':dNum(r.output)}</td><td>${dMoney(r.usd)}</td><td>${esc(r.origin)}</td></tr><tr><td colspan="7"><small>${r.trace?'Trace':'Run'} <code>${esc(r.trace||r.id)}</code> · ${r.calls?`${r.priced??0} of ${r.calls} calls priced`:'No call estimate'}${r.records!=null?' · '+r.records+' records':''}</small></td></tr>`).join(''))+
+ '<p>Run details are retained for 62 days. Older costs are included in monthly totals.</p>';
+ document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove());
+ dialog.onclick=e=>{if(e.target===dialog||e.target.closest('button,a'))dialog.close()};
+ dialog.showModal();
+}
+function runsView() {
+  const RUNS = runs();
+  const grafana = /^https:\/\//.test(health?.grafanaUrl || '') ? health.grafanaUrl : 'https://grafana.com/';
+  const heading = `<div class="title-row"><div><h1>Monitoring</h1><p>Worker ${esc(runData?.worker || 'Unobserved')} · receipts appear when the run finishes</p></div><button class="hov btn" type="button" ${act('refresh')}>Refresh</button></div>`;
+  const summary = dreamerCosts(RUNS, grafana);
+  const r = RUNS[S.run] || RUNS[0];
+  if (!r) return `${heading}${summary}<p role="status">${esc(runState())}</p>`;
+  const spanIdx = S.span < r.spans.length ? S.span : 0;
+  const PH = { ok: ['Completed', 'ok'], model: ['Completed', 'ok'], retry: ['Backoff', 'warn'], error: ['Failed', 'fail'] };
+  const BAR = { ok: 'background:var(--edge)', model: 'background:var(--ink)', error: 'background:var(--danger)', retry: 'box-sizing:border-box;border:1px solid var(--warn);background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 4px)' };
+  const pct = v => (100 * v / Math.max(r.duration, 0.001)).toFixed(3) + '%';
+  const GRID = 'display:grid;grid-template-columns:minmax(120px,1.1fr) 44px minmax(120px,2fr) 44px;gap:10px;align-items:center';
+  const sp = r.spans[spanIdx];
+  const costNote = 'The receipts record provider usage when reported. API equivalents use Claude reports or GPT-6.2 Sol Standard rates on measured token counts. Subscription charges are unknown.';
+  const usage = [['Provider', r.provider], ['Input / output', r.tokens || 'Unknown'], ['Usage coverage', r.coverage], ['Billed subscription cost', r.charge || 'Unknown'], ['API-equivalent', r.estimate || 'Unavailable']];
+  const prov = [[r.job === 'Indexer' ? 'Serving wiki' : 'Wiki revision', r.revision], ['Raw revision', r.raw || '—'], ['Run ID', r.id], ['Trace ID', r.trace || 'Unavailable']];
+  const dl = rows => `<dl style="margin:0">${rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px"><dt style="color:var(--muted)">${k}</dt><dd class="mono" style="margin:0;font-size:11px;text-align:right;overflow-wrap:anywhere">${esc(v)}</dd></div>`).join('')}</dl>`;
+  const rec = (k, v, first, last) => `<div style="display:flex;align-items:baseline;gap:8px;padding:${first ? '0 16px 0 0' : last ? '0 0 0 16px' : '0 16px'};${first ? '' : 'border-left:1px solid var(--line)'}"><dt class="cap">${k}</dt><dd class="mono" style="margin:0;font-size:${last ? 11 : 12}px;font-weight:500">${v}</dd></div>`;
+  return `${heading}${summary}
+  <div class="board" style="display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start">
+    <section aria-label="Execution history" style="min-width:0">
+      <header class="sec-h"><h2>Finished runs</h2><span class="mono">Latest first</span></header>
+      <div style="display:flex;flex-direction:column">${RUNS.map((x, i) => { const on = x === r; return `<a href="#runs/${x.id}" class="hov"${on ? ' aria-current="true"' : ''} style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;border-bottom:1px solid var(--line);text-decoration:none;${on ? 'background:var(--sel);box-shadow:inset 2px 0 var(--ink)' : ''}">
+        <span style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%"><span style="font-size:13px;font-weight:620">${esc(x.label)}</span>${mark(x.tone, x.state, 'font-size:11px')}</span>
+        <span class="mono" style="display:flex;gap:10px;font-size:10.5px;color:var(--muted)"><span>${x.job}</span><span>${x.time}</span><span>${x.duration.toFixed(1)} s</span><span>${x.attempts.length}${x.attempts.length === 1 ? ' try' : ' tries'}</span></span></a>`; }).join('')}</div>
+    </section>
+    <section aria-label="Selected execution" style="min-width:0">
+      <header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px">
+        <div><div class="cap">${r.job} <span aria-hidden="true" style="margin:0 4px">/</span> ${r.scope}</div><h2 style="margin:4px 0 0;font-size:24px;line-height:1.2;letter-spacing:-.045em;font-weight:630">${r.label}</h2></div>
+        ${mark(r.tone, r.state, 'font-size:12.5px;font-weight:580;gap:7px')}
+      </header>
+      <dl style="display:flex;flex-wrap:wrap;gap:8px 0;margin:12px 0 18px;padding:10px 0;border-block:1px solid var(--line)">
+        ${rec('Started · UTC', r.time, true)}${rec('Wall time', r.duration.toFixed(1) + ' s')}${rec('Attempts', r.attempts.length)}${rec('Phases', r.spans.length)}${rec('Trace', r.trace ? esc(r.trace.slice(0, 8) + '…' + r.trace.slice(-4)) : '—', false, true)}
+      </dl>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:20px">
+        ${r.attempts.map(a => `<div style="border:1px solid ${a.tone === 'fail' ? 'var(--danger)' : 'var(--line)'};border-radius:0;padding:10px 12px;min-width:0">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="cap">Attempt ${a.n}</span>${mark(a.tone, a.state, 'font-size:11.5px;font-weight:560')}</div>
+          <div class="mono" style="margin-top:6px;font-size:16px;font-weight:500">${a.dur}</div><div style="margin-top:2px;font-size:11.5px;color:var(--muted)">${a.note}</div></div>`).join('')}
+      </div>
+      <div class="board" style="display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:26px;align-items:start">
+        <section aria-label="Trace waterfall" style="min-width:0">
+          <header class="sec-h"><h3>Trace waterfall</h3><span class="mono">Elapsed seconds</span></header>
+          <div class="cap" style="${GRID};min-height:30px;padding:0 6px;border-bottom:1px solid var(--line)"><span>Phase</span><span style="text-align:right">Start</span><span style="display:flex;justify-content:space-between;letter-spacing:0"><span>0</span><span>${(r.duration / 2).toFixed(1)}</span><span>${r.duration.toFixed(1)}</span></span><span style="text-align:right">Time</span></div>
+          ${r.spans.map(([label, begin, len, kind, , tag], i) => { const on = i === spanIdx; return `<button type="button" class="hov" aria-pressed="${on}" aria-label="${esc(label + (tag ? ' ' + tag : '') + ', ' + PH[kind][0] + ', start ' + begin.toFixed(1) + ' s, duration ' + len.toFixed(1) + ' s')}" ${act('span', i)} style="width:100%;${GRID};min-height:32px;padding:4px 6px;border-bottom:1px solid var(--line);${on ? 'background:var(--soft);box-shadow:inset 2px 0 var(--ink)' : ''}">
+            <span style="display:flex;align-items:center;gap:8px;text-align:left;font-size:12px"><span>${label}</span><span class="mono" style="font-size:9.5px;color:var(--muted)">${tag}</span></span>
+            <span class="mono" style="text-align:right;font-size:10.5px;color:var(--muted)">+${begin.toFixed(1)}</span>
+            <span aria-hidden="true" style="position:relative;height:22px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%);border-right:1px solid var(--line)"><i style="position:absolute;top:8px;height:6px;min-width:2px;left:${pct(begin)};width:${pct(len)};${BAR[kind]}"></i></span>
+            <span class="mono" style="text-align:right;font-size:10.5px">${len.toFixed(1)}</span></button>`; }).join('')}
+          <div style="margin-top:10px;padding:10px 12px;border-radius:0;background:var(--soft)" aria-live="polite">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px"><strong style="font-size:12.5px;font-weight:640">${sp[0]}${sp[5] ? ' · ' + sp[5] : ''}</strong>${mark(PH[sp[3]][1], PH[sp[3]][0], 'font-size:11.5px')}</div>
+            <p style="margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--muted)">${sp[4]}</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11px;color:var(--muted)">
+            <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:16px;height:6px;background:var(--edge)"></i>Local step</span>
+            <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:16px;height:6px;background:var(--ink)"></i>Model call</span>
+            <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:16px;height:6px;background:var(--danger)"></i>Failed</span>
+            <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:16px;height:6px;box-sizing:border-box;border:1px solid var(--warn);background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 4px)"></i>Retry backoff</span>
+          </div>
+        </section>
+        <aside aria-label="Usage and provenance" style="min-width:0">
+          <header class="sec-h"><h3>Usage &amp; cost</h3><span class="mono">USD</span></header>
+          ${dl(usage)}
+          ${r.calls?.length ? `<div class="live-scroll"><table class="live-table"><thead><tr><th>Provider call</th><th>Elapsed</th><th>Tokens in / out</th></tr></thead>
+          <tbody>${r.calls.map(c => `<tr><th>${esc(c.provider)} · ${esc(c.model)}<br><small>Attempt ${c.attempt}</small></th><td>${c.duration.toFixed(1)} s</td>
+          <td>${c.input?.toLocaleString() ?? '—'} / ${c.output?.toLocaleString() ?? '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          <p style="margin:8px 0 22px;font-size:11.5px;line-height:1.55;color:var(--muted)">${costNote}</p>
+          <header class="sec-h"><h3>Provenance</h3></header>
+          ${dl(prov)}
+          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:14px">
+            <span style="font-size:11.5px;color:var(--muted)">A recorded trace ID can be used to find the exported trace.</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ architecture */
+const ARCH_LAYOUTS = {
+  components: {
+    title: "Components", width: 1140, height: 1088,
+    zones: [
+      [12,12,1116,166,"Agents"],
+      [12,209,1116,133,"Retrieval"],
+      [12,451,1116,169,"Processing"],
+      [12,724,1116,240,"Ingestion"]
+    ],
+    positions: {
+      ext: [84,773],
+      mail: [286,773],
+      portfolio: [488,773],
+      imports: [690,773],
+      hooks: [892,876],
+      capture: [892,773],
+      raw: [478,636],
+      projects: [260,636],
+      observer: [478,998],
+      dream: [488,504],
+      index: [790,474],
+      wiki: [478,363],
+      db: [780,363],
+      mcp: [488,222],
+      encoder: [790,222],
+      chatgpt: [166,59],
+      claudeai: [380,59],
+      codex: [594,59],
+      claudecode: [808,59],
+    },
+    edges: [
+      ["M84 808H18V94H166","Drive Chrome",34,764,"browser"],
+      ["M166 773V750H570V706","Commit to Raw",448,741,"major"],
+      ["M368 773V750",null,null,null,"branch"],
+      ["M570 773V750",null,null,null,"branch"],
+      ["M772 773V750H570",null,null,null,"branch"],
+      ["M974 876V843","Send",986,864,""],
+      ["M974 773V736H631V706","Write to Raw",804,728,""],
+      ["M570 636V574","Read evidence",582,592,"major"],
+      ["M352 636V586H523V574","Read projects",367,604,"secondary"],
+      ["M570 998V843","Read inventory",582,887,"secondary"],
+      ["M570 504V433","Publish Wiki",583,459,"major"],
+      ["M662 398H729V509H790","Read Wiki",722,501,""],
+      ["M872 474V433","Publish index",885,458,"major"],
+      ["M570 292V363","Fetch Wiki page",580,317,"major"],
+      ["M652 269H724V323H872V363","Search index",734,315,"major"],
+      ["M652 243H790","Embed query",670,239,"secondary"],
+      ["M248 129V147H570V222","MCP requests",581,195,"major"],
+      ["M462 129V147",null,null,null,"branch"],
+      ["M676 129V147",null,null,null,"branch"],
+      ["M890 129V147H570",null,null,null,"branch"],
+      ["M676 59V42H890",null,null,null,"branch"],
+      ["M890 59V42H1090V911H1056","Local capture",983,695,"major"]
+    ]
+  },
+  deployment: {
+    title: "Deployment", width: 1312, height: 1108,
+    zones: [
+      [16,16,234,1072,"Agents and identity"],
+      [288,16,246,960,"Mac worker"],
+      [600,16,244,735,"Private GitHub"],
+      [978,16,248,648,"Supabase"]
+    ],
+    positions: {
+      chatgpt: [50,100],
+      claudeai: [50,590],
+      codex: [50,694],
+      claudecode: [50,798],
+      auth: [50,1006],
+      ext: [330,100],
+      mail: [330,181],
+      imports: [330,262],
+      portfolio: [330,343],
+      dream: [330,442],
+      index: [330,551],
+      hooks: [330,720],
+      encoder: [330,890],
+      raw: [632,190],
+      projects: [642,346],
+      wiki: [632,432],
+      observer: [632,645],
+      mcp: [1014,432],
+      db: [1014,572]
+    },
+    edges: [
+      ["M330 135H214","Drive Chrome",226,122,"browser"],
+      ["M494 135H724V190","Publish via ChatGPT GitHub plugin",505,124,"major"],
+      ["M632 680H545V612M545 601V592M545 580V497M545 485V461M545 449V395H537M525 395H494","Read inventory",553,671,"secondary"],
+      ["M494 216H632","Commit to Raw",507,204,"major"],
+      ["M494 297H516V216",null,null,null,"branch"],
+      ["M494 367H516V297",null,null,null,"branch"],
+      ["M677 260V320H531V426H412V442","Read evidence",546,311,"major"],
+      ["M494 455H563V381H642","Read projects",554,370,"secondary"],
+      ["M494 491H632","Publish Wiki",550,480,"major"],
+      ["M724 502V586H494","Read Wiki",542,576,""],
+      ["M494 607H1014","Publish index",732,598,"major"],
+      ["M1014 467H816","Fetch Wiki page",855,457,"major"],
+      ["M1106 502V572","Search",1118,541,"major"],
+      ["M1105 432V291H779V260","Capture to Raw",849,281,""],
+      ["M1178 492H1243M1253 492H1283V925H494","Embed query",796,915,"secondary"],
+      ["M214 153H252V844H735","Agent requests",281,835,"branch"],
+      ["M214 625H252",null,null,null,"branch"],
+      ["M214 729H252",null,null,null,"branch"],
+      ["M214 833H252",null,null,null,"branch"],
+      ["M50 724H35V676H246",null,null,null,"branch"],
+      ["M50 828H35V724",null,null,null,"branch"],
+      ["M258 676H280V747H330","Local capture",107,668,"standard"],
+      ["M494 755H735V844","Hook capture",517,745,"branch"],
+      ["M735 844H1248V459H1178","MCP over HTTPS",888,835,"major"],
+      ["M252 844H269V1041H214","GitHub sign-in via Auth0",281,1033,"secondary"]
+    ]
+  }
+};
+
+const ALT_ARCH = {
+  components: {
+    title:'Components',width:1184,height:886,
+    zones:[[12,10,196,728,'Agents'],[240,10,196,728,'Retrieval'],[732,236,196,502,'Processing'],[966,10,196,728,'Ingestion']],
+    positions:{chatgpt:[28,92],claudeai:[28,284],codex:[28,476],claudecode:[28,650],
+      mcp:[256,284],encoder:[256,650],wiki:[488,284],db:[488,650],dream:[748,284],index:[748,650],
+      projects:[488,92],raw:[738,92],ext:[982,92],mail:[982,202],imports:[982,312],
+      capture:[982,422],hooks:[982,536],portfolio:[982,650],observer:[972,790]},
+    edges:[
+      ['M192 127H224V319H256','MCP',199,114,'major'],
+      ['M192 319H224',null,null,null,'branch'],['M192 511H224V319',null,null,null,'branch'],
+      ['M192 685H224V511',null,null,null,'branch'],
+      ['M110 546V598H6V874H1176V571H1146','Local capture',548,861,'major'],
+      ['M28 685H6',null,null,null,'branch'],
+      ['M1064 92V58H110V92','Drive Chrome',545,46,'browser'],
+      ['M420 319H488','Fetch',437,306,'major'],
+      ['M316 354V650','Embed query',327,530,'secondary'],
+      ['M392 354V420H454V685H488','Search index',466,530,'major'],
+      ['M748 319H672','Publish',687,306,'major'],
+      ['M580 354V474H830V650','Read Wiki',679,461,''],
+      ['M748 685H672','Index',694,672,'major'],
+      ['M580 162V210H782V284','Read projects',622,197,'secondary'],
+      ['M872 162V284','Read',882,197,'major'],
+      ['M982 127H922',null,null,null,'major'],
+      ['M982 237H950V127',null,null,null,'branch'],
+      ['M982 347H950V237',null,null,null,'branch'],
+      ['M982 457H950V347',null,null,null,'branch'],
+      ['M982 685H950V457',null,null,null,'branch'],
+      ['M1064 536V492','Send',1076,519,''],
+      ['M1064 790V720',null,null,null,'secondary']
+    ]
+  },
+  deployment: {
+    title:'Deployment',width:1260,height:990,
+    zones:[[12,12,1236,148,'Agents and identity'],[12,206,1236,310,'Mac worker'],[12,563,1236,155,'Private GitHub'],[12,785,1236,174,'Supabase']],
+    positions:{chatgpt:[52,62],claudeai:[276,62],codex:[500,62],claudecode:[724,62],auth:[1010,62],
+      ext:[52,266],mail:[272,266],imports:[492,266],hooks:[724,266],portfolio:[52,420],dream:[492,420],index:[724,420],encoder:[1010,420],
+      observer:[42,615],raw:[266,615],projects:[490,615],wiki:[714,615],db:[714,856],mcp:[1010,856]},
+    edges:[
+      ['M134 266V132','Drive Chrome',145,241,'browser'],
+      ['M134 336V371H354V615','Publish to Raw',202,362,'major'],
+      ['M354 336V371',null,null,null,'branch'],['M574 336V371H354',null,null,null,'branch'],
+      ['M134 615V490','Read inventory',145,549,'secondary'],
+      ['M403 615V535H531V490','Read evidence',412,527,'major'],
+      ['M582 615V490','Read projects',591,554,'secondary'],
+      ['M630 490V534H753V615','Publish Wiki',657,526,'major'],
+      ['M806 615V490','Read Wiki',818,552,''],
+      ['M888 455H935V891H898','Publish index',941,708,'major'],
+      ['M1010 914H898','Search',928,936,'major'],
+      ['M1042 856V755H857V685','Fetch Wiki',880,744,''],
+      ['M1092 856V490','Embed query',1103,687,'secondary'],
+      ['M1010 868H975V740H311V685','Capture to Raw',527,733,''],
+      ['M582 132V186H806V266','Local capture',623,178,''],
+      ['M806 132V186',null,null,null,'branch'],
+      ['M52 97H26V172H40V198H1219V896H1174','MCP requests',976,190,'major'],
+      ['M358 132V198',null,null,null,'branch'],['M624 132V198',null,null,null,'branch'],
+      ['M850 132V198',null,null,null,'branch'],['M888 301H1219','Hook capture',966,292,'branch'],
+      ['M1219 97H1174','',null,null,'secondary'],['M1219 198V97',null,null,null,'branch']
+    ]
+  }
+};
+const archDirection = () => S.archDirections[S.archLayout] || 'lr';
+const archLayout = () => (archDirection()===(S.archLayout==='components'?'tb':'lr')?ARCH_LAYOUTS:ALT_ARCH)[S.archLayout];
+const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
+const ARCH_NODES = {
+  mac:['Mac worker','LaunchAgents · current user','Live launchd snapshot including child processes.'],
+  ideator:['Ideator','Mac worker · Weekly','Selects Wiki pairs using the index. Independent agent checks precede publication.'],
+  api:['Ideas API','Supabase · MCP Edge Function','Publishes proposals, records human feedback and sends approved opportunities to Raw.'],
+  ideas:['memini-ideas','GitHub · private','One versioned document per idea with review history.'],
+  ext: ['Extractor ChatGPT', 'Optional adapter', 'Runs on the Mac worker. Claude Code drives the signed-in Chrome session. ChatGPT publishes a best-effort batch and checkpoint to extractors/chatgpt/daily/ in Raw through its GitHub plugin.', ['extractor']],
+  chatgpt: ['ChatGPT', 'Web · MCP', 'Uses the MCP gateway. Its signed-in Chrome session also publishes the daily extraction batch to Raw through the GitHub plugin.'],
+  claudeai: ['Claude.ai', 'Web · MCP', 'Connects to the remote gateway with OAuth.'],
+  codex: ['Codex', 'CLI · MCP and capture', 'Uses the remote gateway for retrieval. The local hook queues conversation capture.'],
+  claudecode: ['Claude Code', 'CLI · MCP and capture', 'Uses the remote gateway for retrieval. The local hook queues interactive conversation capture.'],
+  imports: ['File imports', 'Account exports', 'Imports existing files into Raw separately from the daily extraction jobs.'],
+  mail: ['Mail', 'Gmail · Calendar', 'Optional external integration. The local Swift helper reads Gmail and Calendar using Keychain and Secure Enclave (DPoP). Bring your own collector. Only read results cross the helper boundary. Selected facts go to Raw.'],
+  portfolio: ['Portfolio', 'Example inventory', 'An optional adapter checks an external inventory and publishes dated changes to Raw.'],
+  hooks: ['Capture hooks', 'Codex · Claude Code', 'Local agents queue conversation capture for the MCP gateway.'],
+  capture: ['Capture MCP', 'Gateway write tool', 'Clients with the brain:capture scope can write to Raw through the same gateway that serves retrieval.'],
+  raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints.', ['raw'], 'raw'],
+  projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
+  observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
+  dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. Publishes cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
+  wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, links and evidence citations.', ['wiki', 'checkout'], 'wiki'],
+  index: ['Indexer', 'Mac worker · launchd', 'Reads the current Wiki and publishes a derived search generation. The worker log records the last successful revision.'],
+  db: ['Search index', 'Supabase · pgvector', 'Serves a rebuildable index of Wiki passages. A database observation is needed to verify the active revision.'],
+  auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
+  mcp: ['MCP gateway', 'Supabase Edge', 'Fetch reads Wiki from GitHub. Search uses the index. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
+  encoder: ['Query encoder', 'Multilingual E5', 'Embeds search queries. Search can fall back to lexical retrieval when the encoder is unavailable.', ['encoder']]
+};
+const ARCH_WEB_ICON = '<rect x="1.5" y="2.5" width="13" height="10" rx="2"/><path d="M1.5 5.5h13m-9 4.5h5"/>';
+const ARCH_CLI_ICON = '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="m4.5 6 2 2-2 2m4.5 0h2.5"/>';
+const ARCH_NODE_ICONS = {
+  chatgpt: ARCH_WEB_ICON,
+  claudeai: ARCH_WEB_ICON,
+  codex: ARCH_CLI_ICON,
+  claudecode: ARCH_CLI_ICON,
+  ext: '<rect x="1.5" y="2" width="13" height="10.5" rx="2"/><path d="M1.5 5h13m-6.5 2v3.5m-1.6-1.7L8 10.5l1.6-1.7"/>',
+  mail: '<rect x="1" y="3" width="14" height="10" rx="2"/><path d="M2 4l6 5 6-5"/>',
+  portfolio: '<path d="M2 14h13M3 12V8m5 4V3m5 9V6"/>',
+  imports: '<path d="M4 13.5h8V5L9 2H4v3m5-3v3h3M1.5 9h6m-2-2 2 2-2 2"/>',
+  hooks: '<circle cx="8" cy="3.5" r="1.5"/><path d="M8 5v4a3 3 0 0 1-6 0V7.5L4 9"/>',
+  capture: '<path d="M8 2v7m-2.5-2.5L8 9l2.5-2.5M4 7H2v6h12V7h-2"/>',
+  dream: '<path d="m8 2 1.3 4.1L13.5 8l-4.2 1.7L8 14l-1.4-4.3L2.5 8l4.1-1.9L8 2zm4 0v3m-1.5-1.5h3"/>',
+  index: '<path d="M2 4h7M2 7h3m-3 3h3m6.8 1.3 2.2 2.2"/><circle cx="9.5" cy="9" r="3"/>',
+  auth: '<rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2m-3 3v1.5"/>',
+  mcp: '<path d="M5.5 2v3m5-3v3M4 5h8v2.5A3.5 3.5 0 0 1 8.5 11h-1A3.5 3.5 0 0 1 4 7.5V5zm4 6v3"/>',
+  encoder: '<circle cx="4" cy="11.5" r="1.5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="12" cy="10" r="1.5"/><path d="m4.7 10.2 2.1-4.9m1.7-.2 2.6 3.7m-.6 1.5-5 .9"/>'
+};
+const ARCH_STORES = new Set(['raw', 'wiki', 'db', 'projects', 'observer']);
+const ARCH_STATUS = { ok: 'Healthy', warn: 'Degraded', fail: 'Failed', off: 'Unobserved' };
+const archTone = tone => Object.hasOwn(ARCH_STATUS, tone) ? tone : 'off';
+const archDot = tone => '<i class="arch-dot ' + archTone(tone) + '" aria-hidden="true"></i>';
+
+function archNodeSignals(id) {
+  if (id==='mail' || id==='portfolio') {
+    const job=ARCH_NODES[id][0];
+    const r=runData?.monitor?.runs?.find(row=>row.job===job);
+    if (!r) return [];
+    const stale=Date.now()/1000-r.end>93600;
+    const [state,tone]=r.state==='error'?['Last run failed','fail']:r.state==='setup-required'?['Setup required','warn']:stale?['Overdue','warn']:['Published','ok'];
+    return [{label:job,state,tone,source:r.origin,observedAt:new Date(r.end*1000).toISOString(),detail:r.records==null?'See Monitoring for execution details.':r.records+' records published.'}];
+  }
+  const indexSignal = signal('index');
+  const fromLog = indexSignal?.source === 'Local indexer log' || health?.indexEvidence === 'worker_log';
+  if (id === 'index') return fromLog ? [indexSignal].filter(Boolean) : [];
+  if (id === 'db') return [signal('search'), !fromLog ? indexSignal : null].filter(Boolean);
+  return (ARCH_NODES[id][3] || []).map(signal).filter(Boolean);
+}
+
+function archNodeRevision(id) {
+  const key = ARCH_NODES[id][4];
+  if (id === 'index' && health?.indexEvidence === 'worker_log') return health.revisions.index;
+  if (id === 'db' && health?.indexEvidence === 'database') return health.revisions.index;
+  return key ? health?.revisions[key] : null;
+}
+
+let machine;
+async function loadMachine(){
+  machine=null;
+  try { machine=await (await fetch('/api/mac-inventory')).json() } catch {machine={available:false}}
+  if(S.archSelection==='mac')render();
+}
+function machineView(){
+  if(!machine)return '<p>Reading launchd…</p>';
+  if(!machine.available)return '<p>Mac observations unavailable.</p>';
+  const jobs=machine.jobs;
+  const last=j=>{
+    const name=({'com.memini.dreamer':'Dreamer','com.memini.ideator':'Ideator','com.memini.indexer':'Indexer','com.memini.extractor-chatgpt':'ChatGPT'})[j.label];
+    const row=name&&dRows().filter(x=>x.job===name).sort((a,b)=>b.end-a.end)[0];
+    return row?dTime(row.end)+' · '+dDuration(row.duration)+' · '+row.state:'';
+  };
+  return `<p>macOS ${esc(machine.os)} · ${esc(machine.arch)}<br>${esc(machine.uptime)}</p>
+    <p>${jobs.length} installed · ${jobs.filter(j=>j.loaded).length} loaded · ${jobs.reduce((s,j)=>s+j.processes.length,0)} processes · ${jobs.filter(j=>j.loaded&&j.exit!=='0'&&j.pid==='-').length} failed</p>
+    <p>${esc(archDate(machine.at))} <button class="btn hov" ${act('archInspect','mac')}>Refresh</button></p>
+    ${jobs.map(j=>`<details class="arch-observation" style="overflow-wrap:anywhere"><summary style="cursor:pointer">${esc(j.label.replace('com.memini.',''))} · ${!j.loaded?'Not loaded':j.pid!=='-'?'PID '+esc(j.pid):j.exit==='0'?'Idle':'Exit '+esc(j.exit)}</summary>
+    ${Object.entries({'LaunchAgent':j.plist,'Trigger':JSON.stringify(j.schedule),'Directory':j.folder,'Executable':j.executable,'Module':j.module,'Release / checkout':j.revision,'Config':j.config,'Log':j.log,'Last run':last(j),'Last exit':j.exit,'Process IDs':j.processes.join(', '),'CPU / RSS':j.cpu?j.cpu+'% / '+j.rss+' MB':''}).filter(([,v])=>v).map(([k,v])=>`<p>${k}<br><code>${esc(String(v))}</code></p>`).join('')}</details>`).join('')}`;
+}
+function ideaFlow(){
+ const deployed=S.archLayout==='deployment';
+ return `<div class="idea-flow" aria-label="Ideas pipeline">${deployed?'Deployment':'Wiki + pgvector → '}
+ ${[['ideator','Ideator','Mac worker'],['api','Ideas API','Supabase'],['ideas','memini-ideas','GitHub']].map(([id,name,host])=>`<button class="btn hov" ${act('archInspect',id)}>${name}${deployed?' · '+host:''}</button>`).join(' → ')}
+ · Review via UI / MCP · Accepted → Raw</div>`;
+}
+async function callIdeas(method,args){
+ const resp=await fetch('/api/ideas',{method:'POST',headers:{'Content-Type':'application/json','X-Brain-Review':'1'},body:JSON.stringify({method,args})});
+ const data=await resp.json();if(!resp.ok)throw Error(data.error||'Review unavailable');return data;
+}
+const ir={items:null,tab:'inbox',search:'',id:'',page:null,mode:'',drafts:new Map(),busy:false,err:'',note:'',listSeq:0,seq:0,open:false};
+const irTabs={inbox:'Inbox',deferred:'Later',accepted:'Accepted',dismissed:'Dismissed',filtered:'Filtered by AI'};
+function irIcon(name){
+ const paths={refresh:'M20 6v5h-5M4 18v-5h5M5 9a8 8 0 0 1 14-2l1 4M4 13l1 4a8 8 0 0 0 14-2',search:'M17 17l4 4M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',accept:'M4 12l5 5L20 6',dismiss:'M6 6l12 12M6 18L18 6',defer:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',comment:'M4 4h16v13H9l-5 4z',up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',source:'M6 3h8l5 5v13H6zM14 3v6h5M10 13h5m-5 4h5',link:'M5 19 19 5M7 5h12v12',step:'M4 12h16m-6-6 6 6-6 6',automation:'M13 2 4 14h7l-1 8 10-13h-8z',synergy:'M9 10a5 5 0 0 1 7 0l4 4a5 5 0 0 1-7 7l-3-3M15 14a5 5 0 0 1-7 0l-4-4a5 5 0 0 1 7-7l3 3',simplification:'M4 6h16M7 12h10M10 18h4',opportunity:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z'};
+ return `<svg class="g" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]||paths.opportunity}"/></svg>`;
+}
+function irKind(r){
+ const [label,color]=({synergy:['Synergy','blue'],automation:['Automation','jade'],opportunity:['Opportunity','lavender'],simplification:['Simplification','amber']})[r.category]||['Idea','slate'];
+ return `<span class="ir-kind" style="--kind:var(--mineral-${color})">${irIcon(r.category)}${label}</span>`;
+}
+const irDate=s=>new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Rome'});
+const irText=s=>esc(s).replace(/`([^`\n]+)`/g,'<code>$1</code>');
+const irBucket=r=>r.status==='pending'||(r.status==='deferred'&&Date.parse(r.until)<=Date.now())?'inbox':r.status;
+const irRows=()=> (ir.items||[]).filter(r=>irBucket(r)===ir.tab&&[r.title,r.value,r.category,...(r.sources||[])].join(' ').toLowerCase().includes(ir.search.trim().toLowerCase()));
+function irBtn(label,action,arg='',icon='',style='',disabled=false){
+ return `<button type="button" class="ir-btn ${style}" ${act(action,arg)} aria-label="${esc(label)}" title="${esc(label)}" ${ir.busy||disabled?'disabled':''}>${icon?irIcon(icon):''}${['up','down'].includes(icon)?'':esc(label)}</button>`;
+}
+function irDraft(){
+ if(!ir.drafts.has(ir.id))ir.drafts.set(ir.id,{text:'',date:''});
+ return ir.drafts.get(ir.id);
+}
+function irDraw(reset=false){
+ if(S.view!=='ideas')return;
+ const y=app.querySelector('.ir-stack')?.scrollTop||0;
+ const read=app.querySelector('.ir-scroll')?.scrollTop||0;
+ const focus=document.activeElement,field=focus?.id==='ir-search',caret=field?focus.selectionStart:0;
+ const expanded=[...app.querySelectorAll('.ir-content details[open]')].map(e=>e.dataset.section);
+ render();
+ const stack=app.querySelector('.ir-stack'),reader=app.querySelector('.ir-scroll');
+ if(stack)stack.scrollTop=y;
+ if(reader&&!reset){
+   app.querySelectorAll('.ir-content details').forEach(e=>e.open=expanded.includes(e.dataset.section));
+   reader.scrollTop=read;
+ }
+ if(field){const q=document.getElementById('ir-search');q?.focus();q?.setSelectionRange(caret,caret)}
+}
+async function loadIdeas(prefer=ir.id){
+ const n=++ir.listSeq;ir.seq++;ir.err='';ir.loading=true;irDraw();
+ try{
+  const rows=new Map();
+  for(let offset=0;;){
+   const data=await callIdeas('ideas_list',{status:'all',offset});
+   if(ir.listSeq!==n)return;
+   for(const r of data.items)rows.set(r.id,r);
+   offset+=data.items.length;
+   if(!data.items.length||offset>=data.total)break;
+  }
+  ir.items=[...rows.values()].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  ir.loading=false;
+  const list=irRows();
+  await irSelect(list.find(r=>r.id===prefer)?.id||list[0]?.id||'',false);
+ }catch(e){if(ir.listSeq===n){ir.loading=false;ir.err=e.message;irDraw()}}
+}
+async function irSelect(id,open=true){
+ if(ir.busy||ir.loading)return;
+ if(open)ir.open=true;
+ const n=++ir.seq;ir.id=id;ir.page=null;ir.mode='';ir.err='';irDraw(true);
+ if(!id)return;
+ if(open)app.querySelector('.idea-row[aria-current=true]')?.scrollIntoView({block:'nearest'});
+ try{
+  const d=await callIdeas('idea_fetch',{id});
+  if(n!==ir.seq||d.id!==id)return;
+  ir.page=d;
+ }catch(e){if(n!==ir.seq)return;ir.err=e.message}
+ irDraw(true);
+}
+function irMove(step){
+ const rows=irRows(),next=rows[rows.findIndex(r=>r.id===ir.id)+Number(step)];
+ if(next)irSelect(next.id);
+}
+function irSwitch(tab){
+ if(ir.busy||ir.loading)return;
+ ir.tab=tab;ir.search='';ir.open=false;ir.note='';irSelect(irRows()[0]?.id||'',false);
+ const stack=app.querySelector('.ir-stack');if(stack)stack.scrollTop=0;
+}
+async function decideIdea(action){
+ if(ir.busy||!ir.page||ir.loading)return;
+ const draft=irDraft();
+ if(action!=='comment'&&ir.mode!==action){ir.mode=action;ir.err='';irDraw();return}
+ const args={id:ir.id,version:ir.page.events.length};
+ if(draft.text.trim())args.feedback=draft.text.trim();
+ if(action==='comment'&&!args.feedback){document.getElementById('idea-note')?.focus();return}
+ if(action==='defer'){
+  const then=new Date(draft.date+'T09:00:00');
+  if(!(then>Date.now())){ir.err='Choose a future date.';irDraw();return}
+  args.until=then.toISOString();
+ }
+ const signature=JSON.stringify([action,args]);
+ if(draft.signature!==signature){draft.signature=signature;draft.key=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')}
+ const list=irRows(),index=list.findIndex(r=>r.id===ir.id);
+ ir.busy=true;ir.err='';ir.note='';irDraw();
+ try{
+  await callIdeas('idea_'+action,{...args,key:draft.key});
+  ir.drafts.delete(args.id);ir.busy=false;ir.mode='';
+  ir.note={accept:'Accepted · Saved as an opportunity. No work started.',dismiss:'Moved to Dismissed.',defer:'Deferred until '+irDate(args.until)+'.',comment:'Comment added.'}[action];
+  if(action==='comment')await irSelect(args.id,false);
+  else{
+   ir.open=false;ir.page=null;ir.id='';
+   await loadIdeas(list[index+1]?.id||list[index-1]?.id||'');
+  }
+ }catch(e){ir.busy=false;ir.err=e.message;irDraw()}
+}
+function irFooter(d){
+ const draft=irDraft(),action=ir.mode;
+ const info={accept:['Accept idea','Save this opportunity to Raw. No task will be created.'],dismiss:['Dismiss idea','Move this idea out of the inbox and keep the reason for future rounds.'],defer:['Defer idea','Return to the inbox on the selected date.']}[action];
+ return `<footer class="ir-foot">
+ ${info?`<div class="ir-meta">${info[1]}</div>`:''}
+ <textarea id="idea-note" rows="1" aria-label="Feedback" placeholder="${action?'Add a reason (optional)':'Write a comment…'}" maxlength="2000" ${ir.busy?'disabled':''}>${esc(draft.text)}</textarea>
+ <div class="ir-actions">${info?`${action==='defer'?`<input type="date" aria-label="Revisit date" id="idea-date" value="${esc(draft.date)}">`:''}${irBtn('Cancel','ideaCancel','','','ir-push')}${irBtn(info[0],'ideaDecision',action,action,action==='dismiss'?'negative':'primary')}`:
+ `${irBtn('Comment','ideaDecision','comment','comment','flat',!draft.text.trim())}${irBtn('Dismiss','ideaDecision','dismiss','dismiss','ir-push flat')}${irBtn('Later','ideaDecision','defer','defer')}${irBtn('Accept','ideaDecision','accept','accept','primary')}`}</div></footer>`;
+}
+function irRead(d){
+ const checks=Object.entries(d.checks),failed=checks.filter(([,v])=>!v.pass);
+ const history=d.events.slice().reverse();
+ const editable=['pending','deferred'].includes(d.status);
+ return `<div class="ir-scroll"><article class="ir-content">
+ <h2>${esc(d.title)}</h2>
+ ${d.status==='deferred'?`<div class="ir-meta">${irIcon('defer')} Revisit ${irDate(d.until)}</div>`:''}
+ ${failed.length?`<div class="ir-step" style="border-color:var(--warn);background:var(--rail)"><div class="ir-label" style="color:var(--warn)">Why it was filtered</div>${failed.map(([,v])=>`<p>${irText(v.reason)}</p>`).join('')}</div>`:''}
+ <p>${irText(d.proposal)}</p><div class="ir-label">Why it matters</div><p>${irText(d.value)}</p>
+ <div class="ir-step"><div class="ir-label">${irIcon('step')} First step</div><p>${irText(d.first_step)}</p></div>
+ <details data-section="sources" open><summary>Sources <span>${d.sources.length} pages · ${esc(d.revision.slice(0,8))}</span></summary>${d.sources.map(s=>`<span class="ir-src" title="${esc(s)}">${irIcon('source')}<span>${esc(s)}</span></span>`).join('')}</details>
+ ${checks.length?`<details data-section="checks"><summary>Agent checks <span>${checks.length-failed.length} of ${checks.length} passed</span></summary>${checks.map(([k,v])=>`<div class="ir-line" style="color:var(--${v.pass?'ok':'warn'})">${irIcon(v.pass?'accept':'dismiss')}${esc(k)}</div><p>${irText(v.reason)}</p>`).join('')}</details>`:''}
+ ${history.length?`<details data-section="activity" open><summary>Activity <span>${history.length}</span></summary>${history.map(e=>`<div class="ir-event">${esc(({comment:'Comment',accept:'Accepted',dismiss:'Dismissed',defer:'Deferred',mark_notified:'Notified'})[e.action]||e.action)} · ${irDate(e.at)}${e.until?' · until '+irDate(e.until):''}<p>${irText(e.feedback)}</p></div>`).join('')}</details>`:''}
+ </article></div>${editable?irFooter(d):''}`;
+}
+function ideasView(){
+ const rows=irRows(),d=ir.page,pos=rows.findIndex(r=>r.id===ir.id);
+ const empty=ir.search?'No matching ideas':ir.tab==='inbox'?'Inbox clear':'No ideas here yet';
+ return `<section class="idea-page"><div class="title-row"><div class="ir-line"><h1>Ideas</h1></div>
+ <div class="ir-line"><div class="ir-meta ir-keys"><kbd>J</kbd><kbd>K</kbd> Navigate</div>${irBtn(ir.loading?'Refreshing…':'Refresh','ideasReload','','refresh','flat',ir.loading)}</div></div>
+ <nav class="ir-tabs" aria-label="Idea queues">${Object.entries(irTabs).map(([id,label])=>`<button ${act('ideasFilter',id)} aria-pressed="${ir.tab===id}" ${ir.busy||ir.loading?'disabled':''}>${label} <span>${ir.items?ir.items.filter(r=>irBucket(r)===id).length:'–'}</span></button>`).join('')}</nav>
+ ${ir.err?`<div role="alert" class="ir-note ir-error">${esc(ir.err)} · Use Refresh to reload.</div>`:ir.note?`<div role="status" class="ir-note ir-line ir-between">${esc(ir.note)}${irBtn('Close','ideaNotice','','dismiss','flat')}</div>`:''}
+ <div class="ir-grid ${ir.open?'open':''}"><aside class="ir-list"><label class="ir-find ir-line">${irIcon('search')}<input type="search" id="ir-search" aria-label="Search this queue" placeholder="Search this queue" value="${esc(ir.search)}" ${ir.busy||ir.loading?'disabled':''}></label>
+ <div class="ir-stack">${rows.map(r=>`<button class="idea-row" ${act('ideaOpen',r.id)} aria-current="${ir.id===r.id}" ${ir.busy||ir.loading?'disabled':''}><span class="ir-meta ir-between">${irKind(r)}<time>${irDate(r.created_at)}</time></span><strong>${esc(r.title)}</strong><span class="ir-preview">${esc(r.value)}</span></button>`).join('')||`<div class="ir-empty">${ir.loading?'Loading ideas…':ir.err?'Queue unavailable':empty}</div>`}</div></aside>
+ <section class="ir-reading" aria-label="Idea details"><div class="ir-bar"><div class="ir-meta">${irBtn('List','ideaBack','','','ir-back')}${d?irKind(d)+' · '+irDate(d.created_at):''}</div>
+ ${pos>=0?`<div class="ir-meta">${pos+1} of ${rows.length}${irBtn('Previous idea','ideaMove','-1','up','',pos===0)}${irBtn('Next idea','ideaMove','1','down','',pos===rows.length-1)}</div>`:''}</div>
+ ${d?irRead(d):`<div class="ir-empty"><h3>${ir.err?'Review unavailable':ir.loading||ir.id?'Loading…':empty}</h3>${ir.err?'':!ir.loading&&!ir.id?(ir.search?'Try another title or source.':ir.tab==='inbox'?'New proposals will appear after the next Ideator run.':'Choose another queue.') :''}</div>`}</section></div></section>`;
+}
+document.addEventListener('input',e=>{
+ if(S.view!=='ideas')return;
+ if(e.target.id==='idea-note'){
+   irDraft().text=e.target.value;
+   const b=app.querySelector('[data-arg="comment"]');if(b)b.disabled=!e.target.value.trim();
+ }
+ if(e.target.id==='idea-date')irDraft().date=e.target.value;
+ if(e.target.id==='ir-search'){
+  ir.search=e.target.value;
+  const rows=irRows();
+  if(rows.some(r=>r.id===ir.id))irDraw();else irSelect(rows[0]?.id||'',false);
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(S.view!=='ideas'||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,select,[contenteditable]'))return;
+ if(e.key==='j'||e.key==='k'){e.preventDefault();irMove(e.key==='j'?1:-1)}
+});
+
+function archDiagram(layout) {
+  const zones = layout.zones.map(([x, y, w, h, name]) =>
+    (name==='Mac worker'?'<g class="host-link" tabindex="0" role="button" aria-label="Inspect Mac worker" '+act('archInspect','mac')+'>':'')+
+    '<rect class="arch-zone" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/>' +
+    '<text class="arch-zone-name" x="' + (x + 14) + '" y="' + (y + 24) + '">' + esc(name) + '</text>'+(name==='Mac worker'?'<text x="'+(x+90)+'" y="'+(y+24)+'" fill="currentColor">↗</text></g>':'')
+  ).join('');
+  const edges = layout.edges.map(([path, label, x, y, kind]) => {
+    const type = kind || 'standard';
+    const end = type === 'branch' ? '' : ' marker-end="url(#arch-arrow-' + type + ')"';
+    return '<path class="arch-edge ' + type + '" d="' + path + '"' + end + '/>' +
+      (label ? '<text class="arch-edge-label" x="' + x + '" y="' + y + '">' + esc(label) + '</text>' : '');
+  }).join('');
+  const markers = ['major', 'standard', 'secondary', 'browser'].map(kind =>
+    '<marker id="arch-arrow-' + kind + '" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 7 6">' +
+    '<path class="arch-arrow ' + kind + '" d="M0 0L6 3L0 6Z"/></marker>'
+  ).join('');
+  const cards = Object.entries(layout.positions).map(([id, [x, y]]) => {
+    const [name, configuredSubtitle] = ARCH_NODES[id];
+    const schedule=health?.schedules?.[id==='ext'?'extractor':id==='dream'?'dreamer':''];
+    const subtitle=schedule?'Daily at '+schedule+' local':configuredSubtitle;
+    const [primary] = archNodeSignals(id);
+    const tone = archTone(primary?.tone);
+    const fullState = !monitored(id) ? '' : (id === 'mcp' && primary?.state === 'Reachable' ? 'Discovery reachable' : primary?.state || 'Unobserved');
+    const state = fullState.length > 23 ? fullState.slice(0, 22) + '…' : fullState;
+    const store = ARCH_STORES.has(id);
+    const width = store ? 184 : 164;
+    const textX = store ? 42 : 11;
+    const glyph = ARCH_NODE_ICONS[id];
+    const subtitleX = glyph ? 33 : textX;
+    const icon = store ? '<g transform="translate(2 18) scale(.8)"><rect class="arch-db-bg" x="10" y="11" width="30" height="29"/>' +
+      '<path class="arch-db-icon" d="M17 20v11c0 2 3.6 3.5 8 3.5s8-1.6 8-3.5V20m-16 5.3c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5"/>' +
+      '<ellipse class="arch-db-icon" cx="25" cy="20" rx="8" ry="3.5"/></g>' :
+      glyph ? '<g class="arch-node-icon" transform="translate(11 27)" aria-hidden="true">' + glyph + '</g>' : '';
+    const shift=fullState?0:8;
+    return '<g transform="translate(' + x + ' ' + y + ')" class="arch-node' + (store ? ' arch-store' : '') + '" role="button" tabindex="0" ' +
+      act('archInspect', id) + ' aria-controls="arch-inspector" aria-pressed="' + (S.archSelection === id) + '" aria-label="' + esc(fullState ? name + ' · ' + fullState : name) + '">' +
+      '<title>' + esc(fullState ? name + ' · ' + fullState : name) + '</title><rect class="arch-node-box" width="' + width + '" height="70"/>' + '<g transform="translate(0 ' + shift + ')">' + icon +
+      '<text class="arch-node-title" x="11" y="21">' + esc(name) + '</text>' +
+      '<text class="arch-node-subtitle" x="' + subtitleX + '" y="39">' + esc(subtitle) + '</text></g>' +
+      (fullState ? '<circle class="arch-dot ' + tone + '" cx="' + (textX + 4) + '" cy="55" r="4.3"/>' +
+      '<text class="arch-node-state" x="' + (textX + 14) + '" y="59">' + esc(state) + '</text>' : '') + '</g>';
+  }).join('');
+  return '<svg class="arch-graph" viewBox="0 0 ' + layout.width + ' ' + layout.height + '" role="group" aria-label="' +
+    layout.title + ' diagram"><defs>' + markers + '</defs>' + zones + edges + cards + '</svg>';
+}
+
+function archDate(value){
+  if(!value)return 'Unknown';
+  const date=new Date(value.includes('T')?value:value.replace(' ','T')+'Z');
+  return Number.isNaN(date.getTime())?'Unknown':new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',
+    day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date)+' Rome';
+}
+function archHistory(id){
+  const job=id==='signal:dreamer'?'dream':id==='signal:extractor'?'ext':id;
+  if(job!=='dream'&&job!=='ext')return '<section class="arch-history"><h3>History</h3><p class="arch-observation-source">No execution history is collected for this component. The observations above show its latest recorded state.</p></section>';
+  const entries=job==='dream'?(runData?.runs||[]).filter(r=>r.job==='Dreamer'&&r.kind!=='classification-backfill'&&r.kind!=='external-profile'&&r.label!=='Dreamer dry run'):(health?.extractorHistory||[]);
+  const list=entries.slice(0,10).map(r=>{
+    const time=archDate(r.finishedAt||r.time);
+    const duration=Number.isFinite(r.duration)?r.duration.toLocaleString(undefined,{maximumFractionDigits:1})+' s':'';
+    const meta=[duration,r.source].filter(Boolean).join(' · ');
+    const title=job==='dream'?'<a href="#runs/'+encodeURIComponent(r.id)+'">'+esc(time)+'</a>':esc(time);
+    return '<div class="arch-history-row"><div>'+title+(meta?'<div class="mono">'+esc(meta)+'</div>':'')+'</div><span class="arch-badge">'+archDot(r.state==='Completed'?'ok':'fail')+esc(r.state)+'</span></div>';
+  }).join('');
+  return '<section class="arch-history" aria-label="Execution history"><h3>Recent executions</h3>'+
+    (list||'<p class="arch-observation-source">No finished executions recorded yet.</p>')+
+    (job==='dream'?'<p><a href="#runs">Open Monitoring</a></p>':'<p class="arch-observation-source">Includes local receipts and the latest published Raw export checkpoint. Earlier runs without receipts are not reconstructed.</p>')+'</section>';
+}
+
+function dComponent(id){
+ const job=componentJobs[id];
+ if(!job)return '';
+ const m=runData?.monitor;
+ if(!m)return '<p>No run snapshot available.</p>';
+ const now=m.at,days=dWindow(7,now),prev=dWindow(14,now).slice(0,7);
+ const rows=dRows().filter(r=>r.job===job).sort((a,b)=>b.end-a.end).map(r=>({...r,date:dDay(r.end)}));
+ const week=rows.filter(r=>days.includes(r.date)),done=week.filter(r=>r.state!=='setup-required');
+ const success=rows.find(r=>r.state==='ok'),totals=dTotals(week),prior=dTotals(rows.filter(r=>prev.includes(r.date)));
+ const change=dCompare(totals,prior),warning=['Dreamer','ChatGPT','Indexer'].includes(job)?dFresh().warning:'';
+ const latest=rows[0];
+ return `<div class="dm dm-mini"><div class="dm-row"><small>Last 7 days · ${dDate(days[0])} – ${dDate(days[6])} · Rome</small>${latest?dState(latest):'No runs recorded'}</div>
+ ${warning?`<p class="dm-warning">${warning}</p>`:''}
+ ${Date.now()/1000-now>900||m.limited||m.read!=='OK'?'<p class="dm-warning">Stale or incomplete monitoring snapshot</p>':''}
+ ${dKpis([['Last success',success?dTime(success.end):'—','Latest recorded'],['Passed',done.length?done.filter(r=>r.state==='ok').length+' / '+done.length:'—','Completed runs'],['Est. cost',dMoney(totals.usd),totals.priced+' / '+totals.n+' priced','accent'],['vs prior week',dSigned(change.delta),prior.priced+' / '+prior.n+' priced']])}
+ ${dRunStrip(job,days)}
+ ${dChart({rows,days,now,totals,job,compact:true})}
+ ${change.delta!=null?`<p>Cost per priced run · ${dMoney(change.old)} → ${dMoney(change.unit)} · ${prior.priced} → ${totals.priced} priced runs</p>`:''}
+ </div>`;
+}
+
+function archInspector() {
+  const id = S.archSelection;
+  if (!id) return '<div id="arch-inspector" hidden></div>';
+  const node = ARCH_NODES[id];
+  const selectedSignal = id.startsWith('signal:') ? signal(id.slice(7)) : null;
+  if (!node && !selectedSignal) return '<div id="arch-inspector" hidden></div>';
+  const [name, configuredSubtitle, description] = node || [selectedSignal.label, '', ''];
+  const schedule=health?.schedules?.[id==='ext'||id==='signal:extractor'?'extractor':id==='dream'||id==='signal:dreamer'?'dreamer':''];
+  const subtitle=schedule?'Daily at '+schedule+' Mac local time':configuredSubtitle;
+  const signals = node ? archNodeSignals(id) : [selectedSignal];
+  const revision = node ? archNodeRevision(id) : null;
+  const rows = signals.map(s =>
+    '<div class="arch-observation"><div><strong>' + esc(s.label) + '</strong> <span class="arch-badge">' + archDot(s.tone) + esc(s.state) + '</span></div>' +
+    '<div class="arch-observation-source">' + esc(s.source) + ' · ' + (s.observedAt ? '<time datetime="' + esc(s.observedAt) + '">' + esc(archDate(s.observedAt)) + ' · ' + since(s.observedAt) + '</time>' : 'No observation time') + '</div>' +
+    '<p>' + esc(s.detail) + '</p></div>'
+  ).join('');
+  const history=id==='mac'?machineView():node && !monitored(id)?'':archHistory(id);
+  return '<section id="arch-inspector" class="arch-inspector" aria-label="Component details">' +
+    '<header><div><h2>' + esc(name) + '</h2><span>' + esc(subtitle) + '</span></div>' +
+    '<button type="button" class="btn hov" ' + act('archClose') + '>Close details</button></header>' +
+    '<div class="arch-inspector-content">' + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
+    (revision ? '<p>Revision <code title="' + esc(revision) + '">' + short(revision) + '</code></p>' : '') +
+    (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') + history + '</div></section>';
+}
+
+function archLegend() {
+  const statuses = Object.entries(ARCH_STATUS).map(([tone, label]) =>
+    '<span class="arch-legend-item">' + archDot(tone) + esc(label) + '</span>'
+  ).join('');
+  const arrows = [
+    ['major', 'Main flow'], ['standard', 'Supporting flow'], ['secondary', 'Dependency'], ['browser', 'Browser automation']
+  ].map(([kind, label]) =>
+    '<span class="arch-legend-item"><svg viewBox="0 0 31 12" aria-hidden="true">' +
+    '<path class="arch-edge ' + kind + '" d="M1 6H25"/><path class="arch-arrow ' + kind + '" d="M24 3L30 6L24 9Z"/>' +
+    '</svg>' + label + '</span>'
+  ).join('');
+  return '<div class="arch-legend">' +
+    '<div class="arch-legend-group" role="group" aria-label="Status legend">' + statuses + '</div>' +
+    '<div class="arch-legend-group" role="group" aria-label="Arrow legend" title="Arrowheads point to the destination. Joined lines share a route.">' + arrows +
+    '</div></div>';
+}
+
+function architectureView() {
+  const layout = archLayout();
+  const orientation = [['lr','Left → right'],['tb','Top → bottom']].map(([key,title])=>
+    `<button type="button" aria-label="${title}" title="${title}" aria-pressed="${archDirection()===key}" ${act('archDirection',key)}>
+      <svg class="g" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <g transform="rotate(${key==='lr'?0:90} 12 12)"><path d="M3 5v14M21 5v14M7 12h10m-4-4 4 4-4 4"/></g>
+      </svg></button>`).join('');
+  const views = Object.entries(ARCH_LAYOUTS).map(([id, item]) =>
+    '<button type="button" aria-pressed="' + (id === S.archLayout) + '" ' + act('archView', id) + '>' + item.title + '</button>'
+  ).join('');
+  const problems = health?.signals.filter(s => s.tone === 'warn' || s.tone === 'fail') || [];
+  const alerts = problems.map(s =>
+    '<button type="button" class="btn hov" ' + act('archInspect', 'signal:' + s.key) + '>' + archDot(s.tone) +
+    esc(s.label + ' · ' + s.state) + '</button>'
+  ).join('');
+  return '<div class="arch-page" data-layout="' + S.archLayout + '"><div class="title-row"><div><h1>Architecture</h1><p>' + observed() + '</p></div>' +
+    '<div class="arch-actions"><div class="seg" role="group" aria-label="Architecture view">' + views + '</div><div class="seg" role="group" aria-label="Reading direction">'+orientation+'</div>' +
+    '<button class="hov btn" type="button" ' + act('refresh') + '>Refresh</button></div></div>' +
+    (!health ? '<p role="status">' + (loading.has('status') ? 'Loading observations…' : 'Live observations are unavailable.') + '</p>' : '') +
+    (alerts ? '<section class="arch-alerts" aria-label="Active alerts">' + alerts + '</section>' : '') +
+    '<section class="arch-board" aria-label="' + layout.title + '">' + archLegend() +
+    '<div class="arch-canvas" style="--diagram-min:'+Math.ceil(layout.width*.85)+'px" data-layout="' + S.archLayout + '" role="region" aria-label="' + layout.title +
+    ' diagram viewport">' + archDiagram(layout) + '</div></section>'+ideaFlow()+'</div>';
+}
+
+/* ------------------------------------------------------------------ render, routing, events */
+const app = document.getElementById('app');
+const VIEWS = { raw:rawView, ideas:ideasView, costs:costView, health:healthView, graph: graphView, runs: runsView, architecture: architectureView };
+// Keep only complete entries in the collapsed key, including for keyboard users.
+let legendResize;
+function fitLegend(){
+  legendResize?.disconnect();
+  const key=app.querySelector('.graph-legend');
+  if(!key)return;
+  const details=key.querySelector('details'),strip=key.querySelector('.legend-strip');
+  const items=strip.querySelectorAll('.legend-items>button,.relational-legend>span:not(.cap),.cluster-info');
+  function measure(){
+    const right=strip.getBoundingClientRect().right, bottom=strip.getBoundingClientRect().bottom;
+    const clipped=Array.from(items,item=>{
+      const r=item.getBoundingClientRect();
+      return !details.open && (r.right>right+.5 || r.bottom>bottom+.5);
+    });
+    let count=0;
+    items.forEach((item,i)=>{
+      item.style.visibility=clipped[i]?'hidden':'';
+      if(clipped[i])count++;
+    });
+    key.querySelector('.legend-more').textContent=count?'+'+count:'';
+  }
+  details.addEventListener('toggle',measure);
+  legendResize=new ResizeObserver(measure);
+  legendResize.observe(strip);
+  measure();
+}
+function render() {
+  const mainScroll=app.querySelector('.workspace-main')?.scrollTop||0;
+  const drawerScroll=app.querySelector('.arch-inspector')?.scrollTop||0;
+  const atlasDrawer=app.querySelector('.atlas-inspector');
+  const atlasDrawerScroll=atlasDrawer?.dataset.nodeId===S.sel?atlasDrawer.scrollTop:0;
+  /* Keep keyboard focus on the same control across a full re-render. */
+  const a = document.activeElement, all = [...app.querySelectorAll('[data-act],a[href]')];
+  const fIdx = all.indexOf(a), fKey = a && a.closest ? (a.id || (a.dataset.act ? a.dataset.act + '|' + (a.dataset.arg || '') : a.getAttribute('href'))) : null;
+  const caret = a && a.id === 'q' ? a.selectionStart : null;
+  document.title = VIEW_TITLE[S.view] + ' · Memini control room';
+  const atlasView = S.view === 'graph' && S.mode === 'atlas' && atlasPages.length > 0;
+  app.innerHTML = `<div class="workspace-shell${atlasView ? ' atlas-shell' : ''}${atlasView && S.expanded ? ' expanded' : ''}${railCollapsed()?' rail-collapsed':''}">${sidebar()}<main class="workspace-main${atlasView ? ' atlas-main' : ''}">${topbar()}${VIEWS[S.view]()}</main>${S.view==='architecture'?archInspector():S.view==='graph'?atlasInspector():''}</div>`;
+  app.querySelector('.workspace-main').scrollTop=mainScroll;
+  const drawer=app.querySelector('.arch-inspector');
+  if(drawer)drawer.scrollTop=drawerScroll;
+  const pageDrawer=app.querySelector('.atlas-inspector');
+  if(pageDrawer)pageDrawer.scrollTop=atlasDrawerScroll;
+  fitLegend();
+  bindSeries();
+  if (fKey) {
+    const next = [...app.querySelectorAll('[data-act],a[href]')];
+    const keyOf = el => el.id || (el.dataset.act ? el.dataset.act + '|' + (el.dataset.arg || '') : el.getAttribute('href'));
+    const el = (next[fIdx] && keyOf(next[fIdx]) === fKey) ? next[fIdx] : next.find(x => keyOf(x) === fKey);
+    if (el) { el.focus({ preventScroll: true }); if (caret != null) try { el.setSelectionRange(caret, caret); } catch {} }
+  }
+  readInspector();
+  bindAtlas();
+}
+function set(p) { Object.assign(S, p); render(); }
+function go(hash) { if (location.hash !== hash) history.pushState(null, '', hash); route(); }
+function route() {
+  const [v, id, pageId] = location.hash.slice(1).split('/');
+  const prev = S.view;
+  if (v === 'architecture' || v === 'system') S.view = 'architecture';
+  else if(v==='ideas'){S.view='ideas';if(prev!=='ideas')loadIdeas()}
+  else if (v === 'monitoring') {
+    S.view = !id||id==='raw'?'raw':id==='health'?'health':'costs';
+    let job='';
+    try{job=decodeURIComponent(pageId||'')}catch{}
+    if(S.view==='health'){dash.healthJob=job;if(job)dash.healthDays=7}
+    else {dash.job=job;if(job){dash.days=7;dash.monthly=false}}
+  }
+  else if (v === 'runs') {
+    S.view = 'runs';
+    const executions = runs(), i = id ? executions.findIndex(r => r.id === id) : 0;
+    if (executions[i] && (i !== S.run || prev !== S.view)) { S.run = i; S.span = defaultSpan(executions[i]); }
+  } else {
+    S.view = 'graph';
+    const target = id === 'atlas' ? pageId : id;
+    if(prev!=='graph'&&!target)S.inspect=false;
+    S.mode='atlas';
+    if(target && byId[target] && (lastAtlasTarget!==target || S.sel!==target)){
+      lastAtlasTarget=target;
+      Object.assign(S,{sel:target,inspect:true,src:false,copied:false,q:''});
+      if(isPage(byId[target]) && S.atlasStyle==='relational'){
+        if(relationalCache?.features?.has(target))rFit(target,true);
+        else relationalPendingPage=target;
+      }
+    }else if(!target){
+      if(lastAtlasTarget!==null || prev!=='graph')S.inspect=false;
+      lastAtlasTarget=null;
+    }
+  }
+  render();
+  if (prev !== S.view) app.querySelector('.workspace-main')?.scrollTo(0, 0);
+}
+function setTheme(name, remember) {
+  document.documentElement.classList.toggle('dark', name === 'dark');
+  if (remember) { try { localStorage.setItem('secondbrain-appearance', name); } catch {} }
+}
+const ACT = {
+  ideasFilter:irSwitch, ideasReload:()=>loadIdeas(),ideaOpen:id=>irSelect(id),ideaDecision:decideIdea,
+  ideaCancel:()=>{ir.mode='';ir.err='';irDraw()},ideaBack:()=>{ir.open=false;irDraw()},
+  ideaNotice:()=>{ir.note='';irDraw()},ideaMove:irMove,
+  dmMode: mode=>{dash.monthly=mode==='month';dash.month='';render()},
+  dmHistory,
+  dmBin: key=>{if(dash.monthly){dash.month=key;render()}else dmHistory('day|'+key)},
+  dmSignal: key=>{go('#architecture');ACT.archInspect('signal:'+key)},
+  theme: v => { setTheme(v, true); render(); },
+  railToggle: () => {railPreference=!railCollapsed();try{localStorage.setItem('secondbrain-rail-collapsed',String(railPreference));}catch{}render();},
+  refresh,
+  archDirection: value => {
+    const archDirections={...S.archDirections,[S.archLayout]:value};
+    try{localStorage.setItem('brain-directions',JSON.stringify(archDirections));}catch{}
+    set({archDirections});
+  },
+  archView: id => {
+    const selection = S.archSelection;
+    set({ archLayout: id, archSelection: selection.startsWith('signal:') || ARCH_LAYOUTS[id].positions[selection] ? selection : '' });
+  },
+  archInspect: id => { if(id==='mac')loadMachine();set({ archSelection: id }); const drawer=app.querySelector('.arch-inspector'); if(drawer){drawer.scrollTop=0;drawer.querySelector('button')?.focus({preventScroll:true});} },
+  archClose: () => {
+    const selection = S.archSelection;
+    set({ archSelection: '' });
+    [...app.querySelectorAll('[data-act="archInspect"]')].find(el => el.dataset.arg === selection)?.focus({ preventScroll: true });
+  },
+  pick: id => ACT.find(id),
+  find: id => {
+    const node=byId[id];
+    if(!node)return;
+    if(isPage(node)){
+      if(S.atlasStyle==='relational'){relationalFind(id);return;}
+      const layout=atlasScene(),p=layout?.points.get(id);
+      const group=layoutClusters().byPath.get(node.path);
+      if(S.cluster&&group?.id!==S.cluster)S.cluster='';
+      delete S.hidden[S.colorBy+':'+dimVal(node,S.colorBy)];
+      if(layout?.isolated.has(id))S.unlinked=true;
+      if(p)Object.assign(atlasCamera,{x:p.x,y:p.y,zoom:Math.max(atlasCamera.zoom,2)});
+    }
+    ACT.atlasPick(id);
+  },
+  legend: k => set({ hidden: { ...S.hidden, [k]: !S.hidden[k] } }),
+  atlasPick: id => { if(!byId[id])return; lastAtlasTarget=id; Object.assign(S,{sel:id,q:'',inspect:true,src:false,copied:false}); go('#graph/atlas/'+id); },
+  inspect: () => { const open=!S.inspect; set({inspect:open}); if (open) app.querySelector('.atlas-inspector .inspector-close button')?.focus({preventScroll:true}); else app.querySelector('.map-frame [data-act="inspect"]')?.focus({preventScroll:true}); },
+  expand: () => set({ expanded: !S.expanded }),
+  atlasZoom: action => atlasZoom(action),
+  relationalPick: id => relationalPick(id),
+  relationalLinks: () => {relationalLinks=!relationalLinks;render();},
+  relationalRetry: () => {relationalCache=null;render();},
+  src: () => set({ src: !S.src, copied: false }),
+  span: i => set({ span: +i }),
+  copy: () => {
+    const { ref } = refOf(byId[S.sel]);
+    try { navigator.clipboard.writeText(ref).then(() => set({ copied: true }), () => set({ copied: 'fail' })); } catch { set({ copied: 'fail' }); }
+  }
+};
+const CHANGE = {
+  dmJob: el=>{dash.job=el.value;history.replaceState(null,'',dLink('costs',dash.job));render()},
+  dmMonth: el=>{dash.month=el.value;render()},
+  dmPeriod: el=>{dash.days=Number(el.value);render()},
+  dmHealthJob: el=>{go(dLink('health',el.value))},
+  dmHealthDays: el=>{dash.healthDays=Number(el.value);render()},
+  colorBy: el => set({ colorBy: el.value }),
+  clusterOutlines: el => set({ clusterOutlines: el.checked }),
+  atlasStyle: el => { set({atlasStyle:el.value==='relational'?'relational':'graph'}); atlasZoom('fit'); },
+  groupBy: el => {
+    set({ groupBy: el.value, cluster: '' });
+    atlasZoom('fit');
+  },
+  classDim: el => {
+    const selected = new Set(S.classDims);
+    if (el.checked) selected.add(el.dataset.arg); else selected.delete(el.dataset.arg);
+    if (!selected.size) { el.checked=true; return; }
+    set({classDims:[...selected].sort(),cluster:''});
+    atlasZoom('fit');
+  },
+  classDepth: el => {
+    set({classDepth:Number(el.value),cluster:''});
+    atlasZoom('fit');
+  },
+  groupStrength: el => {
+    set({ groupStrength: el.value });
+    if (S.cluster) atlasZoom('fit');
+  },
+  cluster: el => {
+    const id = el.value;
+    const group = layoutClusters().groups.find(item => item.id === id);
+    if (group && !group.members.includes(byId[S.sel]?.path)) {
+      const first = atlasPages.find(n => n.path === group.representatives[0]);
+      if (first) {
+        Object.assign(S,{ sel:first.id, src:false, copied:false });
+        lastAtlasTarget=first.id;
+        history.replaceState(null, '', '#graph/atlas/'+first.id);
+      }
+    }
+    set({ cluster: id, inspect:false });
+    atlasZoom('fit');
+  },
+  sizeBy: el => set({ sizeBy: el.value }),
+  relationalSizeBy: el => set({relationalSizeBy:el.value}),
+  nav: el => {
+    S.nav=el.checked;
+    if (S.nav && S.mode==='atlas' && !S.unlinked && atlasScene()?.strip) {
+      S.unlinked=true;
+      Object.assign(atlasCamera,{x:WikiAtlas.width/2,y:WikiAtlas.height/2,zoom:1});
+    }
+    render();
+  },
+  detail: el => set({ detail: el.value }),
+  unlinked: el => { S.unlinked=el.checked; atlasCamera.y=atlasWorldHeight()/2; atlasCamera.x=WikiAtlas.width/2; atlasCamera.zoom=1; render(); }
+};
+app.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
+  ACT[t.dataset.act]?.(t.dataset.arg, t, e);
+});
+app.addEventListener('change', e => { const t = e.target; if (t.dataset && CHANGE[t.dataset.act]) CHANGE[t.dataset.act](t); });
+app.addEventListener('input', e => { if (e.target.id === 'q') set({ q: e.target.value }); });
+app.addEventListener('keydown', e => {
+  const component = e.target.closest('.arch-node,.host-link');
+  if (component && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    ACT.archInspect(component.dataset.arg);
+    return;
+  }
+  if (S.view === 'architecture' && S.archSelection && e.key === 'Escape') {
+    ACT.archClose();
+    return;
+  }
+  if (e.key === 'Escape' && S.view === 'graph' && S.mode === 'atlas') {
+    e.preventDefault();
+    if (S.q) set({q:''});
+    else if (S.inspect) ACT.inspect();
+    else if (S.expanded) ACT.expand();
+    return;
+  }
+  if (e.target.id !== 'q') return;
+  if (e.key === 'Enter') { const first = app.querySelector('[data-act="find"]'); if (first) ACT.find(first.dataset.arg); }
+  if (e.key === 'ArrowDown') { const first = app.querySelector('[data-act="find"]'); if (first) { e.preventDefault(); first.focus(); } }
+});
+let savedTheme = null;
+try { const stored=JSON.parse(localStorage.getItem('brain-directions')); for(const k of ['deployment','components'])if(['lr','tb'].includes(stored?.[k]))S.archDirections[k]=stored[k]; } catch {}
+try { savedTheme = localStorage.getItem('secondbrain-appearance'); } catch {}
+setTheme(savedTheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), false);
+railMedia.addEventListener('change',()=>{if(railPreference===null)render();});
+window.addEventListener('hashchange', route);
+window.addEventListener('popstate', route);
+route();
+refresh();
+setInterval(refresh, 60_000);
+window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+</script>

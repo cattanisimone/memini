@@ -1,0 +1,350 @@
+"""Read the current, policy-filtered wiki graph without exposing source bodies."""
+from __future__ import annotations
+
+import hashlib
+import json
+import posixpath
+import re
+import subprocess
+from collections import Counter
+from datetime import datetime, timezone
+from io import BytesIO
+from urllib.parse import quote, unquote, urlsplit
+
+from .atlas_clusters import link_communities
+from .dreamer_policy import (REDIRECTS, markdown, page_id, references, page_classification,
+                             checked_classification, classification_digest, classification_owner_managed)
+from .dreamer_publish import manual_body, resolve_redirect
+from .gitstore import oid, valid_path
+from .raw_layout import raw_path_aliases
+from .wiki_index import Forget, LEDGER_PATH, parse_page, visible_pages
+
+LINK = re.compile(r"(?<!!)\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
+FENCE = re.compile(r"^ {0,3}([~]{3,}|[\x60]{3,})(.*)$")
+CODE = re.compile(r"(\x60+).*?\1")
+REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
+TYPES = {"concept", "project", "decision", "playbook", "reference", "index"}
+
+
+def links(body):
+    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+    fence = ""
+    for line in body.splitlines():
+        marker = FENCE.match(line)
+        if marker:
+            mark, rest = marker.groups()
+            if not fence:
+                fence = mark
+            elif mark[0] == fence[0] and len(mark) >= len(fence) and not rest.strip():
+                fence = ""
+            continue
+        if not fence and not line.startswith(("    ", "\t")):
+            for match in LINK.finditer(CODE.sub("", line)):
+                try:
+                    url = urlsplit(match[1] or match[2])
+                except ValueError:
+                    continue
+                if not url.scheme and not url.netloc and url.path.endswith(".md"):
+                    yield unquote(url.path)
+
+
+def node_id(value):
+    return hashlib.sha256(value.encode()).hexdigest()[:32]
+
+
+def citation_ref(src):
+    if not isinstance(src, dict) or not isinstance(src.get("resource"), str):
+        return None
+    try:
+        url = urlsplit(src["resource"])
+    except ValueError:
+        return None
+    if url.scheme != "https" or url.netloc != "github.com" or url.query:
+        return None
+    parts = url.path.strip("/").split("/", 4)
+    if len(parts) != 5 or parts[2] != "blob":
+        return None
+    owner, repo, _, sha, encoded_path = parts
+    slug = f"{owner}/{repo}"
+    if not REPO.fullmatch(slug):
+        return None
+    try:
+        path = valid_path(unquote(encoded_path))
+        oid(sha)
+    except ValueError:
+        return None
+    anchor = url.fragment
+    if not re.fullmatch(r"(?:L[1-9]\d*(?:-L[1-9]\d*)?)?", anchor):
+        return None
+    return slug, sha, path, anchor
+
+
+def source_kind(path):
+    aliases = raw_path_aliases(path)
+    for family in ("chatgpt", "claude", "supermemory"):
+        if any(alias.startswith(f"extractors/{family}/") for alias in aliases):
+            return family
+    if path.startswith("mcp/"):
+        return "mcp"
+    return "other"
+
+
+def build_graph(repo, raw_repo, revision, files, read, changes=None):
+    changes = changes or {}
+    ledger = Forget.parse(read(LEDGER_PATH) if LEDGER_PATH in files else None)
+    redirects = json.loads(read(REDIRECTS))["paths"] if REDIRECTS in files else {}
+    pages, metadata, bodies = {}, {}, {}
+    for path in sorted(files):
+        if not path.startswith("wiki/") or not path.endswith(".md"):
+            continue
+        content = read(path)
+        meta, body = markdown(content)
+        page = parse_page(path, content)
+        if 'sources' in meta and not isinstance(meta['sources'], list):
+            meta['sources'] = [meta['sources']]
+        page["id"] = page_id(path, meta)
+        page["sources"] = sorted(set(page["sources"]) | references(meta))
+        pages[path], metadata[path], bodies[path] = page, meta, body
+    visible = visible_pages(pages, ledger)
+    path_by_id = {page["id"]: path for path, page in visible.items()}
+    active_paths = {path: node_id("page:" + page["id"]) for path, page in visible.items()}
+    nodes, edges = {}, set()
+    coverage = Counter({k: 0 for k in ('eligible', 'tagged', 'agent_reviewed', 'agent_tagged',
+                                       'agent_empty', 'owner_managed', 'pending', 'invalid', 'excluded_indexes')})
+    dimensions = Counter()
+
+    def add(a, b, relation):
+        if a != b:
+            edges.add((a, b, relation))
+
+    def resolve(path):
+        target = resolve_redirect(path, redirects)
+        return active_paths.get(target) if path not in ledger.paths else None
+
+    for path, page in visible.items():
+        meta, body, key = metadata[path], bodies[path], active_paths[path]
+        kind = meta.get("type")
+        kind = "index" if path == "wiki/index.md" else kind if isinstance(kind, str) and kind in TYPES else "other"
+        ctx = page["context"] or "other"
+        if ctx not in {"work", "personal", "general"}:
+            ctx = "other"
+        author = "override" if meta.get("dreamer_preserve_fields") else (
+            "hand" if manual_body(meta, body) else "dreamer")
+        classification = page_classification(meta)
+        if kind == "index" or path.endswith("/index.md"):
+            coverage["excluded_indexes"] += 1
+        else:
+            coverage["eligible"] += 1
+            if classification:
+                coverage["tagged"] += 1
+                dimensions.update(classification.keys())
+            if "classification" in meta:
+                try:
+                    checked_classification(meta["classification"])
+                except ValueError:
+                    coverage["invalid"] += 1
+                else:
+                    if not classification_owner_managed(meta):
+                        coverage["agent_reviewed"] += 1
+                        coverage["agent_tagged" if classification else "agent_empty"] += 1
+                    else:
+                        coverage["owner_managed"] += 1
+            elif classification_owner_managed(meta):
+                coverage["owner_managed"] += 1
+            else:
+                coverage["pending"] += 1
+        changed = changes.get(path)
+        age = max(0, (datetime.now(timezone.utc) - changed).days) if changed else None
+        nodes[key] = {"id": key, "kind": "hub" if kind == "index" else "page",
+                      "title": page["title"], "type": kind, "ctx": ctx, "path": path,
+                      "repo": repo, "rev": revision, "pid": page["id"], "age": age,
+                      "when": changed.strftime("%Y-%m-%d %H:%M UTC") if changed else "Unknown",
+                      "author": author, "classification": classification}
+        for target in page["depends_on"]:
+            destination = resolve(path_by_id.get(target, target))
+            if destination:
+                add(key, destination, "depends_on")
+        for target in links(body):
+            if target.startswith("/"):
+                resolved = posixpath.normpath(target.lstrip("/"))
+            else:
+                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+            destination = resolve(resolved)
+            if destination:
+                add(key, destination, "nav" if kind == "index" else "links")
+
+        for source in meta.get("sources") or ():
+            pin = citation_ref(source)
+            if not pin:
+                continue
+            slug, sha, source_path, anchor = pin
+            if slug == repo:
+                destination = resolve(source_path)
+                if destination:
+                    add(key, destination, "cites")
+                continue
+            raw = slug == raw_repo
+            if not raw and not str(source.get("id", "")).startswith("project-"):
+                continue
+            blocked = ledger.evidence | ledger.paths | ledger.pages
+            if (source_path in blocked or references({"sources": [source]}) & blocked):
+                continue
+            ref = f"{slug}@{sha}:{source_path}#{anchor}"
+            source_id = node_id("source:" + ref)
+            family = source_kind(source_path) if raw else "project"
+            origins = {"chatgpt": "ChatGPT export", "claude": "Claude export",
+                       "mcp": "MCP capture", "project": "Project repository",
+                       "supermemory": "Supermemory import", "other": "Raw store"}
+            url = f"https://github.com/{slug}/blob/{sha}/{quote(source_path)}"
+            if anchor:
+                url += "#" + anchor
+            nodes[source_id] = {"id": source_id, "kind": "ev" if raw else "file",
+                                "title": posixpath.basename(source_path), "src": family,
+                                "path": source_path, "repo": slug, "rev": sha, "anchor": anchor,
+                                "age": None, "when": "Unknown", "eid": source.get("id", ""),
+                                "doc": source_path, "origin": origins[family], "url": url}
+            add(key, source_id, "cites")
+    counts = Counter(a for a, _, relation in edges if relation == "cites")
+    all_nodes = sorted(nodes.values(), key=lambda n: (
+        n["kind"] not in {"page", "hub"}, -counts[n["id"]], n["title"].casefold(), n["id"]))
+    return {"revision": revision, "nodes": all_nodes, "edges": sorted(edges), "policy": ledger.hash,
+            "classification_coverage": {**coverage, "without_tags": coverage["eligible"] - coverage["tagged"],
+                                        "dimensions": dict(sorted(dimensions.items()))}}
+
+
+class Checkout:
+    """Read immutable Git objects from a local checkout, never its working tree."""
+    def __init__(self, path, repo):
+        self.path, self.repo = path, repo
+
+    def git(self, *args, input_data=None):
+        return subprocess.check_output(
+            ["git", "--no-optional-locks", "-C", str(self.path), *args],
+            input=input_data, stderr=subprocess.DEVNULL, timeout=20)
+
+    def head(self):
+        return oid(self.git("rev-parse", "HEAD").decode().strip())
+
+    def files(self, sha):
+        entries = self.git("ls-tree", "-r", "-z", oid(sha)).split(b"\0")
+        result = {}
+        for entry in filter(None, entries):
+            meta, path = entry.split(b"\t", 1)
+            mode, kind, object_id = meta.decode().split()
+            if kind == "blob" and mode in {"100644", "100755"}:
+                result[path.decode()] = object_id
+        return result
+
+    def last_changes(self, revision, paths):
+        # A shallow boundary appears to add every path. Avoid presenting that
+        # timestamp as the last author change.
+        if self.git("rev-parse", "--is-shallow-repository").strip() == b"true":
+            return {}
+        output = self.git("log", "--format=%x00%ct", "--name-only", "-z", "--no-renames",
+                          oid(revision), "--", "wiki")
+        result = {}
+        date = None
+        for line in output.split(b"\0"):
+            token = line.lstrip(b"\n")
+            if token.isdigit():
+                date = datetime.fromtimestamp(int(token), timezone.utc)
+            elif token and date:
+                path = token.decode()
+                if path in paths:
+                    result.setdefault(path, date)
+        return result
+
+    def read(self, path, sha):
+        return self.git("show", f"{oid(sha)}:{valid_path(path)}")
+
+    def read_blobs(self, object_ids):
+        ids = sorted(oid(blob) for blob in object_ids)
+        if not ids:
+            return {}
+        requests = ("\n".join(ids) + "\n").encode("ascii")
+        response = BytesIO(self.git("cat-file", "--batch", input_data=requests))
+        blobs = {}
+        for blob in ids:
+            header = response.readline().split()
+            if len(header) != 3 or header[:2] != [blob.encode("ascii"), b"blob"] or not header[2].isdigit():
+                raise ValueError("Wiki checkout is missing a required Git blob")
+            length = int(header[2])
+            data = response.read(length)
+            if len(data) != length or response.read(1) != b"\n":
+                raise ValueError("Truncated Git blob response")
+            blobs[blob] = data
+        return blobs
+
+
+def page_excerpt(content):
+    """Bounded text from the curated Wiki page, never from a raw citation."""
+    meta, body = markdown(content)
+    description = meta.get("summary") or meta.get("description")
+    text = description if isinstance(description, str) and description.strip() else body
+    text = text[:120000]
+    text = re.sub(r"<!--[\s\S]*?-->", "", text)
+    text = re.sub(r"(?ms)^ {0,3}(\x60{3,}|~{3,}).*?^ {0,3}\1[^\n]*", "", text)
+    text = re.sub(r"(?m)^\s*\[\^[^\]]+\]:[^\n]*$", "", text)
+    text = re.sub(r"\[\^[^\]]+\]", "", text)
+    text = re.sub(r"!?\[([^\]\n]+)\]\([^)\n]+\)", r"\1", text)
+    text = re.sub(r"(?m)^ {0,3}#{1,6}\s+.*$", "", text)
+    text = re.sub(r"(?m)^\s*(?:[-*+]|\d+\.)\s+", "", text)
+    text = re.sub(r"[\x60*_]", "", text)
+    text = " ".join(text.split())
+    if len(text) > 720:
+        text = text[:717].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    return text
+
+
+class WikiReader:
+    def __init__(self, checkout, raw_repo, verified_head):
+        self.checkout, self.raw_repo, self.verified_head = checkout, raw_repo, verified_head
+        self.last = None
+        self.blobs = {}
+
+    def graph(self):
+        # Recheck the published head and its freshness even for a cached revision.
+        # A stale local snapshot may retain forgotten content after a disclosure change.
+        revision = self.verified_head()
+        if revision != self.checkout.head():
+            raise ValueError("Wiki checkout is behind the verified policy")
+        if self.last is not None and self.last["revision"] == revision:
+            return self.last
+        files = self.checkout.files(revision)
+        active = {blob for path, blob in files.items() if path in {LEDGER_PATH, REDIRECTS}
+                  or (path.startswith("wiki/") and path.endswith(".md"))}
+        for stale in self.blobs.keys() - active:
+            del self.blobs[stale]
+        self.blobs.update(self.checkout.read_blobs(active - self.blobs.keys()))
+
+        def read(path):
+            return self.blobs[files[path]]
+
+        changes = self.checkout.last_changes(revision, files)
+        graph = build_graph(self.checkout.repo, self.raw_repo, revision, files, read, changes)
+        graph["communities"] = link_communities(graph["nodes"], graph["edges"])
+        if self.verified_head() != revision or self.checkout.head() != revision:
+            raise ValueError("Wiki changed while assembling the graph")
+        self.last = graph
+        return graph
+
+    def page_preview(self, revision, identifier, *, full=False):
+        # Resolve only a page already visible under the current forget policy.
+        graph = self.graph()
+        if graph["revision"] != revision:
+            raise ValueError("Wiki revision changed")
+        node = next((n for n in graph["nodes"] if n["id"] == identifier
+                     and n["kind"] in {"page", "hub"}), None)
+        if node is None:
+            raise ValueError("Page unavailable")
+        content = self.checkout.read(node["path"], revision)
+        if full:
+            _, body = markdown(content)
+            body = re.sub(r"<!--[\s\S]*?-->", "", body).strip()
+        else:
+            excerpt = page_excerpt(content)
+        if self.verified_head() != revision or self.checkout.head() != revision:
+            raise ValueError("Wiki revision changed while reading page")
+        if full:
+            return {"revision": revision, "id": identifier, "body": body}
+        return {"revision": revision, "id": identifier, "excerpt": excerpt}

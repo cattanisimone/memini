@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "memini",
+  "version": "0.1.4",
+  "description": "Search a private wiki, capture evidence and review proposals.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Memini",
+        "shortDescription": "Search, capture and review ideas",
+        "defaultPrompt": [
+          "Find a decision in my Memini and cite its wiki page.",
+          "Show me the ideas awaiting my review.",
+          "Save a note to Memini."
+        ],
+        "composerIcon": "./assets/second-brain-icon.png",
+        "logo": "./assets/second-brain-icon.png"
+      }
+    }
+  }
+}

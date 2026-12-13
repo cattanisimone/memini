@@ -1,0 +1,212 @@
+[
+  {
+    "source_language": "en",
+    "id": "rail",
+    "title": "Railway refunds",
+    "body": "Keep the original train ticket and submit a compensation request when the service arrives late.",
+    "query": "Come chiedo un rimborso se il treno arriva in ritardo?"
+  },
+  {
+    "source_language": "en",
+    "id": "library",
+    "title": "Borrowing books",
+    "body": "A member may renew borrowed books online before their library loan expires.",
+    "query": "Dove posso prolungare il prestito di un libro?"
+  },
+  {
+    "source_language": "en",
+    "id": "orchard",
+    "title": "Orchard in winter",
+    "body": "Prune dormant apple trees after frost and before the first buds appear.",
+    "query": "Quando posso potare i meli?"
+  },
+  {
+    "source_language": "en",
+    "id": "bike",
+    "title": "Night cycling",
+    "body": "Fit the bicycle with a white front lamp and a red rear lamp before riding after dark.",
+    "query": "Come illumino la bicicletta per pedalare la sera?"
+  },
+  {
+    "source_language": "en",
+    "id": "backup",
+    "title": "Restoring a laptop",
+    "body": "Encrypted off-site backups retain copies of documents even after the notebook disk fails.",
+    "query": "Se il disco del portatile si rompe, come recupero i miei documenti?"
+  },
+  {
+    "source_language": "en",
+    "id": "gallery",
+    "title": "Exhibiting photographs",
+    "body": "Print the photographs on acid-free paper and mount them in frames before the gallery opens.",
+    "query": "Come preparo le stampe fotografiche per una mostra?"
+  },
+  {
+    "source_language": "en",
+    "id": "lease",
+    "title": "Renting a flat",
+    "body": "The landlord and tenant sign an inventory on the day before the apartment keys change hands.",
+    "query": "Chi firma l'inventario quando affitto una casa?"
+  },
+  {
+    "source_language": "en",
+    "id": "hiking",
+    "title": "Mountain weather",
+    "body": "Carry a waterproof shell on the trail because a dry morning can turn into an afternoon storm.",
+    "query": "Quale giacca portare in montagna se potrebbe piovere?"
+  },
+  {
+    "source_language": "en",
+    "id": "music",
+    "title": "Cello practice",
+    "body": "Tune the cello strings with an electronic tuner before the rehearsal.",
+    "query": "Come si accorda il violoncello prima delle prove?"
+  },
+  {
+    "source_language": "en",
+    "id": "cafe",
+    "title": "Espresso setup",
+    "body": "Grind beans finer when the espresso runs too quickly from the portafilter.",
+    "query": "Come regolo il macinacaffè se l'espresso esce troppo velocemente?"
+  },
+  {
+    "source_language": "en",
+    "id": "dns",
+    "title": "Changing a domain",
+    "body": "Reduce the DNS time to live before migrating the website to another server.",
+    "query": "Come preparo il DNS prima di spostare il sito su un altro server?"
+  },
+  {
+    "source_language": "en",
+    "id": "passport",
+    "title": "Travel documents",
+    "body": "Check passport expiry and apply for renewal well before the international trip.",
+    "query": "Cosa fare se il passaporto sta per scadere prima del viaggio?"
+  },
+  {
+    "source_language": "en",
+    "id": "pool",
+    "title": "Swimming membership",
+    "body": "Reserve a lane on the sports centre calendar before the pool opens.",
+    "query": "Devo prenotare una corsia prima di andare in piscina?"
+  },
+  {
+    "source_language": "en",
+    "id": "solar",
+    "title": "Solar roof survey",
+    "body": "Measure shade from nearby trees before placing photovoltaic panels on the roof.",
+    "query": "Come influisce l'ombra degli alberi sui pannelli solari del tetto?"
+  },
+  {
+    "source_language": "en",
+    "id": "maze",
+    "title": "Board game pieces",
+    "body": "The labyrinth game stores spare wooden tokens in the blue compartment.",
+    "query": "Dove sono le pedine di ricambio del gioco del labirinto?"
+  },
+  {
+    "source_language": "it",
+    "id": "kitchen",
+    "title": "Impasto della pizza",
+    "body": "Per preparare la pizza, mescolare farina, acqua e lievito; lasciar riposare l'impasto finché raddoppia.",
+    "query": "How do I mix and proof dough before baking a pizza?"
+  },
+  {
+    "source_language": "it",
+    "id": "aquarium",
+    "title": "Acquario d'acqua dolce",
+    "body": "Controllare la temperatura dell'acqua con il termometro prima di introdurre i pesci.",
+    "query": "What should I measure before adding fish to the aquarium?"
+  },
+  {
+    "source_language": "it",
+    "id": "meeting",
+    "title": "Verbale della riunione",
+    "body": "Alla fine dell'incontro annotare decisioni, responsabili e scadenze nel verbale condiviso.",
+    "query": "Where do we record owners and deadlines after a meeting?"
+  },
+  {
+    "source_language": "it",
+    "id": "guitar",
+    "title": "Manutenzione della chitarra",
+    "body": "Sostituire le corde ossidate e pulire la tastiera dello strumento con un panno asciutto.",
+    "query": "How should I clean the guitar fretboard and replace rusty strings?"
+  },
+  {
+    "source_language": "it",
+    "id": "ferry",
+    "title": "Traghetto per l'isola",
+    "body": "Arrivare al porto mezz'ora prima dell'imbarco e mostrare il biglietto al personale del molo.",
+    "query": "When should I arrive at the port to board the ferry?"
+  },
+  {
+    "source_language": "it",
+    "id": "plants",
+    "title": "Trapianto del basilico",
+    "body": "Scegliere un vaso forato e innaffiare il basilico dopo averlo trasferito dal semenzaio.",
+    "query": "What kind of pot should I use when transplanting basil?"
+  },
+  {
+    "source_language": "it",
+    "id": "invoices",
+    "title": "Fatture da saldare",
+    "body": "Controllare la partita IVA del fornitore e conservare la ricevuta del bonifico con la fattura.",
+    "query": "What payment record should accompany a supplier invoice?"
+  },
+  {
+    "source_language": "it",
+    "id": "batteries",
+    "title": "Raccolta delle batterie",
+    "body": "Portare le pile esauste al centro di raccolta comunale nel contenitore dedicato.",
+    "query": "Where should I take used batteries for recycling?"
+  },
+  {
+    "source_language": "it",
+    "id": "tent",
+    "title": "Montaggio della tenda",
+    "body": "Tendere i tiranti e fissare i picchetti al terreno prima che si alzi il vento.",
+    "query": "How do I secure a camping tent when it gets windy?"
+  },
+  {
+    "source_language": "it",
+    "id": "laundry",
+    "title": "Cura dei maglioni",
+    "body": "Lavare la lana a bassa temperatura e asciugare il capo in piano per evitare che si deformi.",
+    "query": "How should a wool sweater be washed and dried?"
+  },
+  {
+    "source_language": "it",
+    "id": "podcast",
+    "title": "Registrazione di una puntata",
+    "body": "Posizionare il microfono lontano dalle superfici riflettenti per ridurre il riverbero nella voce.",
+    "query": "Where should the microphone go to reduce echo in a podcast?"
+  },
+  {
+    "source_language": "it",
+    "id": "archive",
+    "title": "Archiviazione delle scansioni",
+    "body": "Etichettare ogni contratto scansionato con la data di firma e il cognome del firmatario.",
+    "query": "How do we name digital copies of signed contracts?"
+  },
+  {
+    "source_language": "it",
+    "id": "honey",
+    "title": "Raccolta del miele",
+    "body": "Usare lo smielatore per estrarre il miele dai telaini senza danneggiare la cera.",
+    "query": "Which tool extracts honey from the hive frames?"
+  },
+  {
+    "source_language": "it",
+    "id": "league",
+    "title": "Calendario del torneo",
+    "body": "Il tabellone indica gli accoppiamenti e l'orario delle partite di pallavolo.",
+    "query": "Where can I see the pairings for the volleyball tournament?"
+  },
+  {
+    "source_language": "it",
+    "id": "keys",
+    "title": "Accesso con chiave SSH",
+    "body": "Registrare la chiave pubblica SSH sul servizio e tenere quella privata nella macchina dell'utente.",
+    "query": "Where should the SSH private key stay when configuring access?"
+  }
+]

@@ -1,0 +1,86 @@
+# Memini MCP
+
+The [local gateway](../deploy/local/README.md) and the [optional Supabase Edge wrapper](../docs/supabase.md) import the same stateless Streamable HTTP handler. It supports MCP 2026-07-28 with per-request metadata and `server/discover`. It also supports the `initialize` handshake for 2025-11-25, 2025-06-18 and 2025-03-26. Modern calls use matching `MCP-Protocol-Version` and `Mcp-Method` headers and include `Mcp-Name` for `tools/call`. Server sessions and SSE streams are unnecessary for these synchronous tools.
+
+```ts
+import { createHandler } from "./mcp/mod.ts";
+
+Deno.serve(createHandler((key) => Deno.env.get(key)));
+```
+
+## Authentication
+
+Expose the gateway over HTTPS and configure the OAuth authorization server to issue signed JWT access tokens with an expiration, issuer, audience, stable subject, and space-separated `scope` claim (or an `scp` array). Grant `brain:read` for wiki and optional project reads, `brain:capture` for Raw capture and `brain:ideas` for all proposal reads and decisions. Every reader can read every wiki context. The caller cannot choose its capture path. Modern MCP discovery and tool listings expose public descriptors. Each descriptor declares its OAuth scopes. A legacy `initialize` request without a token returns an HTTP 401 challenge pointing to the protected resource metadata. A well-formed tool call without a token returns HTTP 401 with the protected resource URL and the tool's required scope. The JSON-RPC result also carries the tool-level OAuth challenge used by ChatGPT. An unauthenticated, bodyless connection probe requests all enabled tool scopes. Invalid bearer tokens are rejected with HTTP 401. A connection probe or authenticated tool list needs at least one usable tool grant. A token carrying identity scopes alone receives HTTP 403 with an insufficient-scope challenge.
+
+| Environment variable | Purpose |
+| --- | --- |
+| `BRAIN_MCP_URL` | Exact public resource URL, including its endpoint path. |
+| `BRAIN_OAUTH_ISSUER`, `BRAIN_OAUTH_AUDIENCE`, `BRAIN_OAUTH_JWKS_URL` | Token validation. Give the gateway its own audience. |
+| `BRAIN_ALLOWED_ORIGINS` | Optional comma-separated browser origins. The resource origin is allowed. Clients without an Origin header may authenticate directly. |
+| `BRAIN_MCP_INTERNAL_PATH` | Optional endpoint path after a reverse proxy strips its public prefix. |
+| `BRAIN_GITHUB_APP_ID`, `BRAIN_GITHUB_INSTALLATION_ID`, `BRAIN_GITHUB_PRIVATE_KEY` | GitHub App identity. Use PEM with newlines or escaped newlines. Install the App on the private raw and wiki repositories. |
+| `BRAIN_RAW_REPO`, `BRAIN_WIKI_REPO`, `BRAIN_GIT_BRANCH` | Owner/name for each repository and a branch, default `main`. |
+| `BRAIN_POSTGREST_URL` | PostgREST base URL. On Supabase append `/rest/v1`. |
+| `BRAIN_POSTGREST_TOKEN`, `BRAIN_POSTGREST_API_KEY` | Bearer token authorized to execute `brain_search`, plus an optional Supabase API key header. Keep both server-side. |
+| `BRAIN_EMBED_URL`, `BRAIN_EMBED_TOKEN` | Optional complete `/embed` endpoint and its bearer credential. Response must contain the 384-number `embedding` and its `profile`. |
+| `BRAIN_FORGET_WRITERS` | Comma-separated writer IDs allowed to enqueue typed forgetting directives. IDs are lowercase SHA256 of JWT issuer, one LF byte, then subject in UTF-8. Configure the same value in the Dreamer. The default admits no forgetting requests. |
+
+## Check discovery
+
+A connected client with a usable grant can see the seven enabled Ideas descriptors before consent. Calling them requires `brain:ideas`. Missing permission returns HTTP 403 with an `insufficient_scope` challenge in both `WWW-Authenticate` and the MCP result metadata. No proposal is returned or modified. A deployment without Ideas advertises none of these tools.
+
+Run this read-only check from the checkout against your own gateway. Replace the sample URL with the canonical HTTPS resource URL. Omit `BRAIN_EXPECT_IDEAS` when Ideas is optional. Set it to 1 to catch a missing deployment.
+
+```sh
+BRAIN_EXPECT_IDEAS=1 python3 scripts/check_mcp.py https://gateway.example.invalid/mcp
+```
+
+The check compares public descriptors, connection challenges and protected resource metadata. To include authenticated discovery, supply a short-lived `brain:read` token in `BRAIN_SMOKE_TOKEN` through your private environment. Only use this with a trusted endpoint. The script does not read Wiki pages or submit decisions. For the client side, see the [ChatGPT example](../integrations/chatgpt-plugin/README.md).
+
+## Operations
+
+- `search({"query":"ripristino del portatile","filters":{"limit":5,"context":"work"}})` returns `mode` and `results`. Each result points to a wiki path and a full commit SHA. An offline or unconfigured query encoder falls back to lexical search and reports `mode: lexical`. Clients can also request `filters.mode: lexical`. A stale forgetting hash prevents publishing search results until the index catches up.
+- `fetch({"path":"wiki/index.md"})` reads from GitHub with no database dependency. It also accepts a result `id`, or a path plus a full `sha`. Versioned redirects live in `.brain/redirects.json`. Git tree modes prevent following symlinks or submodules. While any forgetting directive is active, requests for historical commits are refused because older text cannot always be attributed to current evidence IDs. Current-page reads and searches consult the latest ledger before returning.
+- `capture({"kind":"note","key":"stable-source-message-id","payload":{"text":"A note"}})` creates a record at `mcp/<writer>/<key-hash>/capture.json`. Retry using the original key and semantic JSON payload. Identical retries return an existing commit reference, and reuse of a key with different content fails. The raw source is GitHub, so the vector database and the Mac workers can be offline during capture. Store attachment metadata and links in `payload.attachments`. Use `kind: conversation` to capture a visible exchange with its stable source key.
+- A trusted writer can submit `kind: forget` with a payload containing `page_ids`, `paths`, or `evidence_ids`. The capture records the instruction and returns its commit. The Dreamer applies it in a later wiki revision. Send stable references rather than the text to remove.
+
+The public resource URL serves MCP requests. Its nested `/.well-known/oauth-protected-resource` path and RFC 9728 well-known paths serve discovery. Use the same public resource URL in tokens, clients and proxy routing, or set a dedicated issuer audience accepted only by this service.
+
+## External Git projects
+
+The project reader is optional. Configure a separate GitHub App on the selected projects. Grant **Contents → Read-only** and the mandatory **Metadata → Read-only**. Select the repositories available to every authorized brain reader. An installation covering all of `example-owner`'s repositories automatically includes future projects. Installations can also cover a selected subset.
+
+| Setting | Value |
+| --- | --- |
+| `BRAIN_PROJECT_GITHUB_APP_ID`, `BRAIN_PROJECT_GITHUB_INSTALLATION_ID`, `BRAIN_PROJECT_GITHUB_PRIVATE_KEY` | All three enable the reader. Both numeric IDs must differ from the raw/wiki App's IDs. Supply PEM via the server's secret store. |
+| `BRAIN_PROJECT_OWNER` | Required when using the project reader. Restrict it to one GitHub owner. |
+| `BRAIN_SOURCE_REPO`, `BRAIN_PROJECT_EXCLUDE_REPOS` | Additional source archive and comma-separated exclusions, in `owner/name` format. Include every additional memory export or mirror and update exclusions on rename. |
+
+`project_list({})` lists up to 50 installation-visible repositories and their default branches. Follow `next_page` even after an empty filtered page. The catalogue token has metadata-only access. Direct project calls mint a fresh token for a single repository with `contents:read`.
+
+`project_tree({"repo":"example-owner/example"})` resolves the default branch and lists its root. Use the returned `sha` and a relative `path` to navigate directories. Follow `next_offset` in the same pinned revision. Historical revisions must be ancestors of the current default branch. Branch removal, a force-push or a removed installation can make an old citation unreadable.
+
+`project_fetch({"repo":"example-owner/example","sha":"<40-hex commit>","path":"docs/design.md","start_line":3,"end_line":12})` returns the exact text, final line range, commit, blob SHA and an immutable GitHub URL. The result also contains `id`, `evidence_id` and `origin_ids`. Quote the URL when citing the source. Store the reference in wiki provenance when needed. Source bytes stay outside the wiki index.
+
+`project_history({"repo":"example-owner/example","sha":"<40-hex commit>","path":"docs/design.md"})` inspects up to five recent changes to one file as of the pinned revision. For each eligible version, `commits` gives its SHA, UTC committer timestamp and pinned **file** URL. The query stays on the named path and returns no authors, messages or patches. History follows the exact path supplied. Deleted, blocked, binary and oversized versions are skipped. The returned timestamps are recorded by Git committers. Use `project_fetch` on a returned SHA to verify and cite the actual lines. An empty list means the bounded window yielded no eligible entries. [GitHub Commit.history](https://docs.github.com/en/graphql/reference/commits#commit)
+
+Each file read permits up to 80 lines, 8 KiB returned and a 128 KiB UTF-8 blob. The last returned line reflects EOF and the 8 KiB budget. A single oversized line fails. Symlinks and submodules are skipped. The reader exposes project workflows in `.github/workflows/*.yml` or `*.yaml`, and named skills under `.agents/skills/`, `.claude/skills/` and `.codex/skills/`. Root and collection directories support navigation. Other dot paths and agent settings stay hidden. Secret-like filenames, dependency/archive directories, binary data and recognizable private-key or credential markers are filtered throughout. These checks cover known patterns; access to a project grants read access to its ordinary source files. Keep repositories containing confidential material outside the reader installation or add them to the exclusion list. The raw, wiki and original ChatGPT export repositories are permanently denied by name and repository ID. The configured raw/wiki repositories and extra archives are denied by name.
+
+Project file reads, path histories and directory listings consult the current wiki forget ledger. A composite project citation covers its file path across revisions and any identical blob. Dedicated `project-file-…` and `project-blob-…` IDs select each target separately. An unresolved legacy identifier blocks reads until reconciled. The gateway rejects a response if the ledger changed during retrieval. Project operations do not mutate Git, clone repositories or populate the index. Ordinary `search` continues to query the wiki.
+
+The local Dreamer uses the same reference format. See the [Dreamer project reader](../docs/project-sources.md).
+
+GitHub API references cover [installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app), [commit comparisons](https://docs.github.com/en/rest/commits/commits#compare-two-commits) and [Git tree modes](https://docs.github.com/en/rest/git/trees#get-a-tree).
+
+## Tests
+
+```sh
+node --test mcp/mcp.test.mjs mcp/projects.test.mjs
+deno test --allow-net=127.0.0.1 mcp/auth.test.ts mcp/projects.test.mjs
+```
+
+The dependency-free protocol tests also run with `deno test mcp/mcp.test.mjs`. They exercise authentication boundaries, protocol negotiation, capture retries, direct reads, current forgetting instructions and the query adapter without real memories or service credentials.
+
+### Ideas access
+
+With BRAIN_IDEAS_REPO configured, one OAuth permission, `brain:ideas`, covers listing, reading, commenting, accepting, dismissing, deferring and marking notification delivery. Configure the API permission, assign it to the owner and allow it for the intended user-delegated application. Refresh tool discovery and reauthorize the client. A Wiki-only token cannot read ideas. See [Ideas operations](../docs/ideas.md).

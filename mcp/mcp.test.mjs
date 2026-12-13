@@ -1,0 +1,329 @@
+// Run with 'deno test mcp/mcp.test.mjs' or 'node --test mcp/mcp.test.mjs'.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {makeHandler} from "./handler.mjs";
+import {brainTools} from "./service.mjs";
+import {gitReader} from "./github.mjs";
+import {digest} from "./util.mjs";
+
+const head = "a".repeat(40), old = "b".repeat(40);
+const enc = text => new TextEncoder().encode(text);
+const principal = {issuer:"https://identity.test",subject:"user",scopes:["brain:read","brain:capture"]};
+const base = "https://brain.test/mcp";
+const config={resourceURL:base,innerPath:"/internal",issuer:principal.issuer,
+  authorize:async token => {
+    if (token === "reader") return {...principal,scopes:["brain:read"]};
+    if (token === "capture-only") return {...principal,scopes:["brain:capture"]};
+    if (token === "identity-only") return {...principal,scopes:["openid","profile"]};
+    if (token === "writer") return principal;
+    throw Error("not a token");
+  }};
+
+function rpc(body,{token="reader",headers={},url=base,method="POST"}={}) {
+  const options={method,headers:{"Content-Type":"application/json",Accept:"application/json, text/event-stream",...headers}};
+  if (token) options.headers.Authorization="Bearer "+token;
+  if (method === "POST") options.body=JSON.stringify(body);
+  return new Request(url,options);
+}
+function service({files={},calls=[],embed=async()=>null,searchDB=async()=>[],
+  forgetWriters=[],parseYaml=()=>({}),getHead=async()=>head}={}) {
+  return brainTools({wiki:{repo:"owner/wiki",head:getHead,read:async(path,sha)=>{
+    calls.push([path,sha]); const value=files[path]; return value===undefined?null:enc(value);
+  }},raw:{capture:async(...a)=>a},embed,searchDB,parseYaml,forgetWriters});
+}
+const message=(method,params={})=>({id:1,jsonrpc:"2.0",method,params});
+
+test("discovery is public; initialize and tools honor bearer scopes and trusted origins",async()=>{
+  const handler=makeHandler({...config,service:service()});
+  const noToken=await handler(rpc(message("ping"),{token:null}));
+  assert.equal(noToken.status,401);
+  const challenge=noToken.headers.get("WWW-Authenticate");
+  assert.match(challenge,/resource_metadata=/);
+  assert.match(challenge,/scope="brain:read brain:capture"/);
+  const metadata=await (await handler(new Request(challenge.match(/resource_metadata="([^"]+)"/)[1]))).json();
+  assert.equal(metadata.resource,base);
+  assert.deepEqual(metadata.authorization_servers,[principal.issuer]);
+  assert.deepEqual(metadata.scopes_supported,["brain:read","brain:capture"]);
+  const list=await (await handler(rpc(message("tools/list")))).json();
+  assert.deepEqual(list.result.tools.map(t=>t.name),["search","fetch"]);
+  assert.equal((await handler(rpc(message("ping"),{headers:{Origin:"https://foreign.test"}}))).status,403);
+  const init=await (await handler(rpc(message("initialize",{
+    protocolVersion:"unknown",clientInfo:{name:"test",version:"0"},capabilities:{}
+  })))).json();
+  assert.equal(init.result.protocolVersion,"2025-11-25");
+  assert.equal((await handler(rpc({method:"notifications/initialized",jsonrpc:"2.0"}))).status,202);
+  assert.equal((await handler(rpc(message("tools/call",{name:"capture",arguments:{}})))).status,403);
+  assert.equal((await handler(rpc(message("ping"),{headers:{"MCP-Protocol-Version":"unsupported"}}))).status,400);
+  assert.equal((await handler(rpc(message("ping"),{url:"https://internal/internal"}))).status,200);
+});
+
+test("OAuth connection confirmation requires at least one usable tool grant",async()=>{
+  const handler=makeHandler({...config,service:service()});
+  const probe=headers=>handler(new Request(base,{method:"POST",headers:{Accept:"*/*","Content-Length":"0",...headers}}));
+  const missing=await probe();
+  assert.equal(missing.status,401);
+  assert.match(missing.headers.get("WWW-Authenticate"),/^Bearer resource_metadata="[^"]+", scope="brain:read brain:capture"$/);
+  const both=await (await handler(rpc(message("tools/list"),{token:"writer"}))).json();
+  assert.deepEqual(both.result.tools.map(tool=>tool.name),["search","fetch","capture"]);
+  const invalid=await probe({Authorization:"Bearer invalid"});
+  assert.equal(invalid.status,401);
+  assert.match(invalid.headers.get("WWW-Authenticate"),/error="invalid_token"/);
+  const valid=await probe({Authorization:"Bearer reader"});
+  assert.equal(valid.status,200);
+  assert.deepEqual(await valid.json(),{authenticated:true});
+  assert.equal((await probe({Authorization:"Bearer capture-only"})).status,200);
+  const writerList=await handler(rpc(message("tools/list"),{token:"capture-only"}));
+  assert.deepEqual((await writerList.json()).result.tools.map(tool=>tool.name),["capture"]);
+  for (const response of [
+    await probe({Authorization:"Bearer identity-only"}),
+    await handler(rpc(message("tools/list"),{token:"identity-only"}))
+  ]) {
+    assert.equal(response.status,403);
+    assert.match(response.headers.get("WWW-Authenticate"),/error="insufficient_scope", scope="brain:read"/);
+  }
+  const nonJson=await handler(new Request(base,{method:"POST",body:"not JSON"}));
+  assert.equal(nonJson.status,415);
+});
+
+test("OAuth tools are discoverable before login but cannot access data until authorized",async()=>{
+  const calls=[];
+  const handler=makeHandler({...config,service:{
+    search:async({query})=>{calls.push(query);return {results:[]};},
+    fetch:async()=>{calls.push("fetch");return {id:"id",title:"Wiki",text:"private",url:"https://wiki.test/"};},
+    capture:async()=>{calls.push("capture");return {created:true};}
+  }});
+  const init=await handler(rpc(message("initialize",{
+    protocolVersion:"2025-11-25",clientInfo:{name:"client",version:"0"},capabilities:{}
+  }),{token:null}));
+  assert.equal(init.status,401);
+  assert.equal(init.headers.get("WWW-Authenticate"),
+    `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource", scope="brain:read brain:capture"`);
+  assert.equal((await handler(rpc({method:"notifications/initialized",jsonrpc:"2.0"},{token:null}))).status,202);
+  const list=await (await handler(rpc(message("tools/list"),{token:null}))).json();
+  assert.deepEqual(list.result.tools.map(tool=>tool.name),["search","fetch","capture"]);
+  for (const tool of list.result.tools) {
+    const scope=tool.name==="capture" ? "brain:capture" : "brain:read";
+    assert.deepEqual(tool.securitySchemes,[{type:"oauth2",scopes:[scope]}]);
+    assert.deepEqual(tool._meta.securitySchemes,tool.securitySchemes);
+    const response=await handler(rpc(message("tools/call",{name:tool.name,arguments:{}}),{token:null}));
+    assert.equal(response.status,401);
+    const transportChallenge=response.headers.get("WWW-Authenticate");
+    assert.equal(transportChallenge,`Bearer resource_metadata="${base}/.well-known/oauth-protected-resource", scope="${scope}"`);
+    const {result}=await response.json();
+    assert.equal(result.isError,true);
+    const [challenge]=result._meta["mcp/www_authenticate"];
+    assert.ok(challenge.includes('scope="'+scope+'"'));
+    assert.match(challenge,/error="invalid_token".*error_description="/);
+  }
+  assert.deepEqual(calls,[]);
+  const result=await (await handler(rpc(message("tools/call",{name:"fetch",arguments:{id:"id"}})))).json();
+  assert.equal(result.result.structuredContent.text,"private");
+  assert.deepEqual(JSON.parse(result.result.content[0].text),result.result.structuredContent);
+  assert.deepEqual(calls,["fetch"]);
+});
+
+test("fetch follows versioned redirects, supplies immutable URLs, rejects traversal",async()=>{
+  const calls=[];
+  const svc=service({files:{".brain/redirects.json":JSON.stringify({version:1,paths:{"wiki/old.md":"wiki/new.md"}}),
+    "wiki/new.md":"# New\nDocument"},calls});
+  const result=await svc.fetch({path:"wiki/old.md"});
+  assert.equal(result.title,"New");
+  assert.equal(result.path,"wiki/new.md");
+  assert.ok(result.url.includes(head));
+  assert.deepEqual(await svc.fetch({id:result.id}),result);
+  await assert.rejects(svc.fetch({path:"wiki/../.brain/secret.md"}),/Expected wiki/);
+  await assert.rejects(svc.fetch({path:"raw/file.md"}),/Expected wiki/);
+  assert.ok(calls.every(c=>c[1]===head));
+});
+
+test("forget policy is read before historical fetch; affected current documents and directives are hidden",async()=>{
+  const manifest=JSON.stringify({version:1,entries:[{id:"f",paths:[],page_ids:[],evidence_ids:["evidence-1"]}]});
+  const svc=service({files:{".brain/forget.json":manifest,"wiki/x.md":"---\nsources: [evidence-1]\n---\ntext"},
+    parseYaml:()=>({sources:["evidence-1"]})});
+  await assert.rejects(svc.fetch({path:"wiki/x.md",sha:old}),/Historical/);
+  await assert.rejects(svc.fetch({path:"wiki/x.md"}),/not found/);
+  await assert.rejects(svc.fetch({path:".brain/forget.json"}),/Expected wiki/);
+  await assert.rejects(service({files:{".brain/forget.json":"{}"}}).search({query:"x"}),/registry/);
+});
+
+test("search passes current registry hash and encoder profile, supports an explicit lexical fallback",async()=>{
+  const probes=[];
+  const row={path:"wiki/project.md",wiki_sha:head,title:"Demo",excerpt:"Evidence.",context:"work",anchor:"demo",score:0.71};
+  const svc=service({embed:async()=>({embedding:[0.5,-0.5],profile:"e5"}),
+    searchDB:async p=>{probes.push(p);return [row];}});
+  const hybrid=await svc.search({query:"cerca",filters:{context:"work",limit:3}});
+  assert.equal(hybrid.mode,"hybrid");
+  assert.equal(hybrid.results[0].id,head+":wiki/project.md");
+  assert.equal(probes[0].p_forget_hash,await digest(new Uint8Array()));
+  assert.equal(probes[0].p_context,"work");
+  assert.equal(probes[0].p_embedding,"[0.5,-0.5]");
+  assert.equal(probes[0].p_profile,"e5");
+  const lexical=await svc.search({query:"find",filters:{mode:"lexical"}});
+  assert.equal(lexical.mode,"lexical");
+  assert.equal(probes[1].p_embedding,null);
+  await assert.rejects(svc.search({query:"",filters:{limit:300}}),/Expected query/);
+});
+
+test("capture path follows verified identity; a forgetting instruction requires trusted writer",async()=>{
+  const writer=await digest(principal.issuer+"\n"+principal.subject);
+  const args={kind:"note",key:"retry-me",payload:{title:"Example"}};
+  assert.deepEqual(await service().capture(args,principal),[writer,"note","retry-me",args.payload]);
+  const forget={kind:"forget",key:"forget-a",payload:{page_ids:["a"]}};
+  await assert.rejects(service().capture(forget,principal),/cannot submit/);
+  assert.equal((await service({forgetWriters:[writer]}).capture(forget,principal))[0],writer);
+  await assert.rejects(service().capture({...args,payload:{attachments:[{data:"binary"}]}},principal),/metadata/);
+});
+
+test("Git capture retries a contested create, converges on identical content and rejects key reuse",async()=>{
+  const objects=new Map();
+  let current=old, conflict=true;
+  const response=(data,code=200)=>new Response(JSON.stringify(data),{status:code});
+  const request=async (url,options)=>{
+    const u=new URL(url), p=u.pathname.replace("/repos/owner/raw","");
+    if (p==="/git/ref/heads/main") return response({object:{sha:current}});
+    if (p==="/commits") return response([{sha:head}]);
+    if (p.startsWith("/git/commits/")) return response({tree:{sha:"1".repeat(40)}});
+    if (p.startsWith("/git/trees/")) {
+      const t=p.split("/").pop();
+      let segments=objects.size ? [...objects.keys()][0].split("/") : [];
+      const index=Number(t[0])-1;
+      return response({tree:index<segments.length?[{path:segments[index],mode:index===3?"100644":"040000",
+        type:index===3?"blob":"tree",sha:String(index+2).repeat(40)}]:[]});
+    }
+    if (p.startsWith("/git/blobs/")) return new Response([...objects.values()][0]);
+    if (p.startsWith("/contents/") && options.method==="PUT") {
+      if (conflict) { conflict=false;return response({},409); }
+      const body=JSON.parse(options.body),path=p.slice("/contents/".length);
+      assert.equal(body.sha,undefined);
+      assert.equal(body.branch,"main");
+      objects.set(path,Uint8Array.from(atob(body.content),c=>c.charCodeAt(0)));
+      current=head; return response({commit:{sha:head}},201);
+    }
+    throw Error("Unexpected route: "+p);
+  };
+  const git=gitReader({repo:"owner/raw",branch:"main",issueToken:async()=>"token",request,write:true});
+  const first=await git.capture("a","note","k",{z:2,a:1});
+  assert.equal(first.created,true);
+  current = "c".repeat(40); // Another writer moves the branch after the original commit.
+  const again=await git.capture("a","note","k",{a:1,z:2});
+  assert.equal(again.created,false);
+  assert.equal(again.evidence_id,first.evidence_id);
+  assert.equal(again.sha,first.sha);
+  await assert.rejects(git.capture("a","note","k",{a:2}),/different content/);
+  assert.equal(objects.size,1);
+});
+
+test("per-request MCP supports direct calls, discovery, mirrored routing metadata and version negotiation",async()=>{
+  const handler=makeHandler({...config,service:{...service(),fetch:async()=>({text:"example"})}});
+  const version="2026-07-28", prefix="io.modelcontextprotocol/";
+  const send=(method,values={},headers={},v=version,token="reader")=>{
+    const params={_meta:{[prefix+"protocolVersion"]:v,[prefix+"clientCapabilities"]:{}},...values};
+    return handler(rpc(message(method,params),{token,headers:{"MCP-Protocol-Version":v,"Mcp-Method":method,...headers}}));
+  };
+  const publicDiscovery=await send("server/discover",{},{},version,null);
+  assert.equal(publicDiscovery.status,200);
+  const discover=await publicDiscovery.json();
+  assert.equal(discover.result.resultType,"complete");
+  assert.ok(discover.result.supportedVersions.includes(version));
+  assert.equal(discover.result._meta[prefix+"serverInfo"].name,"second-brain");
+  assert.equal((await (await send("tools/list")).json()).result.tools.length,2);
+  const call={name:"fetch",arguments:{path:"wiki/index.md"}};
+  const valid=await send("tools/call",call,{"Mcp-Name":"=?base64?ZmV0Y2g=?="});
+  assert.equal(JSON.parse((await valid.json()).result.content[0].text).text,"example");
+  const invalid=await send("tools/call",call,{"Mcp-Name":"capture"});
+  assert.equal(invalid.status,400);
+  assert.equal((await invalid.json()).error.code,-32020);
+  assert.equal((await send("tools/list",{_meta:{}})).status,400);
+  const refused=await send("server/discover",{},{},"2100-01-01");
+  assert.equal(refused.status,400);
+  assert.ok((await refused.json()).error.data.supported.includes(version));
+  assert.equal((await send("not/implemented")).status,404);
+});
+
+test("an inaccessible Git tree fails closed when looking up the current forget registry",async()=>{
+  const wiki=gitReader({repo:"owner/wiki",branch:"main",issueToken:async()=>"token",request:async url=>{
+    if (url.endsWith("/git/commits/"+head)) return Response.json({tree:{sha:old}});
+    return new Response(null,{status:404});
+  }});
+  await assert.rejects(wiki.read(".brain/forget.json",head),/GitHub tree unavailable/);
+});
+
+import {ideaService,withIdeas} from "./ideas.mjs";
+test("Ideas isolate generation, deduplicate, require current versions, and repair interrupted acceptance",async()=>{
+  const files={}, sent=new Set();
+  let rev=0, interrupted=true,forget=null;
+  const store={head:()=>rev,read:path=>files[path],commit(base,docs){
+    assert.equal(base,rev++);for(const [p,data] of Object.entries(docs))files[p]=enc(data);
+  }};
+  const api=ideaService({store,wiki:{head:()=>head,read:()=>forget},fetchPage:()=>({text:"ok"}),
+    raw:{capture(actor,kind,key){if(interrupted)throw Error("offline");sent.add(key);}}});
+  const data={title:"Idea",proposal:"propose",category:"synergy",first_step:"try",value:"test",
+    sources:["wiki/a.md","wiki/b.md"],revision:head,
+    checks:Object.fromEntries(["value","priority","premises","novelty"].map(k=>[k,{pass:true,reason:"checked"}]))};
+  const {id}=await api.publish(data);
+  assert.equal((await api.publish(data)).duplicate,true);
+  const event={id,key:"one",version:0,feedback:"ok"};
+  const hash=await digest("Bearer worker");
+  const machine=withIdeas(()=>null,api,()=>hash);
+  assert.equal((await machine(new Request(base,{method:"POST",headers:{"x-brain-ideas":"worker",authorization:"Bearer worker"},body:JSON.stringify({method:"idea_accept",args:event})}))).status,403);
+  await api.tools.idea_comment(event,principal);
+  await assert.rejects(api.tools.idea_accept({...event,key:"two"},principal));
+  assert.equal(sent.size,0);
+  const accept={id,key:"two",version:1};
+  await assert.rejects(api.tools.idea_accept(accept,principal),/offline/);
+  interrupted=false;
+  await api.tools.idea_accept(accept,principal);
+  assert.equal(sent.size,1);
+  assert.equal((await api.tools.idea_fetch({id})).events.length,2);
+  forget=enc("changed");
+  assert.equal((await api.tools.ideas_list({status:"all"})).total,0);
+});
+
+test("One Ideas grant covers the whole review surface, separately from Wiki and capture",async()=>{
+  const {tools}=ideaService({});
+  const handler=makeHandler({...config,service:{...service(),...tools},
+    authorize:async token=>({...principal,scopes:token==="ideas"?["brain:ideas"]:principal.scopes})});
+  const list=async token=>(await (await handler(rpc(message("tools/list"),{token}))).json()).result.tools;
+  const granted=await list("ideas");
+  assert.deepEqual(granted.map(t=>t.name).sort(),Object.keys(tools).sort());
+  assert.equal(granted.length,7);
+  for(const tool of granted){
+    assert.deepEqual(tool.securitySchemes,[{type:"oauth2",scopes:["brain:ideas"]}]);
+    const denied=await handler(rpc(message("tools/call",{name:tool.name,arguments:{}}),{token:"writer"}));
+    assert.equal(denied.status,403);
+    const challenge=denied.headers.get("WWW-Authenticate");
+    assert.match(challenge,/error="insufficient_scope"/);
+    assert.match(challenge,/scope="brain:ideas"/);
+    assert.match(challenge,/error_description=".+"/);
+    const {result}=await denied.json();
+    assert.equal(result.isError,true);
+    assert.deepEqual(result._meta["mcp/www_authenticate"],[challenge]);
+  }
+  const visible=await list("writer");
+  assert.deepEqual(visible.map(t=>t.name).sort(),["search","fetch","capture",...Object.keys(tools)].sort());
+  assert.deepEqual(visible.filter(t=>Object.hasOwn(tools,t.name)),granted);
+});
+
+test("Ideas discovery never authorizes a call and disappears when disabled", async()=>{
+  const names=Object.keys(ideaService({}).tools);
+  let calls=0;
+  const stubs=Object.fromEntries(names.map(name=>[name,async()=>{calls++;return {};}]));
+  const enabled=makeHandler({...config,service:{...service(),...stubs}});
+  const disabled=makeHandler({...config,service:service()});
+  for(const token of ["reader","capture-only"]){
+    for(const handler of [enabled,disabled]){
+      const res=await handler(rpc(message("tools/list"),{token}));
+      const listed=(await res.json()).result.tools.map(t=>t.name);
+      assert.deepEqual(listed.filter(name=>names.includes(name)).sort(),handler===enabled?[...names].sort():[]);
+      assert.equal(listed.includes("capture"),token==="capture-only");
+      assert.equal(listed.includes("search"),token==="reader");
+    }
+    for(const name of names){
+      const res=await enabled(rpc(message("tools/call",{name,arguments:{}}),{token}));
+      assert.equal(res.status,403);
+      assert.equal((await res.json()).result.structuredContent,undefined);
+    }
+  }
+  assert.equal((await enabled(rpc(message("tools/list"),{token:"identity-only"}))).status,403);
+  assert.equal(calls,0);
+});

@@ -1,0 +1,10 @@
+# For cloudflared tunnel run <name>. Replace the ID/hosts/credential path.
+tunnel: YOUR-TUNNEL-UUID
+credentials-file: /absolute/path/to/YOUR-TUNNEL-UUID.json
+ingress:
+  - hostname: brain.example.org
+    service: http://127.0.0.1:58080
+  - hostname: brain-auth.example.org
+    path: ^/(realms/brain/.*|resources/.*|\.well-known/(oauth-authorization-server|openid-configuration)/realms/brain)$
+    service: http://127.0.0.1:51808
+  - service: http_status:404

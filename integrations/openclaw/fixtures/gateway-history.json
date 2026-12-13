@@ -1,0 +1,83 @@
+{
+  "tail": {
+    "sessionId": "session-fixture",
+    "sessionInfo": {
+      "key": "agent:main:demo"
+    },
+    "deltaCursor": "d1",
+    "olderCursor": "back1",
+    "messages": [
+      {
+        "role": "assistant",
+        "__openclaw": {
+          "id": "a1"
+        },
+        "timestamp": 1770000001000,
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "private reasoning fixture"
+          },
+          {
+            "type": "toolCall",
+            "arguments": "private arguments fixture"
+          },
+          {
+            "type": "text",
+            "text": "Store the test checklist."
+          }
+        ]
+      }
+    ],
+    "inFlightRun": {
+      "text": "private draft fixture"
+    }
+  },
+  "older": {
+    "sessionId": "session-fixture",
+    "messages": [
+      {
+        "role": "user",
+        "__openclaw": {
+          "id": "u1"
+        },
+        "timestamp": 1770000000000,
+        "content": "Can you save the checklist?"
+      },
+      {
+        "role": "toolResult",
+        "__openclaw": {
+          "id": "t1"
+        },
+        "content": "private result fixture"
+      }
+    ]
+  },
+  "delta": {
+    "kind": "delta",
+    "sessionInfo": {
+      "key": "agent:main:demo",
+      "sessionId": "session-fixture"
+    },
+    "messages": [
+      {
+        "sessionKey": "agent:main:demo",
+        "messageId": "u2",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "image",
+              "data": "private attachment fixture"
+            },
+            {
+              "type": "text",
+              "text": "Add a rollback test."
+            }
+          ]
+        }
+      }
+    ],
+    "deltaCursor": "d2"
+  }
+}

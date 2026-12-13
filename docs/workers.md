@@ -1,0 +1,76 @@
+# Local workers and model subscriptions
+
+[Deployment options](deployment.md) · [Installation](setup.md) · [Monitoring](monitoring.md)
+
+Run these steps as the OS user that will own the scheduled jobs. Use a dedicated machine or account for one instance. The host needs network access to GitHub, the database and model services. A subscription authenticates a CLI. It does not host the gateway or pay for other services.
+
+## 1. Sign in on the worker
+
+Install the official [Codex CLI](https://developers.openai.com/codex/cli/) and, if you intend to use fallback, [Claude Code](https://code.claude.com/docs/en/setup). Use each provider's interactive login on this host. Check the active account and plan privately.
+
+```sh
+codex --version
+codex login
+codex login status
+```
+
+Choose **Sign in with ChatGPT**. Check [Codex authentication](https://developers.openai.com/codex/auth/) and confirm access to the pinned model before scheduling. For the optional second account, run the following separately.
+
+```sh
+claude --version
+claude auth login
+claude auth status
+```
+
+Choose your own eligible Claude subscription. Verify the first-party Claude.ai login with no API key source. Never paste status output, session tokens or the CLI credential store into Git, Supabase or a job file. Verify that the login persists after restarting the user session.
+
+| Component | Current behavior |
+| --- | --- |
+| Dreamer | Requires `BRAIN_DREAM_PROVIDER=codex` and `BRAIN_DREAM_MODEL=gpt-6.2-sol`. The string is a code requirement, not a promise of availability on a plan. |
+| Quota fallback | A recognized Codex subscription exhaustion triggers a Claude Code attempt using `sonnet`. Missing login, an unknown model or a generic failure is not a fallback trigger. Without a usable Claude login the fallback fails. |
+| Ideator | Uses the same model adapter and can consume the same quotas. Schedule separately after [Ideas setup](ideas.md). |
+| Indexer and query encoder | Use local embedding weights and CPU or supported accelerator resources. Neither needs a chat subscription. The first run may download weights. |
+
+The [adapter](../src/secondbrain/dreamer_model.py) and [login checks](../src/secondbrain/dreamer_subscriptions.py) enforce these choices. Claude-only operation, changing the primary model, disabling the automatic fallback or using API billing requires an adapter change and tests. The checks depend on CLI flags and status formats. Test after CLI upgrades.
+
+**Data and billing.** Selected evidence and Wiki excerpts can go to either configured provider. If that is unacceptable, adapt the routing before processing real data. Review plan limits, optional additional spend, workspace policies and permission for unattended use. Use the unmodified CLIs with your own login. Never proxy a personal subscription for other users. For a hosted service, implement an appropriately authorized API integration. See [Claude Code terms and credential use](https://code.claude.com/docs/en/legal-and-compliance) and [Codex non-interactive use](https://developers.openai.com/codex/noninteractive/).
+
+## 2. Run once
+
+Complete [setup](setup.md) and provision one database first. From the checkout, activate the installed virtual environment. Pick **one** configuration. The following example uses the hybrid worker. For the Mac bootstrap replace the `JOBS` line with `JOBS="$PWD/deploy/local/.runtime/jobs.json"`.
+
+```sh
+. .venv/bin/activate
+JOBS="$HOME/.config/memini/jobs.json"
+STATE="$HOME/Library/Application Support/Memini"
+chmod 600 "$JOBS"
+python -m secondbrain.supervisor run dreamer --config "$JOBS" --state "$STATE"
+python -m secondbrain.supervisor run indexer --config "$JOBS" --state "$STATE"
+```
+
+These commands **write** Wiki and the index. Use [the fictional capture](deployment.md#first-end-to-end-check) first. Check the Wiki commit, then check the indexed revision. A job with no pending evidence may exit without ever testing the CLI.
+
+For a preview before writing Wiki, the Mac bootstrap supports `python deploy/local/manage.py run dreamer --dry-run`. On other hosts inject the private job settings through your secret manager and run `python -m secondbrain.dreamer --dry-run`. The direct module reads environment variables. A dry run can still send evidence and consume quota.
+
+## 3. Schedule on macOS
+
+After the foreground test, keep the same shell variables and virtual environment. The example runs Dreamer hourly and checks the index every 15 minutes. Adjust for volume, freshness and quota. Both jobs run immediately on load and their timers are independent.
+
+```sh
+AGENTS="$HOME/Library/LaunchAgents"
+python -m secondbrain.supervisor configure --config "$JOBS" --state "$STATE" \
+  --dream-interval 3600 --index-interval 900 --output "$AGENTS"
+for job in dreamer indexer; do
+  plutil -lint "$AGENTS/com.memini.$job.plist"
+  launchctl bootstrap "gui/$(id -u)" "$AGENTS/com.memini.$job.plist"
+  launchctl print "gui/$(id -u)/com.memini.$job"
+done
+```
+
+Check `dreamer.log`, `indexer.log` and the corresponding `*.error.log` under the state directory. Rotate them privately. The supervisor uses per-job locks. A later Indexer run catches a publication that finished after the previous run. For strict ordering use an operator-owned sequential schedule instead of both timers.
+
+- **Works in Terminal only?** Check `command -v codex` and `command -v claude`. LaunchAgents have a limited PATH. If needed, put an explicit absolute PATH string in the private job file, including the CLI and runtime directories. JSON does not expand shell variables. Check keychain access under the same signed-in user.
+- **Changing schedules?** Run `launchctl bootout "gui/$(id -u)/com.memini.dreamer"` and the equivalent for `com.memini.indexer` before regenerating and reloading. The labels are fixed. Avoid a second scheduler for the same workspace.
+- **Other hosts?** Use a POSIX scheduler with the same user, absolute virtual-environment Python path, config and state. Validate login persistence, locking and permissions. Native Windows and system service installation are outside this runbook.
+
+The two timers do not start MCP, the encoder, UI, monitoring refresh, extractors or Ideator. See [Mac services](../deploy/local/README.md), [monitoring](monitoring.md) and [Ideas](ideas.md).

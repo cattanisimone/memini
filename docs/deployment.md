@@ -1,0 +1,55 @@
+# Deploy Memini
+
+[Installation](setup.md) · [Local workers](workers.md) · [Supabase](supabase.md) · [Local Mac](../deploy/local/README.md) · [Monitoring](monitoring.md)
+
+A good first installation for a personal knowledge base is a **hybrid deployment**. Run the jobs on a computer you already own. Host the MCP gateway and search index on Supabase if you want to use an assistant while that computer sleeps. Start with local receipts and add Grafana Cloud when you want remote monitoring.
+
+| Decision | Hybrid | Mac-hosted |
+| --- | --- | --- |
+| Client entry point | Supabase Edge Function with an external OAuth issuer | Deno on the Mac behind HTTPS with Keycloak |
+| Search | Supabase PostgreSQL, pgvector and Data API | PostgreSQL, pgvector and PostgREST in Compose |
+| Query encoding | Lexical by default. Add a reachable, authenticated encoder for hybrid search | Bundled local encoder |
+| Background work | Local Dreamer and Indexer | Same workers |
+| When the Mac sleeps | Hosted capture, fetch and the last usable index can still work. New material waits for processing | Remote MCP is offline |
+| What you build | [Edge wrapper, role grants and credentials](supabase.md) following the recipe | [Included local bootstrap](../deploy/local/README.md), DNS, tunnel and client registration |
+
+Both routes use separate **private** Git stores for original evidence (Raw) and cited pages (Wiki). Both can send selected content to model providers. Hosting the gateway yourself does not make inference offline. Each instance has one readership across its wiki. Use separate instances for different trust boundaries.
+
+## Reference topology
+
+In this example, the Mac runs the scheduled jobs and query encoder. GitHub stores the private repositories. Supabase serves MCP requests and the search index. The Mac can sleep between jobs if you use lexical search or host the encoder elsewhere.
+
+[![Deployment view from Memini showing client authentication, local workers, private GitHub repositories and Supabase](screenshots/deployment.png)](screenshots/deployment.png)
+
+This view uses Auth0 as an example issuer. Replace it with a compatible OAuth provider if needed. The [components view](../README.md#architecture) follows the data through the same installation.
+
+## Bring up one layer at a time
+
+1. **Prepare the stores and host.** Follow [setup steps 1–4](setup.md). Use a dedicated test instance and one fictional note. Authenticate the [local model CLIs](workers.md#1-sign-in-on-the-worker).
+2. **Choose a serving path.** Complete either the [Supabase recipe](supabase.md) or the [Mac runbook](../deploy/local/README.md). Provision the database before the Indexer. Register an OAuth client with the exact callback shown by your assistant. Start with read access. Grant capture only to the client used for the next step.
+3. **Prove the round trip.** Follow the exercise below, running jobs [in the foreground](workers.md#2-run-once). Enable the scheduler only after the manual run works.
+4. **Inspect operations.** Open the [Control room](monitoring.md), check receipts and optionally add Grafana. Add [agent capture](../integrations/README.md), [project reading](project-sources.md) and [Ideas](ideas.md) separately. Each expands the data or permissions in scope. Mailbox and portfolio collectors are operator-specific and are not shipped.
+5. **Plan recovery.** Keep protected backups of both Git stores, private configuration, issuer identity and database. Restore to a separate test environment. Rebuild the index from Wiki, verify search and citations, then resume scheduling. Preserve the issuer and subject to keep the same capture identity. Track expirations for OAuth clients, database reader tokens and monitoring credentials.
+
+## First end-to-end check
+
+Call MCP `capture` with these arguments in a disposable instance.
+
+```json
+{
+  "kind": "note",
+  "key": "aurora-radio-001",
+  "payload": {"text": "Aurora samples the tidal buoy at dawn because the weather station uses the sunset radio slot."}
+}
+```
+
+- Repeat the exact call. Confirm that Raw has one record for this key and writer. A read-only client must be refused when calling capture.
+- Run Dreamer. Inspect the Wiki change and its citation. If the note is deferred, inspect the receipt and backlog before troubleshooting search.
+- Run Indexer. Call `search` with `{"query":"Aurora tidal buoy"}`. Pass a returned result ID to `fetch` as `{"id":"REPLACE_WITH_RESULT_ID"}`. Follow the citation back to the note.
+- Check that an unauthenticated tool call is refused. Public metadata or a list of tool descriptions alone is expected. Review [MCP request and scope details](../mcp/README.md).
+
+## Budget before enabling schedules
+
+Supabase Free and Grafana Cloud Free are practical starting points for light personal use within their quotas. Check [Supabase pricing](https://supabase.com/pricing) and [Grafana pricing](https://grafana.com/pricing/) before deployment. Model subscriptions, optional extra usage, electricity, networking, DNS, authentication and backups have separate terms. The [Apache license](../LICENSE) covers the code. It does not include service accounts or inference.
+
+For another host, keep the same [gateway contract](../mcp/README.md), provide a compatible Deno runtime, an OAuth issuer, PostgREST and pgvector, and replace the scheduling and secret-management steps. This is a porting plan. The supplied host automation targets macOS.

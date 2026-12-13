@@ -1,0 +1,289 @@
+"""Pin Git inputs; build bounded, source-attributed context for one model run."""
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from pathlib import PurePosixPath
+from urllib.parse import quote
+
+from .dreamer_policy import (KEY, checked_request, digest, page_id, references,
+                             page_classification, classification_owner_managed)
+from .raw_layout import legacy_raw_path, raw_path_aliases
+
+
+def raw_paths(files):
+    return sorted(p for p in files
+                  if (p.startswith("mcp/") and p.endswith("/capture.json"))
+                  or (p.startswith("extractors/") and p.endswith(".md")))
+
+
+def collect_requests(raw, raw_sha, files, state, entries, writers):
+    """Prioritize trusted controls across all pending paths before data work."""
+    known = {item["id"] for item in entries}
+    inspected = state.setdefault("checked_captures", {})
+    for path in sorted(files):
+        pieces = path.split("/")
+        if (len(pieces) != 4 or pieces[0] != "mcp" or pieces[1] not in writers
+                or pieces[3] != "capture.json" or inspected.get(path) == files[path]):
+            continue
+        data = json.loads(raw.read(path, raw_sha))
+        if data.get("kind") == "forget":
+            if data.get("writer") != pieces[1]:
+                raise ValueError(f"capture attribution mismatch: {path}")
+            request_id = "/".join(pieces[:-1])
+            if data.get("evidence_id") != request_id:
+                raise ValueError("invalid forget request identity")
+            if request_id not in known:
+                entry = checked_request(data.get("payload"))
+                entries.append({"id": request_id, "raw_sha": raw_sha, **entry})
+                known.add(request_id)
+        inspected[path] = files[path]
+
+
+EPISODE = re.compile(r"(?im)^(?:#{1,6}\s+)(?:[*_\x60\[]*)([CM]\d{1,5})(?!\w)")
+EPISODE_CONTEXT_CHARS = 1500
+
+FOOTER = re.compile(r"(?im)^#{1,2}\s+(?:knowledge connections|linked context|gaps|lacune)\b")
+CHAT_LINK = re.compile(r"https?://(?:chatgpt\.com|chat\.openai\.com)/c/([a-f0-9-]{15,64})\b", re.I)
+
+
+def evidence_units(raw, raw_sha, files, path):
+    """Expose typed episodes as units while preserving offsets into the original file."""
+    data = raw.read(path, raw_sha)
+    if path.startswith("mcp/"):
+        obj = json.loads(data)
+        if obj["kind"] == "forget":
+            return "", []
+        text = json.dumps(obj["payload"], ensure_ascii=False, sort_keys=True)
+        event_id = obj["evidence_id"]
+        parts = [(0, len(text), event_id, [event_id], None)]
+        who, when = obj.get("writer"), obj.get("created_at")
+    else:
+        text = data.decode("utf-8-sig")
+        manifest_path = str(PurePosixPath(path).with_name("manifest.json"))
+        meta = json.loads(raw.read(manifest_path, raw_sha)) if manifest_path in files else {}
+        aliases = raw_path_aliases(path) | {PurePosixPath(path).name}
+        docs = [item for item in meta.get("documents", []) if item.get("path") in aliases]
+        if len(docs) > 1:
+            raise ValueError(f"duplicate manifest entry for {path}")
+        doc = docs[0] if docs else {}
+        logical_path = legacy_raw_path(path)
+        event_id = doc.get("evidence_id", logical_path)
+        export_id = meta.get("export_id")
+        who = logical_path.split("/")[1]
+        # extracted_at records when the extractor observed a document, not when
+        # any event described in it occurred. Older manifests stored it on the batch.
+        metadata = doc.get("metadata")
+        when = metadata.get("extracted_at") if isinstance(metadata, dict) else None
+        if not isinstance(when, str) or not when.strip():
+            when = meta.get("extracted_at")
+        if not isinstance(when, str) or not when.strip():
+            when = None
+        marks = list(EPISODE.finditer(text)) if export_id else []
+        if not marks:
+            parts = [(0, len(text), event_id, [event_id, *doc.get("evidence_ids", [])], None)]
+        else:
+            parts = []
+            if marks[0].start():
+                parts.append((0, marks[0].start(), event_id, [event_id], None))
+            for i, marker in enumerate(marks):
+                end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+                footer = FOOTER.search(text, marker.end(), end)
+                section_end = footer.start() if footer else end
+                local_id = marker.group(1).upper()
+                qualified = f"{export_id}#{local_id}"
+                parts.append((marker.start(), section_end, qualified, [qualified, event_id], local_id))
+                if footer:
+                    # Cross-links may restate any episode mentioned in this section.
+                    linked = {f"{export_id}#{x.upper()}" for x in
+                              re.findall(r"\b([CM]\d{1,5})\b", text[section_end:end], re.I)}
+                    parts.append((section_end, end, event_id, sorted({event_id, *linked}), None))
+    result = []
+    for start, end, eid, ids, local_id in parts:
+        if not isinstance(eid, str) or not all(isinstance(item, str) for item in ids):
+            raise ValueError("invalid evidence identifiers")
+        content = text[start:end]
+        fingerprint_text = content
+        if local_id:
+            # An exporter can number exactly the same episode differently in an
+            # overlapping batch. Normalize only the record label, never its facts.
+            fingerprint_text = EPISODE.sub("## Episode", content, count=1)
+        fp = "content-" + digest(" ".join(fingerprint_text.split()))
+        thread_ids = set(CHAT_LINK.findall(content)) if local_id else set()
+        origins = ["chat-" + digest(next(iter(thread_ids)).lower())] if len(thread_ids) == 1 else []
+        record = {"evidence_id": eid, "evidence_ids": sorted(set(ids)),
+                  "path": path, "sha": raw_sha, "author": who, "observed_at": when,
+                  "origin_ids": origins, "fingerprint": fp}
+        result.append((start, end, record))
+    return text, result
+
+
+def evidence_cursor(files, path, done):
+    """Match the current evidence and manifest blobs to the durable text offset."""
+    manifest_path = str(PurePosixPath(path).with_name("manifest.json"))
+    version = files[path] + ":" + files.get(manifest_path, "")
+    logical_path = legacy_raw_path(path)
+    previous = done.get(logical_path, {})
+    offset = previous.get("offset", 0) if previous.get("version") == version else 0
+    return logical_path, version, offset
+
+
+def scheduled_batch_size(files, state):
+    """Use the larger measured batch only for a queue of pending MCP captures."""
+    completed = state.get("processed", {})
+    captures = 0
+    for path in raw_paths(files):
+        if evidence_cursor(files, path, completed)[2] == -1:
+            continue
+        if path.startswith("extractors/"):
+            return 4
+        captures += 1
+    return 8 if captures >= 8 else 4
+
+
+def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
+    done = state.setdefault("processed", {})
+    seen = set(state.setdefault("seen_content", []))
+    excluded = set().union(*(set(entry["evidence_ids"]) for entry in entries)) if entries else set()
+    rows = []
+    # Keep fragments from one channel together for context. Give the other channel
+    # first choice on the next committed pass, even if a large file is unfinished.
+    preferred = state.get("next_evidence_channel", "mcp")
+    paths = raw_paths(files)
+    paths.sort(key=lambda path: not path.startswith(preferred + "/"))
+    for path in paths:
+        logical_path, version, offset = evidence_cursor(files, path, done)
+        if offset == -1:
+            continue
+        text, parts = evidence_units(raw, sha, files, path)
+        for start, stop, source in parts:
+            if stop <= offset:
+                continue
+            keys = {*raw_path_aliases(path), source["fingerprint"], *source["evidence_ids"], *source["origin_ids"]}
+            # Distinct captures from different actors may use identical words.
+            # Collapse exact repeats within one actor/extractor, preserve attribution.
+            corpus_key = digest(str(source["author"]) + "\n" + source["fingerprint"])
+            if keys & excluded or corpus_key in seen:
+                offset = stop
+                continue
+            offset = max(offset, start)
+            while offset < stop and len(rows) < limit:
+                end = min(offset + chunk_size, stop)
+                key = "src-" + digest(f"{sha}:{path}:{offset}:{end}")[:20]
+                first = text.count("\n", 0, offset) + 1
+                last = first + text.count("\n", offset, end)
+                resource = f"https://github.com/{raw.repo}/blob/{sha}/{quote(path)}#L{first}-L{last}"
+                if path.endswith(".json"):
+                    resource = resource.split("#")[0]
+                record = {**source, "id": key, "resource": resource, "span": [offset, end]}
+                row = {"source": record, "text": text[offset:end]}
+                # Context never crosses the current evidence unit (which has
+                # already passed the forgetting and deduplication checks).
+                # The citation and durable cursor still refer only to the chunk.
+                if offset > start:
+                    row["context_before"] = text[max(start, offset - EPISODE_CONTEXT_CHARS):offset]
+                if end < stop:
+                    row["context_after"] = text[end:min(stop, end + EPISODE_CONTEXT_CHARS)]
+                rows.append(row)
+                offset = end
+            if offset >= stop:
+                seen.add(corpus_key)
+            if len(rows) == limit:
+                break
+        done[logical_path] = {"version": version, "offset": -1 if offset >= len(text) else offset}
+        if len(rows) == limit:
+            break
+    if rows:
+        first_path = rows[0]["source"]["path"]
+        state["next_evidence_channel"] = "extractors" if first_path.startswith("mcp/") else "mcp"
+    state["seen_content"] = sorted(seen)
+    return rows
+
+
+def normalized_words(text):
+    # Ignore invisible formatting and normalize compatibility characters in
+    # retrieval only. Preserve original source text and canonical page titles.
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+    return re.findall(r"\w+", normalized)
+
+
+def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit, blocked=False,
+                  requested_paths=(), candidate_lookup=None):
+    """Combine topical matches and a rotating sweep, including no-ingest runs."""
+    from .dreamer_policy import NAV, TODO_INDEX
+
+    paths = sorted(set(pages) - {NAV, TODO_INDEX})
+    if not paths:
+        return [], set(), {}
+    cursor = state.get("cursor", "")
+    split = next((i for i, p in enumerate(paths) if p > cursor), 0)
+    rotated = paths[split:] + paths[:split]
+    # Half of every window rotates so a busy topic cannot starve quiet pages.
+    sweep = rotated[:max(1, max_pages // 2)]
+    state["cursor"] = sweep[-1]
+    # The optional lookup sees only the current, already filtered page set.
+    candidates = candidate_lookup(sweep) if candidate_lookup is not None else []
+    semantic_rank = {path: rank for rank, path in enumerate(dict.fromkeys(candidates)) if path in pages}
+    episode_words = [normalized_words(" ".join(
+        row.get(field, "") for field in ("context_before", "text", "context_after")))
+        for row in evidence_rows]
+    words = {word for episode in episode_words for word in episode if len(word) >= 4}
+    phrases = [" " + " ".join(episode) + " " for episode in episode_words]
+    ids = {ref for row in evidence_rows for ref in row["source"]["evidence_ids"]}
+
+    def rank(path):
+        meta, body = pages[path]
+        title = normalized_words(str(meta.get("title") or ""))
+        title_terms = {word for word in title if len(word) >= 4}
+        terms = {word for word in normalized_words(path + " " + body[:900]) if len(word) >= 4}
+        phrase = " " + " ".join(title) + " "
+        exact = bool(title) and (len(title) > 1 or len(title[0]) >= 4) and any(
+            phrase in episode for episode in phrases)
+        # A likely canonical title is a retrieval candidate, never a merge
+        # decision. Keep the existing rotation and evidence-origin priority.
+        return (-bool(references(meta) & ids), -int(exact),
+                path not in semantic_rank, semantic_rank.get(path, 0),
+                -len(title_terms & words), -len(terms & words), path)
+
+    # After validation rejected an edit to an existing page outside the window,
+    # give the next proposal its full body when it fits. Keep the rotating sweep.
+    preferred = [p for p in dict.fromkeys(requested_paths)
+                 if p in pages and p not in {NAV, TODO_INDEX} and p not in sweep and len(pages[p][1]) <= body_limit]
+    selected = sweep + preferred[:max_pages - len(sweep)]
+    selected += sorted(set(paths) - set(selected), key=rank)[:max_pages - len(selected)]
+    rows, editable, sources = [], set(), {}
+    for path in selected:
+        meta, body = pages[path]
+        pid = page_id(path, meta)
+        complete = len(body) <= body_limit
+        if complete:
+            editable.add(path)
+        # Historical patches may contain actively forgotten text. Current content
+        # and commit attribution still provide context after a forget command.
+        history = wiki.history(path, limit=3, sha=sha)
+        hist = [{k: item.get(k) for k in ("sha", "author", "committer", "verified", "date")}
+                for item in history]
+        if not blocked:
+            for dest, old in zip(hist, history):
+                dest["patch"] = (old.get("patch") or "")[:900]
+        key = "wiki-" + digest(f"{sha}:{path}")[:20]
+        sources[key] = {"id": key, "resource": f"https://github.com/{wiki.repo}/blob/{sha}/{quote(path)}",
+                        "path": path, "sha": sha, "wiki_page_id": pid}
+        for item in meta.get("sources", []):
+            if isinstance(item, dict) and KEY.fullmatch(str(item.get("id", ""))) and item.get("resource"):
+                sources[item["id"]] = item
+        row = {"id": pid, "title": meta.get("title"), "path": path, "editable": complete,
+               "source_key": key, "sources": meta.get("sources", []),
+               "depends_on": meta.get("depends_on", []),
+               "body": body[:body_limit], "history": hist,
+               "classification": page_classification(meta),
+               "classification_reviewed": "classification" in meta,
+               "classification_owner_managed": classification_owner_managed(meta)}
+        if path in semantic_rank:
+            row["retrieval_hint"] = "vector candidate, not confirmed identity or a duplicate"
+        if meta.get("type") == "todo":
+            row.update(status=meta.get("status"), status_date=meta.get("status_date"))
+        rows.append(row)
+    return rows, editable, sources
