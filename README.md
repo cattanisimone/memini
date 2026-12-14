@@ -2,7 +2,7 @@
 
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
 
-[Architecture](#architecture) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
+[Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
 
 ## A decision you can trace
 
@@ -48,17 +48,37 @@ The optional Ideator compares related Wiki pages and proposes a next step. For A
 
 </details>
 
+<details>
+<summary><strong>Follow a proposal from the index to human review</strong></summary>
+
+The Ideator reads related pages. The Ideas API records reviews in a private Git store. Only acceptance adds an opportunity to Raw. Both the control room and authorized MCP clients use the same review history.
+
+</details>
+
 [Explore Ideas and configure the review workflow](docs/ideas.md)
 
 ## Architecture
 
-Follow the arrows from **Raw** on the right. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
+Start with the collectors. They write new evidence to **Raw**. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
 
 [![Components view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
 
-The **MCP gateway** on the left gives assistants two ways to read. `search` returns ranked passages with a Wiki commit SHA and file path. `fetch` uses that pair to read a specific revision directly from Git, even when the search index is offline.
+Open **Architecture** in the control room. **Components** shows how evidence, search, ideas and monitoring connect. **Deployment** places the same components on their hosts. Select any row to inspect that component and follow its connections. The screenshots use a sample installation with optional collectors and synthetic status data.
 
-[Open the full-size view](docs/screenshots/components.png) · [See where each component runs](docs/deployment.md#reference-topology)
+[See where each component runs](docs/deployment.md#reference-topology) · [Track Cloud usage and retrieval quality](docs/monitoring.md#cloud-and-quality)
+
+## Retrieval
+
+Ask **“Perché la boa campiona all’alba?”** The relevant field note is in English. Hybrid search combines word matches with multilingual E5 vectors. Each result identifies the Wiki revision you can cite. Check the reported search mode when the encoder is unavailable.
+
+| Question | Tool | What to check |
+| --- | --- | --- |
+| Which page explains the schedule? | `search` | Best passage per page, effective date filters and the ranking mode used |
+| What does the source say? | `fetch` | Read the matching section and its evidence or the full revision from Git |
+| What else is linked? | `context` | Follow one hop to related pages at the indexed revision |
+| What changed since last time? | `changes` | Inspect net file changes since a known commit and restart if the cursor is invalid |
+
+Try the [100-question benchmark](benchmarks/README.md) in English, Italian, Spanish and Portuguese. See [MCP examples and permissions](mcp/README.md#retrieval-contract) for the read tools, capture and optional integrations.
 
 <details>
 <summary><strong>How Memini handles stale results and forgotten evidence</strong></summary>
@@ -97,7 +117,7 @@ Start with the [deployment guide](docs/deployment.md) for the deployment view, a
 
 | Goal | Guide |
 | --- | --- |
-| Keep capture and search available while the worker sleeps | [Supabase Edge Function and PostgreSQL](docs/supabase.md) · manual recipe |
+| Keep capture and search available while the worker sleeps | [Supabase gateway and index](docs/supabase.md) · [Optional Edge E5](docs/supabase.md#optional-edge-e5) |
 | Serve MCP and the index from a Mac | [Local bootstrap with Keycloak and Docker Compose](deploy/local/README.md) |
 | Use an existing model subscription | [Local Codex login, Claude quota fallback and job scheduling](docs/workers.md) |
 | Inspect the graph, runs and usage | [Control room, local receipts and optional Grafana Cloud](docs/monitoring.md) |
@@ -109,6 +129,10 @@ Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is r
 ## Project status
 
 Memini is a personal project shared for technical review. See the [development notes](docs/development.md) for checks and limitations. The name comes from the Latin *meminī*, “I remember.”
+
+## Design influences
+
+[Basic Memory](https://github.com/basicmachines-co/basic-memory) inspired the way Memini [reads individual sections](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/src/basic_memory/mcp/tools/read.py), [follows links for context](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/src/basic_memory/mcp/tools/context.py) and [revisits changes](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/src/basic_memory/mcp/tools/changes.py). Its [semantic quality tests](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/test-int/semantic/test_semantic_quality.py) also informed the retrieval benchmark. Memini implements these ideas against Git revisions, a forgetting ledger and a PostgreSQL index. Basic Memory is not required to run Memini.
 
 ## License
 

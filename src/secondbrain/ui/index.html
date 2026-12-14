@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/png" href="/assets/second-brain-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="application-name" content="Memini">
+<meta name="apple-mobile-web-app-title" content="Memini">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101a28">
 <title>Memini · Control room</title>
 <style>
 .brand-icon-wrap{display:inline-grid;flex:none;place-items:center;width:34px;height:34px}
@@ -102,7 +111,7 @@ table{border-collapse:collapse}
 .arch-canvas{min-width:var(--diagram-min)}
 
 .arch-graph { width:min(100%,var(--arch-max-width)); height:auto; display:block; margin-inline:auto; font-family:var(--sans) }
-.arch-legend { gap:5px 16px; color:var(--muted); font-size:11px; padding:6px 0; border-top:1px solid var(--line) }
+.arch-legend { gap:5px 16px; color:var(--muted); font-size:11px; padding:6px 0 }
 .arch-legend-group { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px }
 .arch-legend-group strong { color:var(--ink); font-weight:600 }
 .arch-legend-item { display:inline-flex; align-items:center; gap:6px }
@@ -120,7 +129,7 @@ table{border-collapse:collapse}
 .arch-node-box { fill:var(--paper); stroke:var(--line) }
 .arch-node:hover .arch-node-box,.arch-node:focus-visible .arch-node-box,.arch-node[aria-pressed=true] .arch-node-box { stroke:var(--c1); stroke-width:1.8 }
 .arch-node:focus-visible .arch-node-box,.arch-node[aria-pressed=true] .arch-node-box { fill:var(--sel) }
-.arch-store .arch-node-box { stroke:var(--a-git) }
+
 .arch-db-bg { fill:var(--soft) }
 .arch-db-icon { fill:none; stroke:var(--c1); stroke-width:1.4; stroke-linejoin:round }
 .arch-node-icon { fill:none; stroke:var(--muted); stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round }
@@ -131,6 +140,27 @@ table{border-collapse:collapse}
 .arch-dot.ok { --status-color:var(--ok) }
 .arch-dot.warn { --status-color:var(--warn) }
 .arch-dot.fail { --status-color:var(--danger) }
+.arch-panel-frame{fill:var(--soft);stroke:color-mix(in srgb,var(--muted) 32%,var(--paper))}
+.arch-panel-title{fill:var(--muted);font:600 12px var(--mono);letter-spacing:.055em;text-transform:uppercase}
+.arch-bridge{fill:none;stroke:var(--paper);stroke-width:6;stroke-linejoin:round}
+.arch-panel:has(.arch-node:hover,.arch-node:focus-visible) .arch-panel-frame{stroke:var(--c1)}
+.arch-node-box{stroke:transparent;rx:3}
+.arch-node:hover .arch-node-box{fill:var(--soft)}
+.arch-node:hover .arch-node-title{text-decoration:underline}
+.arch-node-title{font-size:14.5px}
+.arch-node-subtitle{font-size:13px}
+.arch-zone-name{font-size:13px;fill:var(--ink)}
+.arch-edge-label{font-size:13px;font-weight:500;pointer-events:none}
+.arch-zone{fill:color-mix(in srgb,var(--c1) 3%,var(--paper))}
+.arch-node-icon{pointer-events:none}
+.arch-panel .arch-node text,.arch-panel .arch-dot{pointer-events:none}
+.arch-legend{font-size:12px;margin:2px 0 5px}
+.arch-peers{display:flex;flex-direction:column;align-items:stretch;margin-top:18px}
+.arch-peers button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13px}
+.arch-peers button span{color:var(--muted)}
+.arch-peers button:hover{color:var(--c1)}
+.arch-peers h3{margin:0 0 8px;font-size:13px}
+
 .arch-inspector { position:fixed; inset:0 0 0 auto; width:min(max(50vw,560px),100vw); box-shadow:-12px 0 35px #0002; min-width:0; height:100dvh; box-sizing:border-box; z-index:20; padding:0 16px 18px; border-left:1px solid var(--line); background:var(--paper); overflow-y:auto; overscroll-behavior:contain }
 .arch-inspector[hidden]{display:none}
 .arch-inspector>header{position:sticky;top:0;background:var(--paper);z-index:1;padding:18px 0 12px;border-bottom:1px solid var(--line)}
@@ -276,6 +306,35 @@ table{border-collapse:collapse}
 .dm p,.dm small,.dm-kpi span{color:var(--muted);font-size:12px;line-height:1.55;margin:0}.dm p{margin-top:7px}.dm .dm-warning{margin:0;color:var(--warn)}
 .dm-heading,.dm-actions,.dm-row,.dm-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .dm-heading,.dm-row{justify-content:space-between}.dm .dm-actions{gap:12px}.dm select{font:inherit;font-size:13px;background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:0;padding:8px 10px;max-width:100%}
+.cloud-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(min-width:1480px){.cloud-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.cloud-cards{grid-template-columns:1fr}}
+.cloud-detail{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cloud-detail.dm-mini{border-bottom:1px solid var(--line);margin:0 0 12px}
+.cloud-detail dl{margin:4px 0 6px;font-size:13px}
+.cloud-detail dl div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0}
+.cloud-detail dl div+div{border-top:1px solid var(--line)}
+.cloud-detail dd{margin:0;font-weight:600;white-space:nowrap}
+.cloud-detail small:first-of-type{margin-top:auto}
+.quality .q-bar{display:flex;align-items:center;justify-content:flex-end;gap:12px;font-variant-numeric:tabular-nums}
+.quality .q-bar .dm-track{width:clamp(54px,8vw,140px)}
+.quality .q-bar .dm-track i{display:block;background:var(--volume)}
+.quality tr:first-child .q-bar .dm-track i{background:var(--measure)}
+.quality .dm-panel h2{margin-bottom:8px}
+.quality .dm-panel .dm-row{gap:4px 12px}
+@media(max-width:760px){.quality .q-bar .dm-track{display:none}}
+.cloud-split{display:flex;height:12px;margin:16px 0}
+.cloud-storage .dm-legend span:before{background:var(--key)}
+.cloud-storage .dm-legend b{color:var(--ink);margin-left:4px}
+.cloud-chart .dm-plot{height:130px;margin-left:68px}
+.cloud-chart .dm-bar{cursor:crosshair}
+.cloud-chart .dm-bar:focus-visible{outline:2px solid var(--measure)}
+.quota-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:22px;margin:18px 0 12px}
+.quota-grid article{display:grid;align-content:start;gap:7px;min-width:0}
+.quota-grid .dm-row{gap:4px 8px;font-size:13px}.quota-grid strong{font-size:20px;letter-spacing:-.03em}
+.quota-grid .dm-track{position:relative}.quota-grid .dm-track:after{content:'';position:absolute;inset:0;background:linear-gradient(to right,transparent 70%,var(--ink) 70% calc(70% + 1px),transparent calc(70% + 1px) 90%,var(--ink) 90% calc(90% + 1px),transparent calc(90% + 1px));opacity:.6}
+.quota-grid .dm-track.warn i{background:var(--warn)}.quota-grid .dm-track.fail i{background:var(--danger)}
+.dm-issue .dm-badge{max-width:100%;overflow-wrap:anywhere}
 .dm-panel{background:var(--paper);border:1px solid var(--line);border-radius:0;padding:20px;min-width:0}
 .dm-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:15px 0}.dm-kpi>div{display:grid;gap:3px;padding:0 16px;align-content:start}.dm-kpi>div+div{border-left:1px solid var(--line)}.dm-kpi span{font-size:13px;font-weight:520}.dm-kpi strong{font-size:clamp(23px,2.1vw,33px);letter-spacing:-.04em;font-weight:625;overflow-wrap:anywhere}
 .dm .accent,.dm .dm-link{color:var(--measure)}.dm .pass{color:var(--ok)}.dm .setup{color:var(--warn)}.dm .danger,.dm .fail{color:var(--danger)}
@@ -532,6 +591,62 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 .raw-view .dm-kpi strong{font-size:23px}
 @container(max-width:445px){.raw-heat{font-size:10px;gap:2px;grid-template-columns:70px repeat(7,minmax(0,1fr)) 40px}.raw-heat .src{font-size:11px}}
 @media(max-width:900px){.raw-queue{grid-template-columns:1.3fr repeat(4,1fr)}.raw-queue>:nth-child(2),.raw-queue>:nth-child(3){display:none}}
+
+/* Phones use the same routes, data and inspectors as the desktop shell. */
+@media (max-width:760px), (pointer:coarse) and (max-width:960px) and (orientation:landscape){
+ .workspace-shell{flex-direction:column}
+ .workspace-shell main.workspace-main{width:100%;height:auto;min-height:0;flex:1 1 0;padding:0 12px 18px}
+ .workspace-shell main.atlas-main{padding:0 8px 6px!important}
+ .workspace-main>header,.expanded .phone-top,.expanded .graph-toolbar,.graph-title h1{display:none!important}
+ .phone-top{display:flex;align-items:center;gap:6px;flex:none;border-bottom:1px solid var(--line);font-size:15px;font-weight:500}
+ .phone-top button,.phone-nav .rail-toggle{display:grid;place-items:center;min-width:44px;height:46px;color:var(--ink)}
+ .phone-top small{display:block;color:var(--muted);font-size:11px;font-weight:400}
+ .phone-top button:last-child{margin-left:auto;font-size:13px;padding:0 12px}
+ .phone-nav{width:min(310px,86vw);height:100dvh;max-height:none;max-width:none;margin:0;padding:0;border:0;background:var(--rail);color:var(--ink)}
+ .phone-nav::backdrop{background:#0b152455}
+ .phone-nav .workspace-rail{overflow-y:auto;width:100%;height:100%;gap:12px}
+ .phone-nav .workspace-rail>*{flex-shrink:0}
+ .phone-nav .workspace-rail .nav-i{min-height:44px!important;font-size:15px}
+ .phone-nav .dm-subnav a.nav-i{font-size:14px}
+ .phone-nav .rail-toggle{margin-left:auto}
+ .workspace-shell :is(input:not([type=checkbox]),textarea,select),.graph-search-row input[type=search]{font-size:16px!important}
+ .graph-title{margin-top:7px;grid-template-columns:minmax(0,1fr)}
+ .graph-search-row>label,.graph-config-row :is(.ctl,.btn){height:42px}
+ .graph-config-row{display:none;max-height:42dvh;overflow:auto;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+ .phone-settings .graph-config-row{display:grid}
+ .graph-config-row .ctl{min-width:0;justify-content:space-between}
+ .graph-config-row select{min-width:0;max-width:65%}
+ .atlas-board{flex:1 1 0;min-height:136px}
+ .atlas-tools button,.map-inspect.btn{min-width:42px;height:42px}
+ .atlas-hint,.relational-status{bottom:56px}
+ .workspace-shell .atlas-inspector,.workspace-shell .arch-inspector{width:100%;max-width:100%;overflow-wrap:anywhere}
+ .workspace-shell .btn,.workspace-shell .seg button,.idea-page .ir-btn{min-height:40px}
+ .arch-page .title-row{margin:10px 0;gap:10px}
+ .arch-actions{width:100%;gap:6px}
+ .arch-actions .seg:first-child{margin-right:auto}
+ .arch-actions [aria-label="Reading direction"]{order:3}
+ .arch-actions .btn{padding-inline:8px}
+ .arch-canvas{min-width:0;overflow:auto}
+ .arch-graph{min-width:var(--diagram-min)}
+ .phone-group h2{margin:18px 0 4px;font-size:11px;font-weight:500}
+ .phone-group button{display:flex;align-items:center;gap:8px;width:100%;padding:11px 2px;border-top:1px solid var(--line);text-align:left;color:var(--ink);font-size:14px}
+ .phone-group button span:first-child{flex:1}
+ .phone-group small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+ .phone-group button>small{max-width:42%}
+ .phone-group button span:last-child{font-size:20px;color:var(--muted)}
+ .dm,.dm-mini{overflow-wrap:anywhere}
+ .dm .dm-actions{gap:7px}
+ .dm .dm-panel:not(.dm-table){padding:12px}
+ .dm .dm-kpi>div{padding-inline:9px;min-width:0}
+ .dm-kpi strong{font-size:21px}
+ .raw-queue{gap:4px;font-size:11px}
+ .workspace-main:has(.idea-page){overflow:auto}
+ .idea-page{height:auto;min-height:100%}
+ .idea-page .title-row{margin:10px 0;gap:8px}
+ .ir-grid,.ir-stack,.ir-scroll{flex:auto;overflow:visible}
+ .ir-bar,.ir-foot{padding-left:0;flex-wrap:wrap}
+ .ir-reading .ir-bar{position:sticky;top:0;z-index:2;background:var(--paper)}
+}
 </style>
 </head>
 <body>
@@ -556,7 +671,34 @@ const S = { view: 'graph', sel: '', mode: 'atlas', colorBy: 'class:domain', size
 let railPreference=null;
 try{const saved=localStorage.getItem('secondbrain-rail-collapsed');if(saved!==null)railPreference=saved==='true';}catch{}
 const railMedia=matchMedia('(max-width:980px)');
-const railCollapsed=()=>railPreference??railMedia.matches;
+const phoneMedia=matchMedia('(max-width:760px), (pointer:coarse) and (max-width:960px) and (orientation:landscape)');
+let phoneControls=false, phoneDiagram=false;
+function phoneHeader(){
+  return `<div class="phone-top">
+    <button class="hov" aria-label="Open menu" aria-haspopup="dialog" ${act('phoneMenu')}><svg class="g" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+    <img width="30" height="30" src="/apple-touch-icon.png" alt="">
+    <span>Memini${S.view==='graph'?'<small>Knowledge graph</small>':''}</span>
+    ${S.view==='graph'?`<button class="hov" aria-expanded="${phoneControls}" ${act('phoneSettings')}>Map settings</button>`:''}
+  </div><dialog class="phone-nav" aria-label="Navigation">${sidebar()}</dialog>`;
+}
+function phoneNodes(layout){
+  const groups=new Map();
+  for(const p of Object.values(layout.panels)){
+    const zone=layout.zones.find(z=>p.x>z.left&&p.x<z.left+z.w&&p.y>z.top&&p.y<z.top+z.h);
+    const title=zone?.name||p.name;
+    if(!groups.has(title))groups.set(title,title==='Mac worker'?['mac']:[]);
+    groups.get(title).push(...p.ids);
+  }
+  return [...groups].map(([title,ids])=>
+    `<section class="phone-group"><h2 class="cap">${esc(title)}</h2>${ids.map(id=>{
+      const [name,subtitle]=ARCH_NODES[id], primary=monitored(id)?archNodeSignals(id)[0]:null;
+      return `<button class="hov" ${act('archInspect',id)}><span>${esc(name)}<small>${esc(subtitle)}</small></span>
+        ${monitored(id)?`<small>${archDot(primary?.tone||'off')} ${esc(primary?.state||'Unobserved')}</small>`:''}
+        <span aria-hidden="true">›</span></button>`;
+    }).join('')}</section>`
+  ).join('');
+}
+const railCollapsed=()=>!phoneMedia.matches&&(railPreference??railMedia.matches);
 let N = [], E = [], byId = Object.create(null), lastAtlasTarget = null;
 let graph = null, health = null, runData = null;
 const emptyClusters = { groups: [], byPath: new Map(), eligible: 0 };
@@ -791,7 +933,7 @@ const ICON = {
   architecture:'<path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
   runs:'<rect x="2" y="3" width="20" height="17" rx="3"/><path d="M2 12h5l2.7-5.2L14 16l2.5-4H22"/>'
 };
-const VIEW_TITLE = { raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', graph: 'Knowledge graph', architecture: 'Architecture', runs: 'Monitoring' };
+const VIEW_TITLE = { raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge graph', architecture: 'Architecture', runs: 'Monitoring' };
 
 function sidebar() {
   const navItem = (v, extra = '') => `<a class="nav-i" title="${esc(VIEW_TITLE[v])}" href="#${v === 'runs' ? 'monitoring' : v}"${S.view === v ? ' aria-current="page"' : ''}><svg class="g" viewBox="0 0 24 24" style="width:16px;height:16px" aria-hidden="true">${ICON[v]}</svg><span class="rail-label" style="flex:1">${esc(VIEW_TITLE[v])}</span>${extra ? `<span class="rail-status">${extra}</span>` : ''}</a>`;
@@ -800,7 +942,7 @@ function sidebar() {
   const worker = runData?.worker;
   const workerMark = worker === 'Running' ? '<span class="rail-active" role="status" title="Running" aria-label="Running"></span>' : '';
   const dark = document.documentElement.classList.contains('dark');
-  const collapsed=railCollapsed(),toggleLabel=collapsed?'Expand sidebar':'Collapse sidebar';
+  const collapsed=railCollapsed(),toggleLabel=phoneMedia.matches?'Close menu':collapsed?'Expand sidebar':'Collapse sidebar';
   return `<aside class="workspace-rail" aria-label="Workspace menu">
   <div class="rail-brand"><a href="#graph" aria-label="Memini" style="display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;letter-spacing:-.015em;padding:0 3px">
     <span class="brand-icon-wrap"><img class="brand-icon" src="/assets/second-brain-icon.png" alt="" width="34" height="34"></span><span class="rail-label">Memini</span></a>
@@ -809,7 +951,7 @@ function sidebar() {
   <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">
     <div class="cap" style="padding:0 10px 6px">Workspace</div>
     ${navItem('graph')}${navItem('ideas')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
-    <div class="dm-subnav">${['raw','costs','health'].map(k=>'<a class="nav-i" href="#monitoring/'+k+'" title="'+VIEW_TITLE[k]+'" aria-label="'+VIEW_TITLE[k]+'" '+(S.view===k?'aria-current="page"':'')+'><span>'+VIEW_TITLE[k]+'</span></a>').join('')}</div>
+    <div class="dm-subnav">${['raw','cloud','costs','quality','health'].map(k=>'<a class="nav-i" href="#monitoring/'+k+'" title="'+VIEW_TITLE[k]+'" aria-label="'+VIEW_TITLE[k]+'" '+(S.view===k?'aria-current="page"':'')+'><span>'+VIEW_TITLE[k]+'</span></a>').join('')}</div>
   </nav>
   <div class="rail-footer" style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:12px 6px 0;border-top:1px solid var(--line)">
     <div class="mono rail-note" style="display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);white-space:nowrap"><i class="st st-off"></i>Private control room</div>
@@ -822,9 +964,10 @@ function sidebar() {
 }
 function topbar() {
   if(S.view==='ideas')return '';
-  if(S.view==='raw'){
-    const at=health?.rawMonitor?.at;
-    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b>Raw</b></span><span>'+(at?'Git snapshot · '+dTime(at)+' Rome':'Waiting for Git snapshot')+'</span></header>';
+  if(['raw','cloud','quality'].includes(S.view)){
+    const cloud=S.view==='cloud',quality=S.view==='quality',source=quality?'Benchmark':cloud?'Supabase':'Git';
+    const at=quality?health?.quality?.[0]?.at:cloud?Math.max(0,...(health?.supabase?.metrics||[]).map(m=>m.at)):health?.rawMonitor?.at;
+    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b>'+VIEW_TITLE[S.view]+'</b></span><span>'+(at?source+' snapshot · '+dTime(at)+' Rome':'Waiting for '+source+' snapshot')+'</span></header>';
   }
   if(S.view==='costs'||S.view==='health'){
     const m=runData?.monitor;
@@ -948,6 +1091,7 @@ function graphView() {
         <div class="graph-legend">
           <details><summary>Legend<span class="legend-more"></span></summary>
         ${graph?.classification_coverage ? `<div class="cluster-info" aria-label="Classification coverage" title="Visible non-index pages; reviewed means the current classification matches the Dreamer publication digest.">Classification: ${graph.classification_coverage.tagged} / ${graph.classification_coverage.eligible} tagged · ${graph.classification_coverage.agent_reviewed} reviewed by Dreamer · ${graph.classification_coverage.pending} pending${graph.classification_coverage.owner_managed?' · '+graph.classification_coverage.owner_managed+' owner-managed':''}${graph.classification_coverage.invalid?' · '+graph.classification_coverage.invalid+' invalid':''}</div>` : ''}
+          ${graph?.nodes?.some(n=>n.review?.length) ? `<div class="cluster-info" aria-label="Review candidates">Review · ${graph.nodes.filter(n=>n.review?.length).length} pages. Check links, dates, types, sources or repeated titles in page details.</div>` : ''}
           </details>
           <div class="legend-strip">
             ${groupingInfo}
@@ -1021,6 +1165,7 @@ function nodeInspector(S0) {
       <div class="cap" style="margin-bottom:8px">Provenance</div>
       <div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 10px;font-size:11.5px">${facts.map(([k, v]) => `<span style="color:var(--muted)">${k}</span><code style="font-size:11px;overflow-wrap:anywhere">${esc(v)}</code>`).join('')}</div>
       ${author}
+      ${S0.review?.length ? `<div class="cluster-info">Review · ${S0.review.map(flag=>esc(({check_citation:"Verify direct source",check_dates:"Check effective dates",same_title:"Compare matching titles",check_type:"Review page type",unresolved_link:"Check unresolved link"})[flag]||flag)).join(' · ')}</div>` : ''}
       ${classifications.length ? `<div style="margin-top:12px"><div class="cap" style="margin-bottom:6px">Classification</div>${classifications.map(([dim,paths])=>`<div style="font-size:11.5px;margin-bottom:4px"><b>${esc(classLabel(dim))}:</b> ${paths.map((path,i)=>`<span style="font-weight:${i===0?600:400}">${esc(classPathLabel(path))}</span>`).join(' · ')}</div>`).join('')}</div>` : ''}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
         <button type="button" class="hov btn" ${act('src')} aria-expanded="${S.src}">${S.src ? 'Hide pinned reference' : 'Pinned reference'}</button>
@@ -1286,6 +1431,161 @@ function rawView(){
  ${dmLinks()}</div>`;
 }
 
+function quotaPanel(){
+ const q=health?.supabase;
+ const num=cloudCount,bytes=cloudBytes;
+ const cards=[['database','Database'],['functions','Edge invocations'],['traffic','Observed traffic']].map(([key,title])=>{
+   const m=cloudMetric(key);
+   if(!m)return `<article><b>${title}</b><small>Waiting for a sample</small></article>`;
+   const fmt=key==='functions'?num:bytes,pct=Number(m.percent);
+   const detail=key==='database'?`E5 uses ${bytes(q.model)} · ${bytes(Math.max(0,m.limit-m.value))} free`:
+     key==='functions'?`${num(q.invocations)} requests · ${num(q.e5)} for E5`:
+      `${bytes(q.http_bytes)} HTTP · ${bytes(q.index_bytes)} Indexer + Atlas reads`;
+   const warning=pct>=90?'Critical · ':pct>=70?'Warning · ':'';
+   return `<article><div class="dm-row"><b>${title}</b>${dBadge((m.stale?'Stale · ':'')+warning+pct+'%',m.tone==='fail'?'fail':m.tone==='warn'?'setup':'accent')}</div>
+     <div><strong>${fmt(m.value)}</strong> <small>/ ${fmt(m.limit)}</small></div>
+     <span class="dm-track ${m.tone==='ok'?'':m.tone==='fail'?'fail':'warn'}" aria-hidden="true"><i style="width:${Math.min(pct,100)}%"></i></span>
+     <small>${key==='database'?'Measured':'30-day projection'} · ${dTime(m.at)}<br>${detail}</small></article>`;
+ }).join('');
+ return `<section class="dm-panel quota" aria-label="Supabase capacity">
+  <div class="dm-row"><h2>Supabase · Free</h2><a class="dm-link" target="_blank" rel="noopener noreferrer" href="https://supabase.com/dashboard">Supabase dashboard ↗</a></div>
+  <div class="quota-grid">${cards}</div>
+  <small>Warning at 70% · Critical at 90% · Samples older than 12 hours are stale.</small>
+  ${q?.hours?`<p>Projected from ${num(q.hours)} observed hours over the last 30 days. Partial traffic includes recorded HTTP response sizes and measured Indexer and Atlas reads. Excludes ${num(q.unknown_size)} responses without sizes and other database clients. Check organization usage for billed totals.</p>`:''}</section>`;
+}
+const cloudBytes=n=>n==null?'—':n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?(n/1e3).toFixed(1)+' KB':n+' B';
+const cloudCount=n=>n==null?'—':n.toLocaleString('en-US');
+const cloudMetric=k=>health?.supabase?.metrics?.find(m=>m.key===k);
+function cloudComponent(id,drawer=false){
+ const q=health?.supabase,db=cloudMetric('database'),logs=cloudMetric('functions'),edge=q?.edge?.hours?q.edge:null;
+ const index=id==='index',showLogs=id!=='db',showDB=id==='db'||id==='encoder';
+ const shared=id==='api'||id==='capture';
+ if(!shared&&!['db','encoder','index','mcp'].includes(id))return '';
+ const component=shared?'mcp':id;
+ const items={
+   db:[['Search storage',cloudBytes(q?.searchBytes)],['Share of project database',dPct(q?.searchBytes==null?null:q.searchBytes/db?.value)],
+     ['Project database',cloudBytes(db?.value)],['Space remaining',cloudBytes(db?Math.max(0,db.limit-db.value):null)]],
+   encoder:[['E5 model storage',cloudBytes(db?q.model:null)],['Edge invocations',cloudCount(edge?.e5)],
+     ['Successful /embed',cloudCount(edge?.embeds)],['Mean /embed time',edge?.embed_timed?cloudCount(Math.round(edge.embed_ms/edge.embed_timed))+' ms':'—'],
+     ['Known response sizes',cloudBytes(edge?.e5_bytes)]],
+   mcp:[['Edge invocations',cloudCount(edge?.mcp)],['Server errors (5xx)',cloudCount(edge?.mcp_errors)],
+     ['Known response sizes',cloudBytes(edge?.mcp_bytes)]],
+   index:[['Indexer + Atlas reads',cloudBytes(logs?q.index_bytes:null)],
+     ['Share of measured traffic',dPct(logs?q.index_bytes/(q.http_bytes+q.index_bytes):null)]]
+ }[component];
+ const explain={
+   db:'Index storage excludes the E5 model. Both count towards the database limit.',
+   encoder:edge?.embed_timed?'Mean of '+cloudCount(edge.embed_timed)+' timed successes. Excludes probes.':'Timing requires a successful /embed with a recorded duration.',
+   mcp:shared?'Shared MCP gateway totals. This feature has no separate usage counter.':'Includes all routes on the gateway, including discovery and probes.',
+   index:'SQL payloads recorded by local jobs since metering began. Excludes protocol overhead.'
+ }[component];
+ const stamp=m=>dTime(m.at)+(m.stale?' (stale)':'');
+ const hours=index?q?.hours:edge?.hours;
+ const observations=[showDB&&(db?'Storage · '+stamp(db):'Storage pending'),
+   showLogs&&(logs&&hours?cloudCount(hours)+' observed hours through '+stamp(logs):'Waiting for usage samples')].filter(Boolean);
+ const title=shared?'Shared MCP gateway':'Supabase';
+ const heading=drawer?`<h2>Cloud · ${title}</h2><a class="dm-link" href="#monitoring/cloud">Open Cloud →</a>`:
+   `<h2>${esc(ARCH_NODES[id][0])}</h2><button class="dm-link" ${act('cloudInspect',id)}>Inspect →</button>`;
+ return `<section class="cloud-detail${drawer?' dm dm-mini':' dm-panel'}" aria-label="${drawer?'Cloud usage':esc(ARCH_NODES[id][0])}">
+   <div class="dm-row">${heading}</div><dl>${items.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+   <small>${esc(explain)}</small><small class="${(showDB&&db?.stale)||(showLogs&&logs?.stale)?'dm-warning':''}">${observations.join(' · ')} · Rome</small></section>`;
+}
+function cloudDetail(id){
+ if(id.startsWith('signal:quota-'))return '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/cloud">Open Cloud →</a></div>';
+ return cloudComponent(id==='signal:search'?'db':id.replace(/^signal:/,''),true);
+}
+function cloudStorage(){
+ const q=health?.supabase,m=cloudMetric('database'),t=q?.trend;
+ if(!m||q.searchBytes==null)return '';
+ const parts=[['Search index',q.searchBytes,'--c3'],['E5 model',q.model,'--measure'],
+   ['Other databases and tables',Math.max(0,m.value-q.model-q.searchBytes),'--baseline'],['Free',Math.max(0,m.limit-m.value),'--line']];
+ const rate=t?(t.bytesDay<0?'−':t.bytesDay>0?'+':'')+cloudBytes(Math.abs(t.bytesDay))+'/day':'';
+ const eta=m.stale?'Growth estimate paused while the sample is stale.':m.value>=m.limit?'Database limit reached.':
+   !t?'A growth estimate needs at least 8 daily readings spanning a week.':
+   rate+(t.daysLeft==null?' · No growth at the current trend':' · About '+cloudCount(t.daysLeft)+' days to the database limit at this rate');
+ return `<section class="dm-panel cloud-storage"><div class="dm-row"><h2>Database storage</h2><small>${esc(eta)}</small></div>
+   <div class="cloud-split" aria-hidden="true">${parts.map(([,n,color])=>`<i style="flex:${n};background:var(${color})"></i>`).join('')}</div>
+   <div class="dm-legend">${parts.map(([label,n,color])=>`<span style="--key:var(${color})">${label} <b>${cloudBytes(n)}</b></span>`).join('')}</div></section>`;
+}
+const cloudChart={metric:'functions',days:1};
+function cloudHistory(){
+ const q=health?.supabase,{metric,days}=cloudChart,db=metric==='database',hourly=days===1;
+ const options=[['functions','Edge invocations'],['traffic','Observed traffic'],['database','Database size']];
+ const fmt=metric==='functions'?cloudCount:cloudBytes;
+ const now=Date.now()/1000,hour=Math.floor(now/3600)*3600;
+ const keys=hourly?Array.from({length:24},(_,i)=>hour-(23-i)*3600):dWindow(days,now);
+ const bins=new Map();
+ for(const [h,a,b] of (db?q?.storage:q?.series)||[]){
+   const key=hourly?h:dDay(h),bin=bins.get(key)||{value:0,n:0};
+   bin.value=db?a:bin.value+(metric==='traffic'?b:a);
+   bin.n++;bins.set(key,bin);
+ }
+ const values=keys.map(k=>bins.get(k)),seen=values.filter(Boolean);
+ const peak=Math.max(1,...seen.map(x=>x.value)),step=Math.ceil(peak/4),scale=step*4;
+ const summary=seen.length?seen.length+' of '+keys.length+(hourly?' hours':' days')+' observed · '+(db?'Last reading per interval':'Totals for sampled hours only')+' · Rome':'No readings in this period';
+ const axes=[0,1,2,3,4].map(i=>`<div class="dm-gridline" style="bottom:${i*25}%"><span>${fmt(step*i)}</span></div>`).join('');
+ const bars=keys.map((k,i)=>{
+   const bin=values[i],label=hourly?dTime(k).slice(-5):dDate(k);
+   const desc=(hourly?dTime(k):label)+' · '+(!bin?'No sample':fmt(bin.value)+(hourly?'':' · '+bin.n+(db?' readings':' observed hours')));
+   return `<span tabindex="0" role="img" aria-label="${esc(desc)}" class="dm-bar${!bin?' unknown':bin.value===0?' zero':''}">
+     <span class="dm-pillar" style="height:${bin?bin.value*100/scale:0}%"></span><span class="dm-axis">${label}</span></span>`;
+ }).join('');
+ return `<section class="dm-panel dm-chart cloud-chart"><div class="dm-row"><h2>Usage history</h2><div class="dm-actions">
+   ${dSelect('cloudMetric','Cloud metric',metric,options)}${dSelect('cloudDays','Cloud period',days,[[1,'24 hours'],[7,'7 days'],[30,'30 days']])}</div></div>
+   ${seen.length?`<div class="dm-plot" data-series>${axes}${bars}</div>`:''}<p class="dm-readout">${esc(summary)}</p>
+   <small>Hatching marks missing samples. The latest interval may be partial.</small></section>`;
+}
+let qualityLanguage='all';
+function qualityView(){
+ const reports=health?.quality||[],r=reports[0];
+ const title=`<div class="dm-heading"><div><h1>Retrieval quality</h1><p>Ranking benchmark · Offline E5 · One Supabase snapshot</p></div>
+   <div class="dm-actions">${r?dSelect('qualityLanguage','Language',qualityLanguage,[['all','All languages'],['it','Italian'],['en','English'],['es','Spanish'],['pt','Portuguese']]):''}
+   <button class="btn hov" ${act('refresh')}>Refresh</button></div></div>`;
+ if(!r)return `<div class="dm">${title}<p class="dm-warning" role="status">No verified benchmark sample available.</p></div>`;
+ const langs={it:'Italian',en:'English',es:'Spanish',pt:'Portuguese'};
+ const group=(mode,lang=qualityLanguage)=>r.groups[mode][lang], live=group('hybrid'),old=group('baseline');
+ const pct=(g,k)=>g.n?dPct(g[k]/g.n):'—';
+ const rate=(g,k)=>g.n?g[k]+' of '+g.n+' questions':'No eligible questions';
+ const delta=(a,b,k)=>a.n&&b.n?((a[k]>b[k]?'+':'')+(100*(a[k]/a.n-b[k]/b.n)).toFixed(1)+' pp'):'—';
+ const mrr=g=>g.n?g.mrr.toFixed(3):'—';
+ const bar=(g,k)=>`<div class="q-bar"><span class="dm-track"><i style="width:${g.n?g[k]*100/g.n:0}%"></i></span>${pct(g,k)}</div>`;
+ const prior=reports.filter(t=>t.suite===r.suite);
+ const warnings=[Date.now()/1000-r.at>8*86400?'Sample older than eight days':'',
+   health?.revisions?.index&&health.revisions.index!==r.sha?'Index revision has changed since this sample':'',
+   r.missing?r.missing+' questions without visible references':'',live.first<old.first||live.five<old.five?'Hybrid trails the previous ranking on a hit metric':'',
+   [r.negative,r.temporal].some(([n,total])=>n<total)?'One or more control checks failed':''].filter(Boolean);
+ const comparison=`<section class="dm-panel"><h2>Ranking comparison</h2>
+   ${dTable(['Method','Questions','Hit@1','Hit@5','MRR@5'],[['hybrid','Current hybrid'],['baseline','Previous hybrid'],['lexical','Lexical']].map(([key,name])=>{
+    const g=group(key);return `<tr><td>${name}</td><td>${g.n}</td><td>${bar(g,'first')}</td><td>${bar(g,'five')}</td><td>${mrr(g)}</td></tr>`;
+   }).join(''))}
+   <p>Hit rates measure whether a reference page ranks first or in the top five. MRR averages the reciprocal of its first rank, with zero for misses. These scores cover ranking only.</p></section>`;
+ const breakdown=`<section class="dm-panel"><h2>Languages</h2>${dTable(['Language','Hit@1','Change','Hit@5','Change'],Object.entries(langs).map(([k,name])=>{
+     const h=group('hybrid',k),b=group('baseline',k);
+     return `<tr><td>${name}</td><td>${pct(h,'first')}</td><td>${delta(h,b,'first')}</td><td>${pct(h,'five')}</td><td>${delta(h,b,'five')}</td></tr>`;
+   }).join(''))}<p>Change in percentage points from the previous hybrid on the same questions.</p></section>`;
+ return `<div class="dm quality">${title}${warnings.length?`<p role="status" class="dm-warning">${esc(warnings.join(' · '))}</p>`:''}
+   ${dKpis([['Hit@1',pct(live,'first'),rate(live,'first'),'accent'],['Hit@5',pct(live,'five'),rate(live,'five')],
+     ['MRR@5',mrr(live),'Previous hybrid '+mrr(old)],['Hit@5 change',delta(live,old,'five'),'vs previous hybrid']])}
+   ${comparison}<div class="dm-pair">${breakdown}
+   <section class="dm-panel cloud-detail"><h2>Full suite checks</h2>
+   <dl>${[['Unknown identifiers',r.negative.join(' / ')],['Date boundaries',r.temporal.join(' / ')],['Dated facts',r.facts],
+     ['Pages with dates',r.dated+' / '+r.pages],['Improved ranks',r.improved],['Regressed ranks',r.regressed]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+   <small>Only explicitly dated, cited decisions and preferences qualify. Page coverage includes the full index.</small></section></div>
+   <section class="dm-panel"><div class="dm-row"><h2>Sample history</h2><small>Suite ${esc(r.suite)} · Europe/Rome</small></div>
+   ${dTable(['Measured','Wiki','Ranker','Snapshot time','Questions','Hit@1','Hit@5','MRR@5'],prior.map(t=>{
+     const g=t.groups.hybrid[qualityLanguage];
+     return `<tr><td>${dTime(t.at)}</td><td class="mono">${esc(t.sha.slice(0,10))}</td><td class="mono">${esc(t.ranker?.slice(0,8)||'—')}</td><td>${dDuration(t.elapsed)}</td><td>${g.n}</td><td>${pct(g,'first')}</td><td>${pct(g,'five')}</td><td>${mrr(g)}</td></tr>`;
+   }).join(''))}<p>Up to twelve runs of the current suite. The indexed content can change between runs. Snapshot time includes all database round trips.</p></section></div>`;
+}
+
+
+function cloudView(){
+ return `<div class="dm"><div class="dm-heading"><div><h1>Cloud</h1><p>Project usage · Sampled every six hours · Europe/Rome</p></div>
+   <button class="btn hov" ${act('refresh')}>Refresh</button></div>
+   ${quotaPanel()}${cloudStorage()}${cloudHistory()}
+   <h2>Usage by component</h2><div class="cloud-cards">${['db','encoder','mcp','index'].map(id=>cloudComponent(id)).join('')}</div></div>`;
+}
+
 function costView(){
   const m=runData?.monitor,now=m?.at||Date.now()/1000,today=dDay(now),month=today.slice(0,7);
   const data=dRows().map(r=>({...r,date:dDay(r.end)})).concat(m?.daily||[]);
@@ -1326,7 +1626,7 @@ function dmLinks(){
 }
 function dChecks(){
  const m=runData?.monitor;
- const list=(health?.signals||[]).filter(s=>s.tone!=='off').map(s=>({...s}));
+ const list=(health?.signals||[]).filter(s=>s.tone!=='off'&&!(s.key?.startsWith('quota-')&&s.tone==='ok')).map(s=>({...s}));
  if(!health)list.push({label:'Control room',state:'Unavailable',tone:'warn',detail:'Service checks could not be loaded.'});
  const broken=!m||m.read!=='OK'||m.export!=='OK'||Date.now()/1000-m.at>900||m.pending||m.skipped||m.limited;
  list.push({label:'Grafana',tone:broken?'warn':'ok',state:broken?'Check snapshot':'Connected',detail:m?`${m.remote} remote · ${m.local} local only · ${m.pending||0} pending · updated ${dTime(m.at)}`:'Waiting for the first snapshot.'});
@@ -1354,7 +1654,7 @@ function healthView(){
  const severity={fail:0,warn:1,setup:2};
  const fresh=dFresh();
  const headline=fresh.warning&&!critical.length?'Source needs attention':critical.length?'Failures detected':warnings?'Checks need attention':setup.length?'Setup incomplete':unknown.length?'Reported checks healthy':'All checks healthy';
- const alerts=issues.sort((a,b)=>severity[a.tone]-severity[b.tone]).map(x=>`<div class="dm-issue"><b>${esc(x.label)}</b>${dBadge(x.state,x.tone==='fail'?'fail':'setup')}<span>${esc(x.detail||x.state)}</span>${x.key?`<button class="dm-link" ${act('dmSignal',x.key)}>Inspect →</button>`:''}</div>`).join('');
+ const alerts=issues.sort((a,b)=>severity[a.tone]-severity[b.tone]).map(x=>`<div class="dm-issue"><b>${esc(x.label)}</b>${dBadge(x.state,x.tone==='fail'?'fail':'setup')}<span>${esc(x.detail||x.state)}</span>${x.key?.startsWith('quota-')?'<a class="dm-link" href="#monitoring/cloud">Open Cloud →</a>':x.key?`<button class="dm-link" ${act('dmSignal',x.key)}>Inspect →</button>`:''}</div>`).join('');
  const status=`<section class="dm-panel dm-now ${critical.length?'fail':issues.length||fresh.warning?'setup':'pass'}">
    <div class="dm-row"><h2>${headline}</h2><div class="dm-actions">${dBadge(ok.length+' healthy','pass')}${critical.length?dBadge(critical.length+' failed','fail'):''}${warnings?dBadge(warnings+' degraded','setup'):''}${setup.length?dBadge(setup.length+' setup','setup'):''}${unknown.length?dBadge(unknown.length+' unobserved','dm-other'):''}</div></div>
    ${alerts}
@@ -1402,7 +1702,9 @@ function bindSeries(){
  const panel=axis.closest('.dm-panel'),note=panel.querySelector('.dm-readout'),summary=note.textContent;
  const ticks=axis.querySelectorAll('.dm-axis,.dm-dates>span');
  const fit=()=>{
-   const width=axis.clientWidth,n=ticks.length,slots=Math.max(2,Math.floor(width/66));
+   const width=axis.clientWidth,n=ticks.length;
+   const stride=Math.max(1,Math.ceil(66*n/Math.max(width,1)));
+   const slots=Math.max(2,1+Math.floor((n-1)/stride));
    const visible=new Set(Array.from({length:Math.min(slots,n)},(_,i)=>Math.round(i*(n-1)/Math.max(1,Math.min(slots,n)-1))));
    ticks.forEach((tick,i)=>tick.hidden=!visible.has(i));
    axis.querySelectorAll('.dm-pillar b').forEach(el=>el.hidden=width/n<74);
@@ -1520,194 +1822,122 @@ function runsView() {
 }
 
 /* ------------------------------------------------------------------ architecture */
+// One map per view. A panel groups related, individually selectable components.
+// Connections run between panels. The inspector explains each component's own I/O.
 const ARCH_LAYOUTS = {
   components: {
-    title: "Components", width: 1140, height: 1088,
-    zones: [
-      [12,12,1116,166,"Agents"],
-      [12,209,1116,133,"Retrieval"],
-      [12,451,1116,169,"Processing"],
-      [12,724,1116,240,"Ingestion"]
+    title:'Components',
+    rows:[
+      [['sources','Collectors','ext mail imports portfolio observer'], ['raw','Evidence','raw'],
+       ['publish','Synthesis','dream projects'], ['wiki','Knowledge','wiki']],
+      [['agents','Assistants','chatgpt claudeai codex claudecode'], ['gateway','Gateway','mcp capture'],
+       ['query','Retrieval','encoder rank'], ['index','Indexing','index db']],
+      [['access','Access & review','auth hooks review'], ['ideas','Ideas','api ideas'],
+       ['propose','Proposals','ideator'], ['local','Local copy','mirror']],
+      [['monitor','Monitoring','cloud quality'], ['history','Local history','usage reports'],
+       ['checks','Measurements','sampler benchmark'], ['usage','Capacity','management']]
     ],
-    positions: {
-      ext: [84,773],
-      mail: [286,773],
-      portfolio: [488,773],
-      imports: [690,773],
-      hooks: [892,876],
-      capture: [892,773],
-      raw: [478,636],
-      projects: [260,636],
-      observer: [478,998],
-      dream: [488,504],
-      index: [790,474],
-      wiki: [478,363],
-      db: [780,363],
-      mcp: [488,222],
-      encoder: [790,222],
-      chatgpt: [166,59],
-      claudeai: [380,59],
-      codex: [594,59],
-      claudecode: [808,59],
-    },
-    edges: [
-      ["M84 808H18V94H166","Drive Chrome",34,764,"browser"],
-      ["M166 773V750H570V706","Commit to Raw",448,741,"major"],
-      ["M368 773V750",null,null,null,"branch"],
-      ["M570 773V750",null,null,null,"branch"],
-      ["M772 773V750H570",null,null,null,"branch"],
-      ["M974 876V843","Send",986,864,""],
-      ["M974 773V736H631V706","Write to Raw",804,728,""],
-      ["M570 636V574","Read evidence",582,592,"major"],
-      ["M352 636V586H523V574","Read projects",367,604,"secondary"],
-      ["M570 998V843","Read inventory",582,887,"secondary"],
-      ["M570 504V433","Publish Wiki",583,459,"major"],
-      ["M662 398H729V509H790","Read Wiki",722,501,""],
-      ["M872 474V433","Publish index",885,458,"major"],
-      ["M570 292V363","Fetch Wiki page",580,317,"major"],
-      ["M652 269H724V323H872V363","Search index",734,315,"major"],
-      ["M652 243H790","Embed query",670,239,"secondary"],
-      ["M248 129V147H570V222","MCP requests",581,195,"major"],
-      ["M462 129V147",null,null,null,"branch"],
-      ["M676 129V147",null,null,null,"branch"],
-      ["M890 129V147H570",null,null,null,"branch"],
-      ["M676 59V42H890",null,null,null,"branch"],
-      ["M890 59V42H1090V911H1056","Local capture",983,695,"major"]
+    links:[
+      ['sources','raw','Write','major'], ['raw','publish','Read','major'], ['publish','wiki','Publish','major'],
+      ['sources','agents','Chrome','browser'], ['agents','gateway','MCP','major'],
+      ['gateway','raw','Capture','major'], ['gateway','wiki','Fetch + changes','standard',[[1,.5],[3,.5]],[32, 0, -20]],
+      ['gateway','query','Search','major'], ['query','index','Rank','major'],
+      ['gateway','index','Context','standard',[[1,1.5],[3,1.5]],[32, -18, -20]],
+      ['wiki','index','Index','major'], ['wiki','local','Sync','secondary',[[3.5,0],[3.5,2]]],
+      ['access','agents','Sign in','secondary'], ['access','ideas','Review','standard'],
+      ['gateway','ideas','7 tools','standard'], ['ideas','raw','Accepted','major',[[1,1.5],[.5,1.5],[.5,.5],[1,.5]],[-32, 0, -18, 0, -32]],
+      ['local','propose','Read','secondary'], ['index','propose','Pairs','secondary',[[3,1.5],[2,1.5]]],
+      ['propose','ideas','Propose','major'], ['index','checks','Read only','secondary',[[3,1.5],[2.5,1.5],[2.5,2.5],[2,2.5]],[20, 18, 20, 0, 0]],
+      ['usage','checks','Usage','standard'], ['checks','history','Save','major'], ['history','monitor','Read','standard']
     ]
   },
   deployment: {
-    title: "Deployment", width: 1312, height: 1108,
-    zones: [
-      [16,16,234,1072,"Agents and identity"],
-      [288,16,246,960,"Mac worker"],
-      [600,16,244,735,"Private GitHub"],
-      [978,16,248,648,"Supabase"]
+    title:'Deployment',
+    rows:[
+      [['web','Web clients','chatgpt claudeai auth'], ['sources','Collectors','ext mail imports portfolio'],
+       ['raw','Evidence & sources','raw observer'], ['gateway','Edge · MCP','mcp capture']],
+      [['clients','CLI clients','codex claudecode hooks'], ['workers','Wiki workers','dream index'],
+       ['wiki','Knowledge','wiki projects'], ['index','Edge E5 + PostgreSQL','encoder rank db']],
+      [['review','Interface','review cloud quality'], ['propose','Generation','ideator mirror'],
+       ['ideas','Review history','ideas'], ['api','Edge · shared MCP','api']],
+      [['history','Local history','usage reports'], ['checks','Scheduled checks','sampler benchmark'],
+       null, ['usage','Project metrics','management']]
     ],
-    positions: {
-      chatgpt: [50,100],
-      claudeai: [50,590],
-      codex: [50,694],
-      claudecode: [50,798],
-      auth: [50,1006],
-      ext: [330,100],
-      mail: [330,181],
-      imports: [330,262],
-      portfolio: [330,343],
-      dream: [330,442],
-      index: [330,551],
-      hooks: [330,720],
-      encoder: [330,890],
-      raw: [632,190],
-      projects: [642,346],
-      wiki: [632,432],
-      observer: [632,645],
-      mcp: [1014,432],
-      db: [1014,572]
-    },
-    edges: [
-      ["M330 135H214","Drive Chrome",226,122,"browser"],
-      ["M494 135H724V190","Publish via ChatGPT GitHub plugin",505,124,"major"],
-      ["M632 680H545V612M545 601V592M545 580V497M545 485V461M545 449V395H537M525 395H494","Read inventory",553,671,"secondary"],
-      ["M494 216H632","Commit to Raw",507,204,"major"],
-      ["M494 297H516V216",null,null,null,"branch"],
-      ["M494 367H516V297",null,null,null,"branch"],
-      ["M677 260V320H531V426H412V442","Read evidence",546,311,"major"],
-      ["M494 455H563V381H642","Read projects",554,370,"secondary"],
-      ["M494 491H632","Publish Wiki",550,480,"major"],
-      ["M724 502V586H494","Read Wiki",542,576,""],
-      ["M494 607H1014","Publish index",732,598,"major"],
-      ["M1014 467H816","Fetch Wiki page",855,457,"major"],
-      ["M1106 502V572","Search",1118,541,"major"],
-      ["M1105 432V291H779V260","Capture to Raw",849,281,""],
-      ["M1178 492H1243M1253 492H1283V925H494","Embed query",796,915,"secondary"],
-      ["M214 153H252V844H735","Agent requests",281,835,"branch"],
-      ["M214 625H252",null,null,null,"branch"],
-      ["M214 729H252",null,null,null,"branch"],
-      ["M214 833H252",null,null,null,"branch"],
-      ["M50 724H35V676H246",null,null,null,"branch"],
-      ["M50 828H35V724",null,null,null,"branch"],
-      ["M258 676H280V747H330","Local capture",107,668,"standard"],
-      ["M494 755H735V844","Hook capture",517,745,"branch"],
-      ["M735 844H1248V459H1178","MCP over HTTPS",888,835,"major"],
-      ["M252 844H269V1041H214","GitHub sign-in via Auth0",281,1033,"secondary"]
-    ]
-  }
-};
-
-const ALT_ARCH = {
-  components: {
-    title:'Components',width:1184,height:886,
-    zones:[[12,10,196,728,'Agents'],[240,10,196,728,'Retrieval'],[732,236,196,502,'Processing'],[966,10,196,728,'Ingestion']],
-    positions:{chatgpt:[28,92],claudeai:[28,284],codex:[28,476],claudecode:[28,650],
-      mcp:[256,284],encoder:[256,650],wiki:[488,284],db:[488,650],dream:[748,284],index:[748,650],
-      projects:[488,92],raw:[738,92],ext:[982,92],mail:[982,202],imports:[982,312],
-      capture:[982,422],hooks:[982,536],portfolio:[982,650],observer:[972,790]},
-    edges:[
-      ['M192 127H224V319H256','MCP',199,114,'major'],
-      ['M192 319H224',null,null,null,'branch'],['M192 511H224V319',null,null,null,'branch'],
-      ['M192 685H224V511',null,null,null,'branch'],
-      ['M110 546V598H6V874H1176V571H1146','Local capture',548,861,'major'],
-      ['M28 685H6',null,null,null,'branch'],
-      ['M1064 92V58H110V92','Drive Chrome',545,46,'browser'],
-      ['M420 319H488','Fetch',437,306,'major'],
-      ['M316 354V650','Embed query',327,530,'secondary'],
-      ['M392 354V420H454V685H488','Search index',466,530,'major'],
-      ['M748 319H672','Publish',687,306,'major'],
-      ['M580 354V474H830V650','Read Wiki',679,461,''],
-      ['M748 685H672','Index',694,672,'major'],
-      ['M580 162V210H782V284','Read projects',622,197,'secondary'],
-      ['M872 162V284','Read',882,197,'major'],
-      ['M982 127H922',null,null,null,'major'],
-      ['M982 237H950V127',null,null,null,'branch'],
-      ['M982 347H950V237',null,null,null,'branch'],
-      ['M982 457H950V347',null,null,null,'branch'],
-      ['M982 685H950V457',null,null,null,'branch'],
-      ['M1064 536V492','Send',1076,519,''],
-      ['M1064 790V720',null,null,null,'secondary']
-    ]
-  },
-  deployment: {
-    title:'Deployment',width:1260,height:990,
-    zones:[[12,12,1236,148,'Agents and identity'],[12,206,1236,310,'Mac worker'],[12,563,1236,155,'Private GitHub'],[12,785,1236,174,'Supabase']],
-    positions:{chatgpt:[52,62],claudeai:[276,62],codex:[500,62],claudecode:[724,62],auth:[1010,62],
-      ext:[52,266],mail:[272,266],imports:[492,266],hooks:[724,266],portfolio:[52,420],dream:[492,420],index:[724,420],encoder:[1010,420],
-      observer:[42,615],raw:[266,615],projects:[490,615],wiki:[714,615],db:[714,856],mcp:[1010,856]},
-    edges:[
-      ['M134 266V132','Drive Chrome',145,241,'browser'],
-      ['M134 336V371H354V615','Publish to Raw',202,362,'major'],
-      ['M354 336V371',null,null,null,'branch'],['M574 336V371H354',null,null,null,'branch'],
-      ['M134 615V490','Read inventory',145,549,'secondary'],
-      ['M403 615V535H531V490','Read evidence',412,527,'major'],
-      ['M582 615V490','Read projects',591,554,'secondary'],
-      ['M630 490V534H753V615','Publish Wiki',657,526,'major'],
-      ['M806 615V490','Read Wiki',818,552,''],
-      ['M888 455H935V891H898','Publish index',941,708,'major'],
-      ['M1010 914H898','Search',928,936,'major'],
-      ['M1042 856V755H857V685','Fetch Wiki',880,744,''],
-      ['M1092 856V490','Embed query',1103,687,'secondary'],
-      ['M1010 868H975V740H311V685','Capture to Raw',527,733,''],
-      ['M582 132V186H806V266','Local capture',623,178,''],
-      ['M806 132V186',null,null,null,'branch'],
-      ['M52 97H26V172H40V198H1219V896H1174','MCP requests',976,190,'major'],
-      ['M358 132V198',null,null,null,'branch'],['M624 132V198',null,null,null,'branch'],
-      ['M850 132V198',null,null,null,'branch'],['M888 301H1219','Hook capture',966,292,'branch'],
-      ['M1219 97H1174','',null,null,'secondary'],['M1219 198V97',null,null,null,'branch']
+    // Host rectangles are bounded by the first and last panel, also when transposed.
+    hosts:[
+      ['Web','web','web'], ['Mac · local','clients','history'], ['Mac worker','sources','checks'],
+      ['GitHub','raw','ideas'], ['Supabase','gateway','usage']
+    ],
+    links:[
+      ['web','gateway','MCP over HTTPS','major',[[0,-.5],[3,-.5]]],
+      ['sources','web','Chrome','browser'], ['sources','raw','Write','major'],
+      ['clients','gateway','MCP + hooks','standard',[[0,.5],[3,.5]],[18, -17, 0]],
+      ['gateway','raw','Capture','major',[],[-13]], ['raw','workers','Read','standard',[[2,.5],[1,.5]],[-24, 4, 0]],
+      ['workers','wiki','Publish','major',[],[-15]], ['wiki','workers','Read','standard',[],[5]],
+      ['workers','index','Index','major',[[1,1.5],[3,1.5]],[0, -6, 0]],
+      ['gateway','wiki','Fetch + changes','standard',[[3,.5],[2,.5]],[-22, 4, 0]],
+      ['gateway','index','Search','major',[],[24]],
+      ['gateway','api','7 tools','standard',[[3.5,0],[3.5,2]]],
+      ['api','ideas','Record','major',[],[5]],
+      ['api','raw','Accepted','major',[[2.5,2],[2.5,0]],[-20, 18, 8]],
+      ['wiki','propose','Mirror','secondary',[[1.5,1],[1.5,2]],[25, 19, 0]],
+      ['index','propose','Pairs','secondary',[[3,1.5],[1,1.5]],[-22, 14, -20]],
+      ['propose','api','Propose','major',[[1,2.5],[3,2.5]],[0, -8, -16]],
+      ['review','api','Review','standard',[[0,2.5],[3,2.5]],[15, 12, 16]],
+      ['index','checks','Read only','secondary',[[3,1.5],[2.5,1.5],[2.5,3]],[22, 33, -17, 0]],
+      ['usage','checks','Usage','standard',[],[-20]], ['checks','history','Save','major'],
+      ['history','review','Read','standard',[],[-15]]
     ]
   }
 };
 const archDirection = () => S.archDirections[S.archLayout] || 'lr';
-const archLayout = () => (archDirection()===(S.archLayout==='components'?'tb':'lr')?ARCH_LAYOUTS:ALT_ARCH)[S.archLayout];
+// Direct relationships stay visible in the inspector even when the map bundles
+// multiple operations between the same two hosts into one arrow.
+const ARCH_LINKS = [
+  ['ext','chatgpt','Drive Chrome'], ['ext','raw','Publish export'], ['mail','raw','Write selected facts'],
+  ['imports','raw','Import'], ['observer','portfolio','Read inventory'], ['portfolio','raw','Write changes'],
+  ['raw','dream','Read evidence'], ['projects','dream','Read references'], ['dream','wiki','Publish citations'],
+  ['wiki','index','Read changes'], ['index','db','Publish index'], ['mcp','wiki','Fetch + changes'],
+  ['mcp','encoder','E5 query'], ['encoder','db','Vocabulary'], ['mcp','rank','Search'],
+  ['rank','db','Rank passages'], ['mcp','db','Context'], ['auth','mcp','OAuth'],
+  ...['chatgpt','claudeai','codex','claudecode'].map(id=>[id,'mcp','MCP']),
+  ['codex','hooks','Queue capture'], ['claudecode','hooks','Queue capture'],
+  ['hooks','capture','Send'], ['mcp','capture','Capture tool'], ['capture','raw','Write capture'],
+  ['wiki','mirror','Refresh'], ['mirror','ideator','Read pages'], ['db','ideator','Find pairs'],
+  ['ideator','api','Propose'], ['mcp','api','7 tools'], ['review','api','Owner review'],
+  ['api','ideas','Record history'], ['api','raw','Only if accepted'],
+  ['management','sampler','Collect usage'], ['sampler','usage','Save counters'], ['usage','cloud','Read counters'],
+  ['db','benchmark','Read snapshot'], ['benchmark','reports','Save scores'], ['reports','quality','Read scores']
+];
+function archPeers(id){
+  const rows=ARCH_LINKS.filter(([a,b])=>a===id||b===id).map(([a,b,label])=>{
+    const incoming=b===id, target=incoming?a:b;
+    return `<button type="button" ${act('archInspect',target)}><strong>${incoming?'←':'→'} ${esc(ARCH_NODES[target][0])}</strong>
+      <span>${esc(label)}</span></button>`;
+  }).join('');
+  return rows?`<section class="arch-peers" aria-label="Connections"><h3>Connections</h3>${rows}</section>`:'';
+}
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
   mac:['Mac worker','LaunchAgents · current user','Live launchd snapshot including child processes.'],
-  ideator:['Ideator','Mac worker · Weekly','Selects Wiki pairs using the index. Independent agent checks precede publication.'],
-  api:['Ideas API','Supabase · MCP Edge Function','Publishes proposals, records human feedback and sends approved opportunities to Raw.'],
-  ideas:['memini-ideas','GitHub · private','One versioned document per idea with review history.'],
+  ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. Independent checks and duplicate screening precede publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
+  mirror:['Wiki mirror','Local · filtered','Ideator reads a fresh local copy of the Wiki. It excludes forgotten, closed and archived pages before generating candidates.'],
+  review:['Control room','Owner review','The owner can read, comment, defer, dismiss or accept ideas. The local review bridge sends the decision to the Ideas API over the private owner route.'],
+  api:['Ideas API','Shared MCP Edge','Part of the MCP gateway. Ideator publishes through the worker route. The Control room and seven MCP tools share the review history. Acceptance writes an opportunity to Raw without starting implementation.'],
+  ideas:['memini-ideas','GitHub · private','One versioned document per idea with its sources, checks and review history. Comments, deferrals and dismissals stay here. Only acceptance sends a capture to Raw.'],
+  rank:['Hybrid ranking','PostgreSQL · SQL','Ranking runs inside PostgreSQL. Lexical matches, E5 similarity, titles and multilingual concepts contribute to the result. Search can fall back to lexical ranking and reports why. Context follows one hop within the visible scope.'],
+  management:['Management API','Supabase · read','The sampler reads project capacity and aggregated traffic. Measured traffic is partial. Use organization billing for the final totals.'],
+  sampler:['Capacity sampler','Every 6 hours','Schedule on the worker every six hours if you use Supabase. It collects database size, Edge activity and measured Indexer and Atlas reads. Management credentials stay out of the samples.'],
+  usage:['Usage history','Local counters','Local samples feed the storage trend and the measured traffic by component. Shared gateway traffic includes the Ideas API and Capture.'],
+  cloud:['Cloud','Usage by component','The Control room reads local counters for capacity, Edge calls and traffic. Samples older than twelve hours are marked stale.'],
+  benchmark:['Benchmark','Offline E5','Schedule on the worker or run after ranking changes. Offline E5 and a read-only index snapshot compare lexical, baseline hybrid and current hybrid ranking on the configured suite in four languages. No live query encoder calls are needed.'],
+  reports:['Quality history','Local scores','Local aggregate reports preserve hit rates by language, suite and ranking version. The Control room reads the latest eligible samples.'],
+  quality:['Quality','Hit@5 · MRR@5','Compare Hit@1, Hit@5 and reciprocal rank at five for English, Italian, Spanish and Portuguese. Results are tied to the measured index revision.'],
   ext: ['Extractor ChatGPT', 'Optional adapter', 'Runs on the Mac worker. Claude Code drives the signed-in Chrome session. ChatGPT publishes a best-effort batch and checkpoint to extractors/chatgpt/daily/ in Raw through its GitHub plugin.', ['extractor']],
   chatgpt: ['ChatGPT', 'Web · MCP', 'Uses the MCP gateway. Its signed-in Chrome session also publishes the daily extraction batch to Raw through the GitHub plugin.'],
   claudeai: ['Claude.ai', 'Web · MCP', 'Connects to the remote gateway with OAuth.'],
-  codex: ['Codex', 'CLI · MCP and capture', 'Uses the remote gateway for retrieval. The local hook queues conversation capture.'],
-  claudecode: ['Claude Code', 'CLI · MCP and capture', 'Uses the remote gateway for retrieval. The local hook queues interactive conversation capture.'],
+  codex: ['Codex', 'CLI · MCP + hooks', 'Uses the remote gateway for retrieval. The local hook queues conversation capture.'],
+  claudecode: ['Claude Code', 'CLI · MCP + hooks', 'Uses the remote gateway for retrieval. The local hook queues interactive conversation capture.'],
   imports: ['File imports', 'Account exports', 'Imports existing files into Raw separately from the daily extraction jobs.'],
   mail: ['Mail', 'Gmail · Calendar', 'Optional external integration. The local Swift helper reads Gmail and Calendar using Keychain and Secure Enclave (DPoP). Bring your own collector. Only read results cross the helper boundary. Selected facts go to Raw.'],
   portfolio: ['Portfolio', 'Example inventory', 'An optional adapter checks an external inventory and publishes dated changes to Raw.'],
@@ -1718,15 +1948,25 @@ const ARCH_NODES = {
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
   dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. Publishes cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
   wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, links and evidence citations.', ['wiki', 'checkout'], 'wiki'],
-  index: ['Indexer', 'Mac worker · launchd', 'Reads the current Wiki and publishes a derived search generation. The worker log records the last successful revision.'],
-  db: ['Search index', 'Supabase · pgvector', 'Serves a rebuildable index of Wiki passages. A database observation is needed to verify the active revision.'],
+  index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac and reads missing vectors. The worker log records the last successful revision.'],
+  db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
-  mcp: ['MCP gateway', 'Supabase Edge', 'Fetch reads Wiki from GitHub. Search uses the index. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
-  encoder: ['Query encoder', 'Multilingual E5', 'Embeds search queries. Search can fall back to lexical retrieval when the encoder is unavailable.', ['encoder']]
+  mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 12 tools before optional project tools. Search, fetch, context and changes read memory. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
+  encoder: ['Query encoder', 'Supabase · E5', 'An isolated Edge Function encodes short queries with multilingual-e5-small. The probe checks reachability. Verify real inference via the search mode. Longer or unsupported input falls back to lexical search.', ['encoder']]
 };
 const ARCH_WEB_ICON = '<rect x="1.5" y="2.5" width="13" height="10" rx="2"/><path d="M1.5 5.5h13m-9 4.5h5"/>';
 const ARCH_CLI_ICON = '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="m4.5 6 2 2-2 2m4.5 0h2.5"/>';
 const ARCH_NODE_ICONS = {
+  review: ARCH_WEB_ICON,
+  rank: '<path d="M2 3h12M2 8h9M2 13h5"/>',
+  ideator: '<path d="M6 11c0-2-3-2.5-3-5a5 5 0 0 1 10 0c0 2.5-3 3-3 5zm0 3h4"/>',
+  api: '<path d="M5 4 1 8l4 4m6-8 4 4-4 4M9 2 7 14"/>',
+  cloud: '<path d="M5 13h7a3 3 0 0 0 0-6 4.5 4.5 0 0 0-9 0 3 3 0 0 0 2 6z"/>',
+  sampler: '<path d="M1 8h3l2-5 3.5 10 2-5H15"/>',
+  quality: '<path d="M3 8l3 3 6-7"/><circle cx="8" cy="8" r="7"/>',
+  benchmark: '<path d="M2 13V3m0 10h12M5 10V7m4 3V5m4 5V2"/>',
+  management: '<path d="M2 12a6.5 6.5 0 1 1 12 0M8 10l3-4"/><circle cx="8" cy="10" r="1"/>',
+
   chatgpt: ARCH_WEB_ICON,
   claudeai: ARCH_WEB_ICON,
   codex: ARCH_CLI_ICON,
@@ -1743,7 +1983,7 @@ const ARCH_NODE_ICONS = {
   mcp: '<path d="M5.5 2v3m5-3v3M4 5h8v2.5A3.5 3.5 0 0 1 8.5 11h-1A3.5 3.5 0 0 1 4 7.5V5zm4 6v3"/>',
   encoder: '<circle cx="4" cy="11.5" r="1.5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="12" cy="10" r="1.5"/><path d="m4.7 10.2 2.1-4.9m1.7-.2 2.6 3.7m-.6 1.5-5 .9"/>'
 };
-const ARCH_STORES = new Set(['raw', 'wiki', 'db', 'projects', 'observer']);
+const ARCH_STORES = new Set(['raw', 'wiki', 'db', 'projects', 'observer', 'ideas', 'mirror', 'usage', 'reports']);
 const ARCH_STATUS = { ok: 'Healthy', warn: 'Degraded', fail: 'Failed', off: 'Unobserved' };
 const archTone = tone => Object.hasOwn(ARCH_STATUS, tone) ? tone : 'off';
 const archDot = tone => '<i class="arch-dot ' + archTone(tone) + '" aria-hidden="true"></i>';
@@ -1792,12 +2032,6 @@ function machineView(){
     ${jobs.map(j=>`<details class="arch-observation" style="overflow-wrap:anywhere"><summary style="cursor:pointer">${esc(j.label.replace('com.memini.',''))} · ${!j.loaded?'Not loaded':j.pid!=='-'?'PID '+esc(j.pid):j.exit==='0'?'Idle':'Exit '+esc(j.exit)}</summary>
     ${Object.entries({'LaunchAgent':j.plist,'Trigger':JSON.stringify(j.schedule),'Directory':j.folder,'Executable':j.executable,'Module':j.module,'Release / checkout':j.revision,'Config':j.config,'Log':j.log,'Last run':last(j),'Last exit':j.exit,'Process IDs':j.processes.join(', '),'CPU / RSS':j.cpu?j.cpu+'% / '+j.rss+' MB':''}).filter(([,v])=>v).map(([k,v])=>`<p>${k}<br><code>${esc(String(v))}</code></p>`).join('')}</details>`).join('')}`;
 }
-function ideaFlow(){
- const deployed=S.archLayout==='deployment';
- return `<div class="idea-flow" aria-label="Ideas pipeline">${deployed?'Deployment':'Wiki + pgvector → '}
- ${[['ideator','Ideator','Mac worker'],['api','Ideas API','Supabase'],['ideas','memini-ideas','GitHub']].map(([id,name,host])=>`<button class="btn hov" ${act('archInspect',id)}>${name}${deployed?' · '+host:''}</button>`).join(' → ')}
- · Review via UI / MCP · Accepted → Raw</div>`;
-}
 async function callIdeas(method,args){
  const resp=await fetch('/api/ideas',{method:'POST',headers:{'Content-Type':'application/json','X-Brain-Review':'1'},body:JSON.stringify({method,args})});
  const data=await resp.json();if(!resp.ok)throw Error(data.error||'Review unavailable');return data;
@@ -1830,6 +2064,7 @@ function irDraw(reset=false){
  const focus=document.activeElement,field=focus?.id==='ir-search',caret=field?focus.selectionStart:0;
  const expanded=[...app.querySelectorAll('.ir-content details[open]')].map(e=>e.dataset.section);
  render();
+ if(phoneMedia.matches&&reset&&ir.open)app.querySelector('.workspace-main')?.scrollTo(0,0);
  const stack=app.querySelector('.ir-stack'),reader=app.querySelector('.ir-scroll');
  if(stack)stack.scrollTop=y;
  if(reader&&!reset){
@@ -1857,7 +2092,10 @@ async function loadIdeas(prefer=ir.id){
 }
 async function irSelect(id,open=true){
  if(ir.busy||ir.loading)return;
- if(open)ir.open=true;
+ if(open){
+   if(phoneMedia.matches&&!ir.open)ir.phoneListY=app.querySelector('.workspace-main')?.scrollTop||0;
+   ir.open=true;
+ }
  const n=++ir.seq;ir.id=id;ir.page=null;ir.mode='';ir.err='';irDraw(true);
  if(!id)return;
  if(open)app.querySelector('.idea-row[aria-current=true]')?.scrollIntoView({block:'nearest'});
@@ -1906,7 +2144,7 @@ async function decideIdea(action){
 }
 function irFooter(d){
  const draft=irDraft(),action=ir.mode;
- const info={accept:['Accept idea','Save this opportunity to Raw. No task will be created.'],dismiss:['Dismiss idea','Move this idea out of the inbox and keep the reason for future rounds.'],defer:['Defer idea','Return to the inbox on the selected date.']}[action];
+ const info={accept:['Accept idea','Save this opportunity to Brain. No task will be created.'],dismiss:['Dismiss idea','Move this idea out of the inbox and keep the reason for future rounds.'],defer:['Defer idea','Return to the inbox on the selected date.']}[action];
  return `<footer class="ir-foot">
  ${info?`<div class="ir-meta">${info[1]}</div>`:''}
  <textarea id="idea-note" rows="1" aria-label="Feedback" placeholder="${action?'Add a reason (optional)':'Write a comment…'}" maxlength="2000" ${ir.busy?'disabled':''}>${esc(draft.text)}</textarea>
@@ -1959,50 +2197,134 @@ document.addEventListener('keydown',e=>{
  if(e.key==='j'||e.key==='k'){e.preventDefault();irMove(e.key==='j'?1:-1)}
 });
 
-function archDiagram(layout) {
-  const zones = layout.zones.map(([x, y, w, h, name]) =>
-    (name==='Mac worker'?'<g class="host-link" tabindex="0" role="button" aria-label="Inspect Mac worker" '+act('archInspect','mac')+'>':'')+
-    '<rect class="arch-zone" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/>' +
-    '<text class="arch-zone-name" x="' + (x + 14) + '" y="' + (y + 24) + '">' + esc(name) + '</text>'+(name==='Mac worker'?'<text x="'+(x+90)+'" y="'+(y+24)+'" fill="currentColor">↗</text></g>':'')
-  ).join('');
-  const edges = layout.edges.map(([path, label, x, y, kind]) => {
-    const type = kind || 'standard';
-    const end = type === 'branch' ? '' : ' marker-end="url(#arch-arrow-' + type + ')"';
-    return '<path class="arch-edge ' + type + '" d="' + path + '"' + end + '/>' +
-      (label ? '<text class="arch-edge-label" x="' + x + '" y="' + y + '">' + esc(label) + '</text>' : '');
+// Each flow has one topology. Components groups it by responsibility,
+// Deployment by host. Coordinates are [stage, lane] in either direction.
+// Use the very same panels and links when changing reading direction.
+// Half steps are gutters. Route parallel lines in separate lanes in each gutter.
+function archLayout() {
+  const view=ARCH_LAYOUTS[S.archLayout], vertical=archDirection()==='tb';
+  const transpose=(x,y)=>vertical?[y,x]:[x,y];
+  const panels={}, width=1160, cardWidth=212, gap=view.hosts?108:72;
+  const heights=[0,0,0,0];
+  view.rows.forEach((row,j)=>row.forEach((cell,i)=>{
+    if(!cell)return;
+    const [key,name,members]=cell, [col,row]=transpose(i,j), ids=members.split(' ');
+    const step=ids.length===1?52:35, h=30+ids.length*step;
+    heights[row]=Math.max(heights[row],h);
+    panels[key]={key,name,col,row,ids,step,w:cardWidth,h};
+  }));
+  let cursor=view.hosts?92:20;
+  const tops=heights.map(h=>{const y=cursor;cursor+=h+gap;return y});
+  const height=cursor-gap+30;
+  const X=i=>i<0?8:i>3?1152:133+298*i;
+  const Y=i=>i===3.5?height-9:Number.isInteger(i)?tops[i]+heights[i]/2:tops[i+.5]-gap/2-(view.hosts?8:0);
+  for(const p of Object.values(panels)){
+    p.x=X(p.col);p.y=Y(p.row);
+  }
+  const zones=(view.hosts||[]).map(([name,first,last])=>{
+    const a=panels[first],b=panels[last], left=a.x-cardWidth/2-13, top=tops[a.row]-33;
+    const labelX=left+13+(vertical&&name==='Mac worker'?298:0);
+    return {name,left,labelX,top,w:b.x+cardWidth/2+13-left,h:tops[b.row]+heights[b.row]+13-top};
+  });
+  const point=([x,y])=>[X(x),Y(y)];
+  // The optional last array gives each segment a perpendicular offset, in pixels.
+  const edges=view.links.map(([from,to,label,kind,via=[],offsets=[]])=>{
+    const a=panels[from],b=panels[to];
+    const points=[[a.x,a.y],...via.map(p=>point(transpose(...p))),[b.x,b.y]];
+    const axes=points.slice(1).map((q,i)=>points[i][0]===q[0]?1:0);
+    axes.forEach((axis,i)=>{
+      points[i][1-axis]=points[i+1][1-axis]=points[i][1-axis]+(offsets[i]||0);
+    });
+    const clip=(p,q,box,axis)=>{
+      p[axis]+=Math.sign(q[axis]-p[axis])*((axis?box.h:box.w)/2+1);
+    };
+    clip(points[0],points[1],a,axes[0]);
+    clip(points.at(-1),points.at(-2),b,axes.at(-1));
+    return {from,to,label,kind,points};
+  });
+  return {title:view.title,width,height,panels,edges,zones};
+}
+
+// Put labels in free space beside the line. Account for other lines and host headings.
+function archLabels(layout){
+  const blocks=[], {panels,zones,edges,width,height}=layout;
+  for(const p of Object.values(panels))blocks.push([p.x-p.w/2,p.y-p.h/2,p.x+p.w/2,p.y+p.h/2]);
+  for(const z of zones)blocks.push([z.labelX-4,z.top+4,z.labelX+z.name.length*9+15,z.top+30]);
+  for(const e of edges){
+    e.segments=e.points.slice(1).map(([x,y],i)=>{
+      const [a,b]=e.points[i];
+      blocks.push([Math.min(x,a)-1,Math.min(y,b)-1,Math.max(x,a)+1,Math.max(y,b)+1]);
+      return {x,y,a,b,length:Math.abs(x-a)+Math.abs(y-b)};
+    }).sort((a,b)=>b.length-a.length);
+  }
+  const ctx=document.createElement('canvas').getContext('2d');
+  ctx.font='500 13px '+getComputedStyle(document.body).fontFamily;
+  const labels=[];
+  for(const e of [...edges].sort((a,b)=>a.segments[0].length-b.segments[0].length)){
+    const w=ctx.measureText(e.label).width/2+3;
+    let placed=false;
+    for(const {x,y,a,b} of e.segments){
+      for(const f of [.5,.32,.68,.2,.8,.42,.58]){
+        for(const extra of [0,18,34]) for(const sign of [-1,1]){
+          if(placed)break;
+          const cx=a+(x-a)*f+(x===a?sign*(w+6+extra):0),cy=b+(y-b)*f+(y===b?sign*(15+extra):0);
+          if(cx-w<2||cx+w>width-2||cy<13||cy>height-13)continue;
+          if(blocks.some(([l,t,r,d])=>cx+w+2>l&&cx-w-2<r&&cy+12>t&&cy-12<d))continue;
+          blocks.push([cx-w,cy-10,cx+w,cy+10]);
+          labels.push(`<text class="arch-edge-label" text-anchor="middle" x="${cx}" y="${cy+4.5}">${esc(e.label)}</text>`);
+          placed=true;break;
+        }
+        if(placed)break;
+      }
+      if(placed)break;
+    }
+  }
+  return labels.join('');
+}
+
+function archPanel(p){
+  const cells=p.ids.map((id,i)=>{
+    const [name,subtitle]=ARCH_NODES[id],primary=archNodeSignals(id)[0];
+    const state=!monitored(id)?'':id==='mcp'&&primary?.state==='Reachable'?'Discovery reachable':primary?.state||'Unobserved';
+    const title=esc(state?name+' · '+state:name);
+    const store=ARCH_STORES.has(id), glyph=ARCH_NODE_ICONS[id];
+    const icon=store?'<ellipse class="arch-db-icon" cx="8" cy="3" rx="6" ry="2"/><path class="arch-db-icon" d="M2 3v10c0 3 12 3 12 0V3M2 8c0 3 12 3 12 0"/>':
+      glyph||'<path d="M2 5h12v8H2zM5 5V2h6v3M5 9h6"/>';
+    const line=p.step===52?20:22;
+    return `<g class="arch-node${store?' arch-store':''}" transform="translate(0 ${30+i*p.step})"
+        role="button" tabindex="0" ${act('archInspect',id)} aria-controls="arch-inspector"
+        aria-pressed="${S.archSelection===id}" aria-label="${title}">
+      <title>${title} · ${esc(subtitle)}</title>
+      <rect class="arch-node-box" x="1" y="1" width="${p.w-2}" height="${p.step-2}"/>
+      <g class="arch-node-icon" transform="translate(10 ${line-13})" aria-hidden="true">${icon}</g>
+      <text class="arch-node-title" x="34" y="${line}">${esc(name)}</text>
+      ${p.step===52?`<text class="arch-node-subtitle" x="34" y="39">${esc(subtitle)}</text>`:''}
+      ${state?`<circle class="arch-dot ${archTone(primary?.tone)}" cx="${p.w-13}" cy="${line-5}" r="4.3"/>`:''}
+    </g>`;
   }).join('');
-  const markers = ['major', 'standard', 'secondary', 'browser'].map(kind =>
-    '<marker id="arch-arrow-' + kind + '" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 7 6">' +
-    '<path class="arch-arrow ' + kind + '" d="M0 0L6 3L0 6Z"/></marker>'
-  ).join('');
-  const cards = Object.entries(layout.positions).map(([id, [x, y]]) => {
-    const [name, configuredSubtitle] = ARCH_NODES[id];
-    const schedule=health?.schedules?.[id==='ext'?'extractor':id==='dream'?'dreamer':''];
-    const subtitle=schedule?'Daily at '+schedule+' local':configuredSubtitle;
-    const [primary] = archNodeSignals(id);
-    const tone = archTone(primary?.tone);
-    const fullState = !monitored(id) ? '' : (id === 'mcp' && primary?.state === 'Reachable' ? 'Discovery reachable' : primary?.state || 'Unobserved');
-    const state = fullState.length > 23 ? fullState.slice(0, 22) + '…' : fullState;
-    const store = ARCH_STORES.has(id);
-    const width = store ? 184 : 164;
-    const textX = store ? 42 : 11;
-    const glyph = ARCH_NODE_ICONS[id];
-    const subtitleX = glyph ? 33 : textX;
-    const icon = store ? '<g transform="translate(2 18) scale(.8)"><rect class="arch-db-bg" x="10" y="11" width="30" height="29"/>' +
-      '<path class="arch-db-icon" d="M17 20v11c0 2 3.6 3.5 8 3.5s8-1.6 8-3.5V20m-16 5.3c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5"/>' +
-      '<ellipse class="arch-db-icon" cx="25" cy="20" rx="8" ry="3.5"/></g>' :
-      glyph ? '<g class="arch-node-icon" transform="translate(11 27)" aria-hidden="true">' + glyph + '</g>' : '';
-    const shift=fullState?0:8;
-    return '<g transform="translate(' + x + ' ' + y + ')" class="arch-node' + (store ? ' arch-store' : '') + '" role="button" tabindex="0" ' +
-      act('archInspect', id) + ' aria-controls="arch-inspector" aria-pressed="' + (S.archSelection === id) + '" aria-label="' + esc(fullState ? name + ' · ' + fullState : name) + '">' +
-      '<title>' + esc(fullState ? name + ' · ' + fullState : name) + '</title><rect class="arch-node-box" width="' + width + '" height="70"/>' + '<g transform="translate(0 ' + shift + ')">' + icon +
-      '<text class="arch-node-title" x="11" y="21">' + esc(name) + '</text>' +
-      '<text class="arch-node-subtitle" x="' + subtitleX + '" y="39">' + esc(subtitle) + '</text></g>' +
-      (fullState ? '<circle class="arch-dot ' + tone + '" cx="' + (textX + 4) + '" cy="55" r="4.3"/>' +
-      '<text class="arch-node-state" x="' + (textX + 14) + '" y="59">' + esc(state) + '</text>' : '') + '</g>';
+  return `<g class="arch-panel" data-panel="${p.key}" transform="translate(${p.x-p.w/2} ${p.y-p.h/2})">
+    <rect class="arch-panel-frame" width="${p.w}" height="${p.h}" rx="7"/>
+    <text class="arch-panel-title" x="11" y="20">${esc(p.name)}</text>${cells}</g>`;
+}
+
+function archDiagram(layout){
+  const zones=layout.zones.map(({name,left,labelX,top,w,h})=>{
+    const mac=name==='Mac worker';
+    return `<g ${mac?'class="host-link" tabindex="0" role="button" aria-label="Inspect Mac worker" '+act('archInspect','mac'):''}>
+      <rect class="arch-zone" x="${left}" y="${top}" width="${w}" height="${h}" rx="10"/>
+      <text class="arch-zone-name" x="${labelX}" y="${top+22}">${esc(name)}</text>
+      ${mac?`<path transform="translate(${labelX+name.length*9+10} ${top+12})" d="M0 9L9 0M1 0H9V8" fill="none" stroke="currentColor" stroke-width="1.5"/>`:''}
+    </g>`;
   }).join('');
-  return '<svg class="arch-graph" viewBox="0 0 ' + layout.width + ' ' + layout.height + '" role="group" aria-label="' +
-    layout.title + ' diagram"><defs>' + markers + '</defs>' + zones + edges + cards + '</svg>';
+  const defs=['major','standard','secondary','browser'].map(kind=>`<marker id="arch-arrow-${kind}" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 7 6">
+    <path class="arch-arrow ${kind}" d="M0 0L6 3L0 6Z"/></marker>`).join('');
+  const edges=layout.edges.map(({from,to,label,kind,points})=>{
+    const d='M'+points.map(p=>p.join(' ')).join('L');
+    return `<path class="arch-bridge" d="${d}"/><path class="arch-edge ${kind}" data-from="${from}" data-to="${to}"
+      d="${d}" marker-end="url(#arch-arrow-${kind})"><title>${esc(label)}</title></path>`;
+  }).join('');
+  return `<svg class="arch-graph" viewBox="0 0 ${layout.width} ${layout.height}" role="group" aria-label="${layout.title} diagram">
+    <defs>${defs}</defs>${zones}${edges}${archLabels(layout)}${Object.values(layout.panels).map(archPanel).join('')}</svg>`;
 }
 
 function archDate(value){
@@ -2064,13 +2386,24 @@ function archInspector() {
     '<div class="arch-observation-source">' + esc(s.source) + ' · ' + (s.observedAt ? '<time datetime="' + esc(s.observedAt) + '">' + esc(archDate(s.observedAt)) + ' · ' + since(s.observedAt) + '</time>' : 'No observation time') + '</div>' +
     '<p>' + esc(s.detail) + '</p></div>'
   ).join('');
-  const history=id==='mac'?machineView():node && !monitored(id)?'':archHistory(id);
+  const score=health?.quality?.[0]?.groups.hybrid.all;
+  const benchmark=['encoder','db','mcp','index','signal:search','rank','benchmark','reports','quality'].includes(id)?
+    '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/quality">Open Quality →</a><small>'+
+    (score?.n?'Hybrid Hit@5 · '+dPct(score.five/score.n)+' · '+dTime(health.quality[0].at)+' Rome':'No eligible benchmark sample')+'</small></div>':'';
+  const ideas=['ideator','api','review','ideas','mirror'].includes(id)?
+    '<div class="dm dm-mini"><a class="dm-link" href="#ideas">Open Ideas →</a></div>':'';
+  const usage=cloudDetail(id==='rank'?'db':id);
+  const counters=health?.supabase?.metrics||[];
+  const cloud=['management','sampler','usage','cloud'].includes(id)?
+    '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/cloud">Open Cloud →</a><small>'+
+    (counters.length?'Latest sample · '+dTime(Math.max(...counters.map(m=>m.at)))+' Rome':'No capacity sample')+'</small></div>':'';
+  const history=id==='mac'?machineView():(usage||(node&&!monitored(id)))?'':archHistory(id);
   return '<section id="arch-inspector" class="arch-inspector" aria-label="Component details">' +
     '<header><div><h2>' + esc(name) + '</h2><span>' + esc(subtitle) + '</span></div>' +
     '<button type="button" class="btn hov" ' + act('archClose') + '>Close details</button></header>' +
-    '<div class="arch-inspector-content">' + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
+    '<div class="arch-inspector-content">' + usage + cloud + benchmark + ideas + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
     (revision ? '<p>Revision <code title="' + esc(revision) + '">' + short(revision) + '</code></p>' : '') +
-    (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') + history + '</div></section>';
+    (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') + archPeers(id) + history + '</div></section>';
 }
 
 function archLegend() {
@@ -2091,7 +2424,9 @@ function archLegend() {
 }
 
 function architectureView() {
-  const layout = archLayout();
+  const layout=archLayout();
+  const list=phoneMedia.matches&&!phoneDiagram;
+  const mode=phoneMedia.matches?'<button type="button" class="btn hov" '+act('phoneDiagram')+'>'+(list?'Diagram':'List')+'</button>':'';
   const orientation = [['lr','Left → right'],['tb','Top → bottom']].map(([key,title])=>
     `<button type="button" aria-label="${title}" title="${title}" aria-pressed="${archDirection()===key}" ${act('archDirection',key)}>
       <svg class="g" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -2106,18 +2441,18 @@ function architectureView() {
     esc(s.label + ' · ' + s.state) + '</button>'
   ).join('');
   return '<div class="arch-page" data-layout="' + S.archLayout + '"><div class="title-row"><div><h1>Architecture</h1><p>' + observed() + '</p></div>' +
-    '<div class="arch-actions"><div class="seg" role="group" aria-label="Architecture view">' + views + '</div><div class="seg" role="group" aria-label="Reading direction">'+orientation+'</div>' +
+    '<div class="arch-actions"><div class="seg" role="group" aria-label="Architecture view">' + views + '</div>'+mode+(list?'':'<div class="seg" role="group" aria-label="Reading direction">'+orientation+'</div>') +
     '<button class="hov btn" type="button" ' + act('refresh') + '>Refresh</button></div></div>' +
     (!health ? '<p role="status">' + (loading.has('status') ? 'Loading observations…' : 'Live observations are unavailable.') + '</p>' : '') +
     (alerts ? '<section class="arch-alerts" aria-label="Active alerts">' + alerts + '</section>' : '') +
-    '<section class="arch-board" aria-label="' + layout.title + '">' + archLegend() +
-    '<div class="arch-canvas" style="--diagram-min:'+Math.ceil(layout.width*.85)+'px" data-layout="' + S.archLayout + '" role="region" aria-label="' + layout.title +
-    ' diagram viewport">' + archDiagram(layout) + '</div></section>'+ideaFlow()+'</div>';
+    '<section class="arch-board" aria-label="'+layout.title+'">'+(list?phoneNodes(layout):
+      archLegend()+`<div class="arch-canvas" style="--diagram-min:${Math.ceil(layout.width*.86)}px"
+        role="region" aria-label="${layout.title} diagram viewport">${archDiagram(layout)}</div>`)+'</section></div>';
 }
 
 /* ------------------------------------------------------------------ render, routing, events */
 const app = document.getElementById('app');
-const VIEWS = { raw:rawView, ideas:ideasView, costs:costView, health:healthView, graph: graphView, runs: runsView, architecture: architectureView };
+const VIEWS = { raw:rawView, ideas:ideasView, costs:costView, health:healthView, cloud:cloudView, quality:qualityView, graph: graphView, runs: runsView, architecture: architectureView };
 // Keep only complete entries in the collapsed key, including for keyboard users.
 let legendResize;
 function fitLegend(){
@@ -2145,6 +2480,7 @@ function fitLegend(){
   measure();
 }
 function render() {
+  const menuOpen=app.querySelector('.phone-nav')?.open;
   const mainScroll=app.querySelector('.workspace-main')?.scrollTop||0;
   const drawerScroll=app.querySelector('.arch-inspector')?.scrollTop||0;
   const atlasDrawer=app.querySelector('.atlas-inspector');
@@ -2153,14 +2489,20 @@ function render() {
   const a = document.activeElement, all = [...app.querySelectorAll('[data-act],a[href]')];
   const fIdx = all.indexOf(a), fKey = a && a.closest ? (a.id || (a.dataset.act ? a.dataset.act + '|' + (a.dataset.arg || '') : a.getAttribute('href'))) : null;
   const caret = a && a.id === 'q' ? a.selectionStart : null;
-  document.title = VIEW_TITLE[S.view] + ' · Memini control room';
+  document.title = phoneMedia.matches ? 'Memini' : VIEW_TITLE[S.view] + ' · Memini control room';
   const atlasView = S.view === 'graph' && S.mode === 'atlas' && atlasPages.length > 0;
-  app.innerHTML = `<div class="workspace-shell${atlasView ? ' atlas-shell' : ''}${atlasView && S.expanded ? ' expanded' : ''}${railCollapsed()?' rail-collapsed':''}">${sidebar()}<main class="workspace-main${atlasView ? ' atlas-main' : ''}">${topbar()}${VIEWS[S.view]()}</main>${S.view==='architecture'?archInspector():S.view==='graph'?atlasInspector():''}</div>`;
+  app.innerHTML = `<div class="workspace-shell${atlasView ? ' atlas-shell' : ''}${atlasView && S.expanded ? ' expanded' : ''}${railCollapsed()?' rail-collapsed':''}${phoneMedia.matches&&phoneControls?' phone-settings':''}">${phoneMedia.matches?phoneHeader():sidebar()}<main class="workspace-main${atlasView ? ' atlas-main' : ''}">${topbar()}${VIEWS[S.view]()}</main>${S.view==='architecture'?archInspector():S.view==='graph'?atlasInspector():''}</div>`;
   app.querySelector('.workspace-main').scrollTop=mainScroll;
   const drawer=app.querySelector('.arch-inspector');
   if(drawer)drawer.scrollTop=drawerScroll;
   const pageDrawer=app.querySelector('.atlas-inspector');
   if(pageDrawer)pageDrawer.scrollTop=atlasDrawerScroll;
+  if(phoneMedia.matches){
+    if(drawer||pageDrawer){
+      app.querySelector('.workspace-main').inert=true;
+      app.querySelector('.phone-top').inert=true;
+    }else if(menuOpen)app.querySelector('.phone-nav').showModal();
+  }
   fitLegend();
   bindSeries();
   if (fKey) {
@@ -2177,14 +2519,18 @@ function go(hash) { if (location.hash !== hash) history.pushState(null, '', hash
 function route() {
   const [v, id, pageId] = location.hash.slice(1).split('/');
   const prev = S.view;
-  if (v === 'architecture' || v === 'system') S.view = 'architecture';
+  if (v === 'architecture' || v === 'system') {
+    if(prev!=='architecture') S.archSelection='';
+    S.view='architecture';
+    if(id) history.replaceState(null,'','#architecture');
+  }
   else if(v==='ideas'){S.view='ideas';if(prev!=='ideas')loadIdeas()}
   else if (v === 'monitoring') {
-    S.view = !id||id==='raw'?'raw':id==='health'?'health':'costs';
+    S.view = !id||id==='raw'?'raw':id==='health'?'health':id==='cloud'?'cloud':id==='quality'?'quality':'costs';
     let job='';
     try{job=decodeURIComponent(pageId||'')}catch{}
     if(S.view==='health'){dash.healthJob=job;if(job)dash.healthDays=7}
-    else {dash.job=job;if(job){dash.days=7;dash.monthly=false}}
+    else if(S.view==='costs'){dash.job=job;if(job){dash.days=7;dash.monthly=false}}
   }
   else if (v === 'runs') {
     S.view = 'runs';
@@ -2216,14 +2562,20 @@ function setTheme(name, remember) {
 }
 const ACT = {
   ideasFilter:irSwitch, ideasReload:()=>loadIdeas(),ideaOpen:id=>irSelect(id),ideaDecision:decideIdea,
-  ideaCancel:()=>{ir.mode='';ir.err='';irDraw()},ideaBack:()=>{ir.open=false;irDraw()},
+  ideaCancel:()=>{ir.mode='';ir.err='';irDraw()},ideaBack:()=>{ir.open=false;irDraw();if(phoneMedia.matches)app.querySelector('.workspace-main')?.scrollTo(0,ir.phoneListY||0)},
   ideaNotice:()=>{ir.note='';irDraw()},ideaMove:irMove,
   dmMode: mode=>{dash.monthly=mode==='month';dash.month='';render()},
   dmHistory,
   dmBin: key=>{if(dash.monthly){dash.month=key;render()}else dmHistory('day|'+key)},
+  cloudInspect: id=>{go('#architecture');ACT.archInspect(id)},
   dmSignal: key=>{go('#architecture');ACT.archInspect('signal:'+key)},
   theme: v => { setTheme(v, true); render(); },
-  railToggle: () => {railPreference=!railCollapsed();try{localStorage.setItem('secondbrain-rail-collapsed',String(railPreference));}catch{}render();},
+  phoneMenu:()=>app.querySelector('.phone-nav').showModal(),
+  phoneSettings:()=>{phoneControls=!phoneControls;render()},
+  phoneDiagram:()=>{phoneDiagram=!phoneDiagram;render()},
+  railToggle: () => {
+    if(phoneMedia.matches){app.querySelector('.phone-nav').close();return}
+    railPreference=!railCollapsed();try{localStorage.setItem('secondbrain-rail-collapsed',String(railPreference));}catch{}render();},
   refresh,
   archDirection: value => {
     const archDirections={...S.archDirections,[S.archLayout]:value};
@@ -2231,14 +2583,19 @@ const ACT = {
     set({archDirections});
   },
   archView: id => {
-    const selection = S.archSelection;
-    set({ archLayout: id, archSelection: selection.startsWith('signal:') || ARCH_LAYOUTS[id].positions[selection] ? selection : '' });
+    set({archLayout:id,archSelection:id==='components'&&S.archSelection==='mac'?'':S.archSelection});
+    app.querySelector('.workspace-main').scrollTo(0,0);
   },
-  archInspect: id => { if(id==='mac')loadMachine();set({ archSelection: id }); const drawer=app.querySelector('.arch-inspector'); if(drawer){drawer.scrollTop=0;drawer.querySelector('button')?.focus({preventScroll:true});} },
+  archInspect: id => {
+    if(id==='mac')loadMachine();
+    set({archSelection:id});
+    const drawer=app.querySelector('.arch-inspector');
+    if(drawer){drawer.scrollTop=0;drawer.querySelector('button')?.focus({preventScroll:true});}
+  },
   archClose: () => {
-    const selection = S.archSelection;
-    set({ archSelection: '' });
-    [...app.querySelectorAll('[data-act="archInspect"]')].find(el => el.dataset.arg === selection)?.focus({ preventScroll: true });
+    const selection=S.archSelection;
+    set({archSelection:''});
+    [...app.querySelectorAll('[data-act="archInspect"]')].find(el=>el.dataset.arg===selection)?.focus({preventScroll:true});
   },
   pick: id => ACT.find(id),
   find: id => {
@@ -2271,6 +2628,9 @@ const ACT = {
   }
 };
 const CHANGE = {
+  qualityLanguage: el=>{qualityLanguage=el.value;render()},
+  cloudMetric: el=>{cloudChart.metric=el.value;render()},
+  cloudDays: el=>{cloudChart.days=Number(el.value);render()},
   dmJob: el=>{dash.job=el.value;history.replaceState(null,'',dLink('costs',dash.job));render()},
   dmMonth: el=>{dash.month=el.value;render()},
   dmPeriod: el=>{dash.days=Number(el.value);render()},
@@ -2326,6 +2686,7 @@ const CHANGE = {
   unlinked: el => { S.unlinked=el.checked; atlasCamera.y=atlasWorldHeight()/2; atlasCamera.x=WikiAtlas.width/2; atlasCamera.zoom=1; render(); }
 };
 app.addEventListener('click', e => {
+  if(e.target.matches('dialog.phone-nav')||e.target.closest('.phone-nav a'))app.querySelector('.phone-nav').close();
   const t = e.target.closest('[data-act]');
   if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
   ACT[t.dataset.act]?.(t.dataset.arg, t, e);
@@ -2336,7 +2697,7 @@ app.addEventListener('keydown', e => {
   const component = e.target.closest('.arch-node,.host-link');
   if (component && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
-    ACT.archInspect(component.dataset.arg);
+    ACT.archInspect(component.dataset.arg,component);
     return;
   }
   if (S.view === 'architecture' && S.archSelection && e.key === 'Escape') {
@@ -2358,6 +2719,7 @@ let savedTheme = null;
 try { const stored=JSON.parse(localStorage.getItem('brain-directions')); for(const k of ['deployment','components'])if(['lr','tb'].includes(stored?.[k]))S.archDirections[k]=stored[k]; } catch {}
 try { savedTheme = localStorage.getItem('secondbrain-appearance'); } catch {}
 setTheme(savedTheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), false);
+phoneMedia.addEventListener('change',()=>render());
 railMedia.addEventListener('change',()=>{if(railPreference===null)render();});
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);

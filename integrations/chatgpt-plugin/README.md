@@ -4,7 +4,7 @@ This optional example packages instructions and the Memini icon for a workspace 
 
 | Included instructions | What they use |
 | --- | --- |
-| [Memory](../../skills/brain-memory/SKILL.md) | Search and cite a Wiki revision with `brain:read`. |
+| [Memory](../../skills/brain-memory/SKILL.md) | Search, fetch a cited section, follow context and review changes with `brain:read`. |
 | [Raw intake](../../skills/brain-raw-intake/SKILL.md) | Save an explicitly requested note with `brain:capture`. Imports need a separate executor. |
 | [Ideas](../../skills/brain-ideas/SKILL.md) | Review proposals and record human decisions with `brain:ideas`. |
 

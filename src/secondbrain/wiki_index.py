@@ -4,21 +4,59 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
 import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Collection, Iterable
+from urllib.parse import unquote, urlsplit
 
 import yaml
 
-from .dreamer_publish import FOOTNOTE, MANAGED_END, MANAGED_START, NAV_END, NAV_START
+from .dreamer_policy import page_classification
+from .dreamer_publish import dated_fact, FOOTNOTE, MANAGED_END, MANAGED_START, NAV_END, NAV_START
 
 
-CHUNKER = "okf-heading-v3-1100"
+CHUNKER = "okf-heading-v4-1100"
 MAX_CHARS = 1100
 EMPTY_HASH = hashlib.sha256(b"").hexdigest()
 LEDGER_PATH = ".brain/forget.json"
+
+
+LINK = re.compile(r"(?<!!)\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
+FENCE = re.compile(r"^ {0,3}([~]{3,}|[\x60]{3,})(.*)$")
+CODE = re.compile(r"(\x60+).*?\1")
+
+
+def links(body):
+    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+    fence = ""
+    for line in body.splitlines():
+        marker = FENCE.match(line)
+        if marker:
+            mark, rest = marker.groups()
+            if not fence:
+                fence = mark
+            elif mark[0] == fence[0] and len(mark) >= len(fence) and not rest.strip():
+                fence = ""
+            continue
+        if not fence and not line.startswith(("    ", "\t")):
+            for match in LINK.finditer(CODE.sub("", line)):
+                try:
+                    url = urlsplit(match[1] or match[2])
+                except ValueError:
+                    continue
+                if not url.scheme and not url.netloc and url.path.endswith(".md"):
+                    yield unquote(url.path)
+
+
+def resolved_links(path, body):
+    for target in links(body):
+        if target.startswith("/"):
+            yield posixpath.normpath(target.lstrip("/"))
+        else:
+            yield posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
 
 
 def digest(data: bytes) -> str:
@@ -113,7 +151,7 @@ def divide(text: str) -> Iterable[str]:
         yield text.strip()
 
 
-def sections(body: str, generated_definitions: Collection[str] = ()) -> tuple[str | None, list[dict]]:
+def sections(body: str, generated_definitions: Collection[str] = (), *, facts=None) -> tuple[str | None, list[dict]]:
     output, stack, lines = [], [], []
     ids = set()
     anchor, fence, first_title = "", "", None
@@ -145,6 +183,8 @@ def sections(body: str, generated_definitions: Collection[str] = ()) -> tuple[st
             lines.append(line)
             continue
         if not fence:
+            if facts is not None and (fact := dated_fact(line)):
+                facts.append({**fact, "anchor": anchor})
             if line in (MANAGED_START, MANAGED_END):
                 managed = line == MANAGED_START
                 continue
@@ -186,7 +226,12 @@ def parse_page(path: str, raw: bytes) -> dict:
             f"[^{source['id']}]: <{source['resource']}>" for source in source_items
             if isinstance(source, dict) and "id" in source and "resource" in source
         }
-        heading, parts = sections(body, generated_definitions)
+        facts = []
+        heading, parts = sections(body, generated_definitions, facts=facts)
+        definitions = set(re.findall(r"^\[\^([a-zA-Z0-9._:-]+)\]:\s*\S", body, re.MULTILINE))
+        anchors = {part["anchor"] for part in parts}
+        facts = [fact for fact in facts if set(fact["citations"]) <= definitions
+                 and (not fact["supersedes"] or fact["supersedes"] in anchors - {fact["anchor"]})]
         page_id = meta.get("id", meta.get("page_id", path))
         title = meta.get("title", heading or PurePosixPath(path).stem)
         context = meta.get("context")
@@ -197,6 +242,9 @@ def parse_page(path: str, raw: bytes) -> dict:
         sources = string_ids(meta.get("sources"), "sources", ("evidence_id", "id", "path", "url", "fingerprint", "resource", "page_id"))
         dependencies = string_ids(meta.get("depends_on"), "depends_on", ("page_id", "id", "path"))
         return {"id": page_id, "title": title, "context": context, "sources": sorted(sources),
+                "type": meta.get("type") if isinstance(meta.get("type"), str) else None,
+                "projects": page_classification(meta).get("project", []),
+                "links": sorted(set(resolved_links(path, body))), "facts": facts,
                 "depends_on": sorted(dependencies), "parts": parts}
     except (ValueError, TypeError, yaml.YAMLError) as exc:
         # Attach the path, not private page content, to the operator-facing error.

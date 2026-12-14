@@ -6,6 +6,8 @@ The [Ideator](../src/secondbrain/ideator.py) looks for useful connections betwee
 
 ![Aurora inbox with a proposal, two sources and the operator's comment](screenshots/ideas.png)
 
+Follow the Ideator and Ideas API on the [deployment diagram](deployment.md#reference-topology).
+
 ## Review a proposal
 
 Search the current queue or use **J** and **K** to move between proposals. Inspect the proposed first step, source paths at the recorded Wiki revision, agent checks and earlier feedback. Failed checks appear under **Filtered by AI**. Passing the checks does not approve the proposal.

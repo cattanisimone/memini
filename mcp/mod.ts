@@ -8,7 +8,8 @@ import { makeHandler } from "./handler.mjs";
 import { Problem, listSetting } from "./util.mjs";
 
 type Env = (key: string) => string | undefined;
-export function createHandler(getenv: Env) {
+type QueryEncoder = (text:string) => Promise<{embedding?:number[],profile?:string,reason?:string}>;
+export function createHandler(getenv: Env, native?:QueryEncoder) {
   function need(name: string) {
     const value = getenv(name);
     if (!value) throw new Error("Missing required configuration: " + name);
@@ -47,25 +48,39 @@ export function createHandler(getenv: Env) {
   const embedURL=getenv("BRAIN_EMBED_URL");
   const embedToken=getenv("BRAIN_EMBED_TOKEN");
   async function embed(text:string) {
-    if (!embedURL) return null;
+    if (!embedURL) {
+      if (!native) return {reason:"unconfigured"};
+      try { return await native(text); }
+      catch(error) {
+        return {reason:error instanceof DOMException && error.name==="TimeoutError" ? "timeout":"unavailable"};
+      }
+    }
     const headers:Record<string,string>={"Content-Type":"application/json"};
     if (embedToken) headers.Authorization="Bearer "+embedToken;
     try {
       const r=await fetch(embedURL,{method:"POST",headers,body:JSON.stringify({text}),
         redirect:"error",signal:AbortSignal.timeout(10000)});
-      if (!r.ok) return null;
+      if (!r.ok) return {reason:"http_error"};
       const body=await r.json();
-      if (typeof body.profile!=="string" || !body.profile || !Array.isArray(body.embedding) ||
-        body.embedding.length !== 384 || !body.embedding.every(Number.isFinite)) return null;
+      if (!body || typeof body.profile!=="string" || !body.profile || !Array.isArray(body.embedding) ||
+        body.embedding.length !== 384 || !body.embedding.every(Number.isFinite) || !body.embedding.some((x:number)=>x!==0))
+        return {reason:"invalid_response"};
       return {embedding:body.embedding as number[],profile:body.profile as string};
-    } catch { return null; } // Lexical search explicitly reports its mode during an encoder outage.
+    } catch(error) {
+      return {reason:error instanceof SyntaxError ? "invalid_response" :
+        error instanceof DOMException && error.name==="TimeoutError" ? "timeout":"unavailable"};
+    }
   }
-  async function searchDB(params:Record<string,unknown>) {
+  async function searchDB(params:Record<string,unknown>,rpc="brain_recall") {
     const headers:Record<string,string>={"Content-Type":"application/json",Authorization:"Bearer "+restToken};
     if (apiKey) headers.apikey=apiKey;
-    const r=await fetch(rest+"/rpc/brain_search",{method:"POST",headers,body:JSON.stringify(params),
+    const r=await fetch(rest+"/rpc/"+rpc,{method:"POST",headers,body:JSON.stringify(params),
       redirect:"error",signal:AbortSignal.timeout(15000)});
-    if (!r.ok) throw new Problem(503,"Search index unavailable or out of date.");
+    if (!r.ok) {
+      if (r.status===400 && params.p_embedding && (await r.json().catch(()=>null))?.message==="Embedding profile mismatch")
+        throw Object.assign(new Error("Encoder profile changed."),{code:"profile_mismatch"});
+      throw new Problem(503,"Search index unavailable or out of date.");
+    }
     return await r.json();
   }
   const ideasRepo=getenv("BRAIN_IDEAS_REPO");
@@ -84,6 +99,8 @@ export function createHandler(getenv: Env) {
       installToken:()=>token(null,false),repoToken:(repo:string)=>token(repo,false)});
   }
   const service=brainTools({wiki,raw,embed,searchDB,parseYaml,projects,
+    contextDB:(params:Record<string,unknown>)=>searchDB(params,"brain_context"),
+    report:(summary:unknown)=>console.info("brain_search",summary),
     forgetWriters:listSetting(getenv("BRAIN_FORGET_WRITERS"))});
   const api=ideasRepo?ideaService({store:gitReader({repo:ideasRepo,branch,issueToken,write:true}),wiki,raw,fetchPage:service.fetch}):null;
   if(api) Object.assign(service,api.tools);

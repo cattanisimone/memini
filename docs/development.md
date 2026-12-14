@@ -22,9 +22,13 @@ python tests/control_ui_browser.py
 
 Optional tests can skip when dependencies or integration services are absent. Review skips with `pytest -rs`. These checks do not certify a production deployment.
 
+## Architecture and retrieval checks
+
+Follow the [shared instructions](../AGENTS.md) when a change affects a workflow. Check the single Components diagram and the single Deployment diagram in both directions, including node details and the phone layout. Update the illustrative screenshots when the reference installation changes. Use [the Aurora fixture](../benchmarks/README.md) for a disposable database and real multilingual weights. See [the Edge build](supabase.md#optional-edge-e5) for encoder parity checks.
+
 ## Scope of the preview
 
-- Available for inspection: Python ingestion and workers, Git storage, SQL schema, MCP server, Atlas, monitoring UI and example local deployment.
+- Available for inspection: Python ingestion and workers, Git storage, SQL schema, MCP server, Atlas, Ideas, monitoring UI, retrieval benchmark, local deployment and optional Supabase Edge packages.
 - Requires independent setup: OAuth, access to model providers, GitHub App installations, embeddings, telemetry backends and periodic jobs.
 - External adapters illustrated by the architecture panel, including mailbox, browser and portfolio collectors, are examples of possible sources. This edition does not install them.
 - Screenshot data is synthetic. No sample server, production jobs, operational logs or personal archive is distributed.

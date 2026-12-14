@@ -63,7 +63,7 @@ def main() -> None:
     notification = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode()
     request(mcp, notification, {**headers, "Authorization": "Bearer " + token}, 202)
     offered = {tool["name"] for tool in rpc("tools/list", {})["tools"]}
-    if not {"search", "fetch"} <= offered:
+    if not {"search", "fetch", "context", "changes"} <= offered:
         raise ValueError("Expected read tools were not available")
     print("Public MCP, OIDC issuer, read-only client and read tools verified")
     # Exercise the actual hybrid service without printing private content.

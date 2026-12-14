@@ -29,6 +29,34 @@ class ProposalRejected(ValueError):
         self.feedback = {"rule": rule, "message": message, **details}
 
 
+FACT_PREFIX = re.compile(r"^- \[(decision|preference)\] @valid")
+FACT_LINE = re.compile(
+    r"^- \[(decision|preference)\] @valid\[(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)?\)"
+    r"(?: @supersedes\[#([\w-]+)\])? (.+)$"
+)
+
+
+def dated_fact(line, *, strict=False):
+    """Only explicit, directly cited, half-open effective dates are queryable."""
+    if not FACT_PREFIX.match(line):
+        return None
+    match = FACT_LINE.fullmatch(line)
+    if match and len(line) <= 480:
+        kind, start, end, previous, text = match.groups()
+        citations = FOOTNOTE.findall(text)
+        try:
+            first = date.fromisoformat(start)
+            if (not end or date.fromisoformat(end) > first) and citations and FOOTNOTE.sub("", text).strip():
+                return {"kind": kind, "start": start, "end": end, "citations": citations,
+                        "supersedes": previous, "text": line}
+        except ValueError:
+            pass
+    if strict:
+        raise ProposalRejected("invalid_validity", "Use a cited decision/preference with an explicit ISO date "
+                               "and optional later exclusive end date, up to 480 characters")
+    return None
+
+
 def manual_body(meta, body):
     """Treat edits outside the generated block, or to the block itself, as manual."""
     if body.count(MANAGED_START) != 1 or body.count(MANAGED_END) != 1:
@@ -266,6 +294,8 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
         used = set(FOOTNOTE.findall(body))
         if not keys or set(keys) != used or not used <= sources.keys():
             raise ProposalRejected("invalid_citations", "every citation must resolve to a supplied source")
+        for line in body.splitlines():
+            dated_fact(line, strict=True)
         evidence = [sources[k] for k in keys]
         suggested = set(string_list(action.get("depends_on", []), "depends_on"))
         required = set()

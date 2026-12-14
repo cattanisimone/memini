@@ -1,0 +1,18 @@
+project_id = "memini"
+
+[api]
+enabled = true
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[functions.memini-mcp]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/memini-mcp/index.ts"
+
+[functions.memini-e5]
+enabled = true
+# The private worker verifies timestamped HMAC requests before loading E5.
+verify_jwt = false
+entrypoint = "./functions/memini-e5/index.ts"
+static_files = ["./functions/memini-e5/assets/*"]

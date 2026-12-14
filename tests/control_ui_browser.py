@@ -1,5 +1,6 @@
 """Chromium smoke test using only synthetic control-room responses."""
 
+import os
 import re
 import subprocess
 import sys
@@ -69,7 +70,27 @@ GRAPH = {
 }
 
 
+HOUR_NOW = int(time.time() // 3600) * 3600
 STATUS = {
+    "quality": [{"sha": "a"*40, "suite": "b"*12, "ranker": "c"*12, "elapsed": 125, "at": HOUR_NOW, "missing": 0, "improved": 20,
+                 "regressed": 8, "negative": [4,4], "temporal": [8,8], "dated": 17, "facts": 19,
+                 "pages": 1151, "groups": {
+                     mode: {k: {"n": 25*m, "first": 10*m, "five": hits*m, "mrr": 0.54}
+                            for k,m in (("all",4),("it",1),("en",1),("es",1),("pt",1))}
+                     for mode,hits in (("lexical",12),("baseline",16),("hybrid",20))}}],
+    "supabase": {"model":101400000,"hours":22,"invocations":1500,"e5":15,
+                 "http_bytes":2100000,"index_bytes":1400000,"unknown_size":47,
+                 "searchBytes":49400000,"trend":{"bytesDay":1500000,"daysLeft":100},
+                 "storage":[[HOUR_NOW-i*86400,350000000-i*1500000] for i in range(8,-1,-1)],
+                 "series":[[HOUR_NOW-i*3600,0 if i==2 else 50+i,18000*i] for i in range(22,0,-1)],
+                 "edge":{"hours":20,"e5":15,"mcp":1420,"mcp_errors":3,"embeds":11,
+                         "embed_timed":10,"embed_ms":4430,"mcp_bytes":870000,"e5_bytes":123000},
+                 "metrics":[{"key":key,"value":n,"limit":limit,"at":1797000000,
+                             "tone":tone,"percent":pct,"stale":key=="traffic"}
+                            for key,n,limit,tone,pct in [
+                                ("database",350000000,500000000,"warn",70),
+                                ("functions",450000,500000,"fail",90),
+                                ("traffic",114500000,5000000000,"warn",2.29)]]},
     "rawMonitor": {"at": time.time(), "sources":[
         {"name":"MCP capture","pending":2,"files":27,"age":93000,"aged":1,"partial":1,"last":"2026-12-11"},
         {"name":"Other extractors","pending":0,"files":6,"age":None,"aged":0,"partial":0,"last":None}],
@@ -84,6 +105,10 @@ STATUS = {
     "extractorHistory":[{"id":"raw-checkpoint","finishedAt":"2026-12-11T03:00:09+01:00","duration":None,
                          "state":"Completed","source":"Raw export checkpoint"}],
     "signals": [
+        {"key":"quota-functions","label":"Supabase · Edge invocations","state":"90% projected","tone":"fail",
+         "source":"Project usage sample","observedAt":STAMP,"detail":"Projected over 30 days."},
+        {"key":"quota-traffic","label":"Supabase · Healthy test quota","state":"1% projected","tone":"ok",
+         "source":"Project usage sample","observedAt":STAMP,"detail":"Healthy quota."},
         {"key":"extractor","label":"Extractor ChatGPT","state":"Export published","tone":"ok",
          "source":"Raw checkpoint","observedAt":"2026-12-11T03:00:09+01:00","detail":"Verified fixture export."},
         {"key":"checkpoint","label":"Dreamer checkpoint","state":"Behind raw","tone":"off",
@@ -242,9 +267,81 @@ def check_dashboard_fit(page, chart, labels):
     page.set_viewport_size(original)
 
 
+def check_phone(browser, route_request, record_page_error):
+    phone = browser.new_context(viewport={"width": 390, "height": 844},
+                                is_mobile=True, has_touch=True, device_scale_factor=3)
+    phone.route("**/*", route_request)
+    phone.add_init_script("localStorage.setItem('secondbrain-rail-collapsed','false')")
+    page = phone.new_page()
+    page.on("pageerror", record_page_error)
+    page.set_default_timeout(7000)
+
+    def visit(name):
+        page.get_by_role("button", name="Open menu").tap()
+        menu = page.locator(".phone-nav")
+        expect(menu).to_be_visible()
+        menu.get_by_role("link", name=re.compile("^" + name + r"\b")).tap()
+        expect(page.locator(".phone-nav")).not_to_be_visible()
+
+    def fits(selector):
+        widths = page.locator(selector).evaluate_all(
+            "els => els.map(e=>[e.className,e.scrollWidth,e.clientWidth])")
+        assert widths and all(w <= c + 1 for _, w, c in widths), (page.url, widths)
+
+    page.goto(ORIGIN + "/#graph/test-page")
+    expect(page).to_have_title("Memini")
+    expect(page.locator('meta[name="apple-mobile-web-app-title"]')).to_have_attribute("content", "Memini")
+    expect(page.locator('link[rel="apple-touch-icon"]')).to_have_attribute("href", "/apple-touch-icon.png")
+    expect(page.locator('link[rel="manifest"]')).to_have_attribute("href", "/manifest.webmanifest")
+    page.get_by_role("button", name="Close inspector").tap()
+    expect(page.locator(".phone-top")).to_contain_text("Memini")
+    assert page.locator(".phone-top img").evaluate("async img => {await img.decode(); return img.naturalWidth}") == 180
+    expect(page.locator(".graph-config-row")).not_to_be_visible()
+    for width, height in ((390,844), (844,390), (375,812)):
+        page.set_viewport_size({"width":width, "height":height})
+        expect(page.locator(".phone-top")).to_be_visible()
+        frame = page.locator(".map-frame").bounding_box()
+        assert frame["width"] >= width-30 and frame["height"] >= height*.48, frame
+        fits(".workspace-main")
+        settings = page.get_by_role("button", name="Map settings")
+        settings.tap()
+        expect(page.locator(".graph-config-row")).to_be_visible()
+        settings.tap()
+    visit("Architecture")
+    page.locator('.phone-group [data-arg="dream"]').tap()
+    expect(page.locator(".arch-inspector")).to_be_visible()
+    fits(".arch-inspector")
+    page.get_by_role("button", name="Close details").tap()
+    page.get_by_role("button", name="Deployment", exact=True).tap()
+    expect(page.locator('.phone-group [data-arg="mac"]')).to_be_visible()
+    page.get_by_role("button", name="Diagram", exact=True).tap()
+    expect(page.locator(".arch-graph")).to_have_count(1)
+    expect(page.get_by_role("group", name="Deployment diagram")).to_be_visible()
+    page.get_by_role("button", name="List", exact=True).tap()
+    nodes = page.locator(".phone-group [data-act=archInspect]").evaluate_all("ns=>ns.map(n=>n.dataset.arg)")
+    assert len(set(nodes)) == len(nodes)
+    page.locator('.phone-group [data-arg="api"]').tap()
+    expect(page.locator(".arch-inspector")).to_contain_text("Shared MCP gateway")
+    page.get_by_role("button", name="Close details").tap()
+    expect(page.locator(".arch-page")).not_to_contain_text(re.compile("whatsapp", re.I))
+    fits(".workspace-main")
+    for name in ("Raw", "Cloud", "Costs", "Quality", "Health"):
+        visit(name)
+        expect(page.locator(".dm")).to_be_visible()
+        fits(".workspace-main, .dm-panel, .raw-heat")
+    visit("Ideas")
+    page.locator(".idea-row").first.tap()
+    expect(page.locator(".ir-content h2")).to_be_visible()
+    fits(".workspace-main")
+    page.locator('[data-act="ideaBack"]').tap()
+    expect(page.locator(".ir-list")).to_be_visible()
+    assert page.evaluate("localStorage.getItem('secondbrain-rail-collapsed')") == "false"
+    phone.close()
+
+
 def check_browser():
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=__import__("os").environ.get("CHROMIUM_PATH"))
+        browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
         context = browser.new_context(viewport={"width": 1400, "height": 960})
         page = context.new_page()
         page_errors = []
@@ -401,6 +498,7 @@ def check_browser():
         views = page.get_by_role("group", name="Architecture view")
         expect(views.get_by_role("button", name="Components")).to_have_attribute("aria-pressed", "true")
         components = page.get_by_role("group", name="Components diagram")
+        check_architecture_map(page, views)
         expect(components.get_by_role("button", name=re.compile(r"^File imports$"))).to_have_count(1)
         arrow_legend = page.get_by_role("group", name="Arrow legend")
         expect(arrow_legend.locator(".arch-legend-item")).to_have_text(
@@ -414,9 +512,9 @@ def check_browser():
         expect(direction.locator("button svg")).to_have_count(2)
         assert not direction.inner_text().strip()
         direction.get_by_role("button", name="Top → bottom").click()
-        stages = components.locator(".arch-zone-name")
-        expect(stages).to_have_text(["Agents", "Retrieval", "Processing", "Ingestion"])
-        vertical_order = stages.evaluate_all("(labels) => labels.map(label => label.getBoundingClientRect().top)")
+        stages = components.locator(".arch-panel-title")
+        expect(stages).to_have_count(16)
+        vertical_order = stages.evaluate_all("(labels) => labels.slice(0,4).map(n=>n.getBoundingClientRect().top)")
         assert vertical_order == sorted(set(vertical_order))
         agent_names = ("ChatGPT","Claude.ai","Codex","Claude Code")
         for agent in agent_names:
@@ -466,7 +564,7 @@ def check_browser():
         drawer.get_by_role("button", name="Close details").click()
         expect(components.get_by_role("button", name="ChatGPT", exact=True).locator(".arch-node-icon")).to_have_count(1)
         expect(components.locator(".arch-edge.browser")).to_have_count(1)
-        expect(components.get_by_text("Drive Chrome", exact=True)).to_be_visible()
+        expect(components.locator("text.arch-edge-label").filter(has_text="Chrome")).to_be_visible()
         projects = components.get_by_role("button", name=re.compile(r"^Project repositories$"))
         raw = components.get_by_role("button", name=re.compile(r"^Raw ·"))
         expect(projects.locator(".arch-db-icon")).to_have_count(2)
@@ -477,19 +575,23 @@ def check_browser():
         mail = components.get_by_role("button", name=re.compile(r"^Mail ·"))
         for upstream in (observer, collectors, extractor, portfolio, mail):
             bounds = upstream.bounding_box()
-            assert bounds["y"] > raw.bounding_box()["y"] + raw.bounding_box()["height"]
-        ingestion = components.locator(".arch-zone").last.bounding_box()
-        assert observer.bounding_box()["y"] > ingestion["y"] + ingestion["height"]
+            assert bounds["y"] + bounds["height"] < raw.bounding_box()["y"]
         expect(components.get_by_text("Read backup", exact=True)).to_have_count(0)
-        assert abs(projects.bounding_box()["y"] - raw.bounding_box()["y"]) < 1
-        expect(components.get_by_role("button", name="Search index · Unobserved").locator(".arch-dot.off")).to_have_count(1)
+        search = components.get_by_role("button", name="Search index · Unobserved")
+        expect(search.locator(".arch-dot.off")).to_have_count(1)
+        search.click()
+        usage = drawer.get_by_role("region", name="Cloud usage")
+        expect(usage).to_contain_text("49.4 MB")
+        expect(usage).to_contain_text("150.0 MB")
+        expect(usage.get_by_role("link")).to_have_attribute("href", "#monitoring/cloud")
+        drawer.get_by_role("button",name="Close details").click()
         mail.click()
         expect(page.locator("#arch-inspector")).to_contain_text("local Swift helper")
         expect(page.locator("#arch-inspector")).to_contain_text("Bring your own collector")
         page.get_by_role("button", name="Close details").click()
         expect(components.get_by_text("Portfolio", exact=True)).to_be_visible()
         dreamer=components.get_by_role("button", name="Dreamer · Last run failed")
-        assert dreamer.bounding_box()["y"] < raw.bounding_box()["y"]
+        assert dreamer.bounding_box()["y"] > raw.bounding_box()["y"]
         expect(dreamer.locator(".arch-dot.fail")).to_have_count(1)
         dreamer.press("Enter")
         expect(drawer.get_by_role("region",name="Execution history").get_by_role("link",name=re.compile("Rome"))).to_have_count(1)
@@ -497,11 +599,11 @@ def check_browser():
         drawer.get_by_role("button",name="Close details").click()
         indexer = components.get_by_role("button", name="Indexer · Matches observed wiki")
         expect(indexer.locator(".arch-dot.ok")).to_have_count(1)
-        read_wiki = components.get_by_text("Read Wiki", exact=True).bounding_box()
-        indexer_card = indexer.bounding_box()
-        assert read_wiki["x"] + read_wiki["width"] < indexer_card["x"]
+        assert indexer.bounding_box()["x"] > components.locator('[data-arg="wiki"]').bounding_box()["x"]
         indexer.press("Enter")
         details = page.get_by_role("region", name="Component details")
+        expect(usage).to_contain_text("Indexer + Atlas reads")
+        expect(usage).to_contain_text("1.4 MB")
         expect(details.get_by_text("Synthetic Indexer observation")).to_be_visible()
         expect(details.get_by_text("Worker revision matches Wiki. Live database unverified.")).to_be_visible()
         details.get_by_role("button", name="Close details").click()
@@ -510,13 +612,14 @@ def check_browser():
         encoder = alerts.get_by_role("button", name="Query encoder · Unavailable")
         expect(encoder.locator(".arch-dot.warn")).to_have_count(1)
         encoder.click()
+        expect(usage).to_contain_text("443 ms")
+        expect(usage).to_contain_text("101.4 MB")
+        expect(usage).to_contain_text("20 observed hours")
         expect(details.get_by_text("Probe unavailable.")).to_be_visible()
         details.get_by_role("button", name="Close details").click()
         direction = page.get_by_role("group", name="Reading direction")
         direction.get_by_role("button", name="Left → right").click()
-        assert extractor.bounding_box()["x"] > raw.bounding_box()["x"]
-        ingestion = components.locator(".arch-zone").last.bounding_box()
-        assert observer.bounding_box()["y"] > ingestion["y"] + ingestion["height"]
+        assert extractor.bounding_box()["x"] < raw.bounding_box()["x"]
         assert components.evaluate("""svg=>{
             const nodes=[...svg.querySelectorAll('.arch-node-box')].map(n=>n.getBoundingClientRect())
             const labels=[...svg.querySelectorAll('.arch-edge-label')].map(n=>n.getBoundingClientRect())
@@ -527,6 +630,12 @@ def check_browser():
         direction.get_by_role("button", name="Top → bottom").click()
         views.get_by_role("button", name="Deployment").click()
         deployment = page.get_by_role("group", name="Deployment diagram")
+        for label in ("Search", "Fetch + changes", "Query encoder", "Hybrid ranking"):
+            expect(deployment.locator("text").filter(has_text=re.compile("^" + re.escape(label) + "$"))).to_be_visible()
+        deployment.locator('[data-arg="mcp"]').click()
+        expect(usage).to_contain_text("1,420")
+        expect(usage).to_contain_text("Server errors (5xx)3")
+        drawer.get_by_role("button",name="Close details").click()
         for title in ("Portfolio", "Mail"):
             expect(deployment.get_by_role("button", name=re.compile("^" + title + " ·"))).to_have_count(1)
         deployment.get_by_role("button", name=re.compile(r"^Mail ·")).click()
@@ -537,18 +646,16 @@ def check_browser():
         expect(arrow_legend).to_be_visible()
         expect(deployment.locator(".arch-edge.browser")).to_have_count(1)
         expect(deployment.get_by_role("button", name="Codex", exact=True).locator(".arch-node-icon")).to_have_count(1)
-        for environment in ("Agents and identity", "Mac worker", "Private GitHub", "Supabase"):
+        for environment in ("Web", "Mac worker", "GitHub", "Supabase"):
             expect(deployment.get_by_text(environment, exact=True)).to_be_visible()
         for agent in agent_names:
             expect(deployment.get_by_role("button", name=agent, exact=True)).to_be_visible()
-        expect(deployment.locator('.arch-edge.major[d="M494 135H724V190"]')).to_have_count(1)
-        expect(deployment.get_by_text("Publish via ChatGPT GitHub plugin", exact=True)).to_be_visible()
+        expect(deployment.locator('.arch-edge.major[data-from="workers"][data-to="wiki"]')).to_have_count(1)
         expect(deployment.get_by_role("button", name="Wiki · Unobserved").locator(".arch-db-icon")).to_have_count(2)
         expect(deployment.get_by_role("button", name="example-inventory").locator(".arch-db-icon")).to_have_count(2)
         direction.get_by_role("button", name="Top → bottom").click()
-        assert deployment.get_by_text("Mac worker", exact=True).bounding_box()["y"] > deployment.get_by_text("Agents and identity", exact=True).bounding_box()["y"]
+        assert deployment.get_by_text("Mac worker", exact=True).bounding_box()["y"] > deployment.get_by_text("Web", exact=True).bounding_box()["y"]
         direction.get_by_role("button", name="Left → right").click()
-        expect(page.get_by_role("button", name="Ideator · Mac worker")).to_be_visible()
         deployment.get_by_text("Mac worker", exact=True).click()
         expect(page.locator("#arch-inspector")).to_contain_text("LaunchAgents")
         page.locator("#arch-inspector button").first.click()
@@ -557,7 +664,7 @@ def check_browser():
 
         navigation.get_by_role("link", name="Monitoring").click()
         expect(page.get_by_role("heading",name="Raw",exact=True)).to_be_visible()
-        expect(page.locator(".dm-subnav a")).to_have_text(["Raw","Costs","Health"])
+        expect(page.locator(".dm-subnav a")).to_have_text(["Raw","Cloud","Costs","Quality","Health"])
         expect(page.get_by_text("includes the initial repository import",exact=False)).to_be_visible()
         expect(page.locator(".raw-heat")).to_have_count(2)
         expect(page.locator(".raw-chart")).to_have_count(2)
@@ -574,6 +681,40 @@ def check_browser():
         navigation.get_by_role("link",name="Costs",exact=True).click()
         expect(page.get_by_role("heading", name="Costs", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Cost by component")).to_be_visible()
+        capacity = page.get_by_role("region", name="Supabase capacity")
+        expect(capacity).to_have_count(0)
+        navigation.get_by_role("link",name="Quality",exact=True).click()
+        expect(page.get_by_role("heading",name="Retrieval quality")).to_be_visible()
+        expect(page.locator(".quality .dm-kpi")).to_contain_text("80 of 100 questions")
+        expect(page.locator(".quality .dm-kpi")).to_contain_text("+16.0 pp")
+        page.get_by_label("Language",exact=True).select_option("es")
+        expect(page.locator(".quality .dm-kpi")).to_contain_text("20 of 25 questions")
+        expect(page.locator(".quality")).to_contain_text("8 / 8")
+        expect(page.locator(".quality")).to_contain_text("cccccccc")
+        expect(page.locator(".quality")).to_contain_text("2m 5s")
+        page.get_by_label("Language",exact=True).select_option("all")
+        navigation.get_by_role("link",name="Cloud",exact=True).click()
+        expect(page.get_by_role("heading",name="Cloud",exact=True)).to_be_visible()
+        expect(capacity).to_contain_text("E5 uses 101.4 MB")
+        expect(page.locator(".cloud-storage")).to_contain_text("100 days to the database limit")
+        expect(page.locator(".cloud-chart .dm-bar")).to_have_count(24)
+        expect(page.locator(".cloud-chart .dm-bar.zero")).to_have_count(1)
+        expect(page.locator(".cloud-chart .dm-bar.unknown")).to_have_count(2)
+        page.get_by_role("combobox",name="Cloud period").select_option("30")
+        page.get_by_role("combobox",name="Cloud metric").select_option("database")
+        check_dashboard_fit(page,".cloud-chart",".dm-axis")
+        page.locator(".cloud-chart .dm-bar").last.focus()
+        expect(page.locator(".cloud-chart .dm-readout")).to_contain_text("350.0 MB")
+        page.get_by_role("region",name="Query encoder").get_by_role("button",name="Inspect").click()
+        expect(usage).to_contain_text("443 ms")
+        expect(drawer.get_by_role("link",name="Open Quality")).to_have_attribute("href","#monitoring/quality")
+        usage.get_by_role("link",name="Open Cloud").click()
+        expect(capacity).to_contain_text("Warning · 70%")
+        expect(capacity).to_contain_text("Critical · 90%")
+        expect(capacity).to_contain_text("Stale · 2.29%")
+        expect(capacity).to_contain_text("47 responses without sizes")
+        expect(capacity.get_by_role("link")).to_have_attribute("href", re.compile("^https://supabase.com/dashboard$"))
+        navigation.get_by_role("link",name="Costs",exact=True).click()
         expect(page.locator(".dm-kpi").get_by_text("$0.12",exact=True)).to_have_count(2)
         expect(page.get_by_role("heading",name="Change by component")).to_be_visible()
         assert palette() == drawer_palette
@@ -607,6 +748,9 @@ def check_browser():
         page.get_by_role("dialog").get_by_role("button",name="Close").click()
         navigation.get_by_role("link",name="Health",exact=True).click()
         expect(page.get_by_role("heading",name="Health",exact=True)).to_be_visible()
+        expect(capacity).to_have_count(0)
+        expect(page.locator(".dm-now").get_by_role("link",name="Open Cloud")).to_have_attribute("href","#monitoring/cloud")
+        expect(page.get_by_text("Supabase · Healthy test quota")).to_have_count(0)
         expect(page.get_by_text("Mail & Calendar",exact=True).first).to_be_visible()
         page.get_by_role("combobox",name="Health period").select_option("30")
         expect(page.locator(".dm-dates span")).to_have_count(30)
@@ -643,6 +787,7 @@ def check_browser():
         navigation.get_by_role("link", name="Architecture").click()
         page.get_by_role("button", name="Dark", exact=True).click()
         expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
+        assert not page.locator(".arch-graph").evaluate(ARCH_GEOMETRY)
         page.set_viewport_size({"width": 800, "height": 900})
         page.reload()
         expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
@@ -661,9 +806,137 @@ def check_browser():
         navigation.get_by_role("link", name="Knowledge graph", exact=True).click()
         expect(page.get_by_role("status")).to_have_text("The current wiki and forget policy could not be verified.")
         expect(page.get_by_role("heading", name=re.compile("^Synthetic decision"))).to_have_count(0)
+        failed_endpoints.clear()
+        check_phone(browser, route_request, record_page_error)
         check_production_scale(context, record_page_error)
         assert not page_errors, page_errors
         assert not unexpected_requests, unexpected_requests
+
+
+def check_architecture_map(page, views):
+    direction = page.get_by_role("group", name="Reading direction")
+    expect(views.locator("button")).to_have_text(["Components", "Deployment"])
+    expect(page.locator(".arch-filters, [data-flow]")).to_have_count(0)
+    hosts = {
+        "Web": "chatgpt claudeai auth",
+        "Mac · local": "codex claudecode hooks review cloud quality usage reports",
+        "Mac worker": "ext mail imports portfolio dream index ideator mirror sampler benchmark",
+        "GitHub": "raw observer wiki projects ideas",
+        "Supabase": "mcp capture api db rank encoder management",
+    }
+    expected = {key: host for host, keys in hosts.items() for key in keys.split()}
+    for view in ("Deployment", "Components"):
+        views.get_by_role("button", name=view).click()
+        for orientation in ("Top → bottom", "Left → right"):
+            direction.get_by_role("button", name=orientation).click()
+            expect(page.locator(".arch-graph")).to_have_count(1)
+            diagram = page.get_by_role("group", name=f"{view} diagram", exact=True)
+            keys = diagram.locator(".arch-node").evaluate_all("ns=>ns.map(n=>n.dataset.arg)")
+            assert len(keys) == len(set(keys)) and set(keys) == set(expected), keys
+            expect(page.locator(".arch-page")).not_to_contain_text(re.compile("whatsapp", re.I))
+            edges = diagram.locator(".arch-edge[marker-end]").evaluate_all(
+                "es=>es.map(e=>[e.dataset.from,e.dataset.to,e.textContent])")
+            assert sorted(e[2] for e in edges) == sorted(diagram.locator(".arch-edge-label").all_text_contents()), (view, orientation, [e[2] for e in edges],diagram.locator(".arch-edge-label").all_text_contents())
+            panels = set(diagram.locator(".arch-panel").evaluate_all("ps=>ps.map(p=>p.dataset.panel)"))
+            connected = {"gateway"}
+            for _ in panels:
+                for a, b, _ in edges:
+                    if a in connected or b in connected:
+                        connected.update((a, b))
+            assert connected == panels, (connected, panels)
+            for link in [
+                ["sources", "raw", "Write"], ["gateway", "raw", "Capture"],
+                ["gateway", "wiki", "Fetch + changes"], ["index", "checks", "Read only"],
+                ["usage", "checks", "Usage"], ["checks", "history", "Save"],
+            ] + ([
+                ["gateway", "query", "Search"], ["gateway", "index", "Context"],
+                ["propose", "ideas", "Propose"], ["ideas", "raw", "Accepted"],
+                ["access", "ideas", "Review"], ["publish", "wiki", "Publish"],
+            ] if view == "Components" else [
+                ["api", "ideas", "Record"], ["api", "raw", "Accepted"], ["workers", "index", "Index"],
+                ["gateway", "api", "7 tools"], ["propose", "api", "Propose"], ["review", "api", "Review"],
+            ]):
+                assert link in edges, (view, link)
+            errors = diagram.evaluate(ARCH_GEOMETRY)
+            assert not errors, (view, orientation, errors)
+            if view == "Deployment":
+                actual = diagram.evaluate("""svg=>{
+                  const zones=[...svg.querySelectorAll('.arch-zone')];
+                  return Object.fromEntries([...svg.querySelectorAll('.arch-node')].map(n=>{
+                    const b=n.querySelector('rect').getBoundingClientRect();
+                    const host=zones.find(z=>{const r=z.getBoundingClientRect();
+                      return r.left<=b.left && r.right>=b.right && r.top<=b.top && r.bottom>=b.bottom});
+                    return [n.dataset.arg,host?.nextElementSibling.textContent];
+                  }))
+                }""")
+                assert actual == expected, actual
+
+    drawer = page.get_by_role("region", name="Component details")
+    gateway = page.locator('.arch-node[data-arg="mcp"]')
+    gateway.press("Enter")
+    expect(drawer).to_contain_text("offers 12 tools")
+    page.keyboard.press("Escape")
+    expect(gateway).to_be_focused()
+    gateway.press("Enter")
+    drawer.locator('.arch-peers [data-arg="api"]').click()
+    expect(drawer.get_by_role("heading", name="Ideas API", exact=True)).to_be_visible()
+    expect(drawer.locator('.arch-peers [data-arg="raw"]')).to_contain_text("Only if accepted")
+    page.keyboard.press("Escape")
+    expect(page.locator('.arch-node[data-arg="api"]')).to_be_focused()
+    for key, text, url in [
+        ("api", "Shared MCP gateway totals", "#ideas"),
+        ("ideator", "Independent checks", "#ideas"),
+        ("rank", "multilingual concepts", "#monitoring/quality"),
+        ("index", "Atlas keeps a private vector cache", "#monitoring/cloud"),
+        ("sampler", "every six hours", "#monitoring/cloud"),
+        ("benchmark", "ranking changes", "#monitoring/quality"),
+    ]:
+        card = page.locator(f'.arch-node[data-arg="{key}"]')
+        card.press("Enter")
+        expect(drawer).to_contain_text(text)
+        expect(drawer.locator(f'a[href="{url}"]')).to_be_visible()
+        if key == "benchmark":
+            expect(drawer).to_contain_text("80.0%")
+            expect(drawer).to_contain_text("Offline E5")
+        if key == "ideator":
+            expect(card.locator(".arch-dot")).to_have_count(0)
+        drawer.get_by_role("button", name="Close details").click()
+        expect(card).to_be_focused()
+    page.goto(ORIGIN + "/#architecture/ideas")
+    expect(page).to_have_url(ORIGIN + "/#architecture")
+    expect(page.locator(".arch-graph")).to_have_count(1)
+
+
+
+# Look for text outside a card, colliding labels and paths through text or cards.
+ARCH_GEOMETRY = """svg=>{
+    const all=sel=>Array.from(svg.querySelectorAll(sel));
+    const box=e=>e.getBoundingClientRect();
+    const overlap=(a,b,gap=2)=>a.right+gap>b.left&&b.right+gap>a.left&&a.bottom+gap>b.top&&b.bottom+gap>a.top;
+    const nodes=all('.arch-node-box'), labels=all('.arch-edge-label,.arch-zone-name,.arch-panel-title'), errors=[];
+    for(const [i,n] of nodes.entries()){
+        if(nodes.slice(i+1).some(m=>overlap(box(n),box(m),1)))errors.push('Cards overlap '+n.parentNode.dataset.arg);
+        for(const text of n.parentNode.querySelectorAll('text')){
+            const b=box(text),r=box(n);
+            if(b.left<r.left+2||b.right>r.right-2||b.top<r.top||b.bottom>r.bottom)
+                errors.push('Text leaves card '+text.textContent);
+        }
+    }
+    for(const [i,label] of labels.entries()){
+        const a=box(label), other=[...nodes,...labels.slice(i+1)].find(n=>overlap(a,box(n)));
+        if(other)errors.push('Label '+label.textContent+' overlaps '+(other.parentNode.dataset.arg||other.textContent));
+    }
+    for(const edge of all('.arch-edge')){
+        const ctm=edge.getScreenCTM(),length=edge.getTotalLength(),hit=new Set();
+        const boxes=[...all(".arch-panel-frame"),...labels].map(e=>[box(e),e.parentNode.dataset.arg||e.textContent]);
+        for(let d=3;d<length-3;d+=2){
+            const {x,y}=edge.getPointAtLength(d).matrixTransform(ctm);
+            for(const [r,name] of boxes)if(x>r.left-1&&x<r.right+1&&y>r.top-1&&y<r.bottom+1)hit.add(name);
+        }
+        if(hit.size)errors.push('Line '+edge.getAttribute('d')+' through '+[...hit]);
+    }
+    return errors;
+}"""
 
 
 def check_architecture_scale(page, views):
@@ -690,6 +963,11 @@ def check_architecture_scale(page, views):
                 time.sleep(.05)
             assert abs(metrics["width"]-expected)<3,(name,width,height,metrics,expected)
             assert metrics["scale"]>=.849,(name,metrics)
+            if width >= 1280:
+                assert page.locator(".arch-board").evaluate("""board=>
+                    board.scrollWidth <= board.clientWidth+1 &&
+                    [...board.querySelectorAll('svg.arch-graph')].every(svg =>
+                        svg.getBoundingClientRect().width <= board.clientWidth+1)""")
             if width==1280 and name=="Components":
                 print("Architecture at 1280",metrics)
                 assert metrics["width"]<=metrics["mainWidth"]

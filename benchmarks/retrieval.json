@@ -1,0 +1,336 @@
+{
+  "topics": [
+    {
+      "expected": [
+        "wiki/aurora/buoy.md"
+      ],
+      "questions": {
+        "it": "Perché la boa campiona all’alba?",
+        "en": "Why does the buoy sample at dawn?",
+        "es": "¿Por qué toma muestras la boya al amanecer?",
+        "pt": "Por que a boia coleta amostras ao amanhecer?"
+      },
+      "passage": "The buoy samples at dawn because the weather station reserves the sunset radio slot."
+    },
+    {
+      "expected": [
+        "wiki/aurora/radio.md"
+      ],
+      "questions": {
+        "it": "Chi usa la radio al tramonto?",
+        "en": "Who uses the radio at sunset?",
+        "es": "¿Quién usa la radio al atardecer?",
+        "pt": "Quem usa o rádio ao pôr do sol?"
+      },
+      "passage": "The weather station reserves the sunset radio slot for wind alerts."
+    },
+    {
+      "expected": [
+        "wiki/aurora/battery.md"
+      ],
+      "questions": {
+        "it": "Dove sono le batterie di ricambio?",
+        "en": "Where do we keep spare batteries?",
+        "es": "¿Dónde están las baterías de repuesto?",
+        "pt": "Onde ficam as baterias sobressalentes?"
+      },
+      "passage": "Keep spare batteries in the insulated case below the workbench."
+    },
+    {
+      "expected": [
+        "wiki/aurora/ice.md"
+      ],
+      "questions": {
+        "it": "Come viene misurato lo spessore del ghiaccio?",
+        "en": "How does the crew measure ice thickness?",
+        "es": "¿Cómo se mide el espesor del hielo?",
+        "pt": "Como a equipe mede a espessura do gelo?"
+      },
+      "passage": "The survey crew checks ice thickness with a manual auger before departure."
+    },
+    {
+      "expected": [
+        "wiki/aurora/sensor.md"
+      ],
+      "questions": {
+        "it": "Come si calibra il sensore di salinità?",
+        "en": "How do we calibrate the salinity sensor?",
+        "es": "¿Cómo calibramos el sensor de salinidad?",
+        "pt": "Como calibramos o sensor de salinidade?"
+      },
+      "passage": "Calibrate the salinity sensor in a reference solution before each survey."
+    },
+    {
+      "expected": [
+        "wiki/aurora/wind.md"
+      ],
+      "questions": {
+        "it": "Cosa va registrato se la banderuola si gela?",
+        "en": "What should we log when the wind vane freezes?",
+        "es": "¿Qué hay que registrar si se congela la veleta?",
+        "pt": "O que registrar se o cata-vento congelar?"
+      },
+      "passage": "A frozen wind vane requires a maintenance log entry before a technician visits."
+    },
+    {
+      "expected": [
+        "wiki/aurora/archive.md"
+      ],
+      "questions": {
+        "it": "Dove vengono archiviate le registrazioni acustiche?",
+        "en": "Where are acoustic recordings archived?",
+        "es": "¿Dónde se archivan las grabaciones acústicas?",
+        "pt": "Onde as gravações acústicas são arquivadas?"
+      },
+      "passage": "The station archives raw acoustic recordings on encrypted drives at the end of each shift."
+    },
+    {
+      "expected": [
+        "wiki/aurora/lights.md"
+      ],
+      "questions": {
+        "it": "Perché il molo ha luci ambrate?",
+        "en": "Why does the pier have amber lights?",
+        "es": "¿Por qué hay luces ámbar en el muelle?",
+        "pt": "Por que o cais tem luzes âmbar?"
+      },
+      "passage": "Amber lights keep nesting birds away from the pier at night."
+    },
+    {
+      "expected": [
+        "wiki/aurora/labels.md"
+      ],
+      "questions": {
+        "it": "Che cosa indica l’etichetta del campione d’acqua?",
+        "en": "What belongs on a water sample label?",
+        "es": "¿Qué se indica en la etiqueta de la muestra de agua?",
+        "pt": "O que deve constar no rótulo da amostra de água?"
+      },
+      "passage": "Each water sample label records the site and collection time in UTC."
+    },
+    {
+      "expected": [
+        "wiki/aurora/drone.md"
+      ],
+      "questions": {
+        "it": "Quando rimane a terra il drone?",
+        "en": "When must the drone stay grounded?",
+        "es": "¿Cuándo debe quedarse en tierra el dron?",
+        "pt": "Quando o drone deve ficar no chão?"
+      },
+      "passage": "The drone stays grounded during bird counts to avoid disturbing the colony."
+    },
+    {
+      "expected": [
+        "wiki/aurora/backup.md"
+      ],
+      "questions": {
+        "it": "Come verifichiamo il backup?",
+        "en": "How do we verify a backup?",
+        "es": "¿Cómo comprobamos la copia de seguridad?",
+        "pt": "Como verificamos o backup?"
+      },
+      "passage": "The operator checks the backup by restoring a randomly selected file."
+    },
+    {
+      "expected": [
+        "wiki/aurora/rotation.md"
+      ],
+      "questions": {
+        "it": "Quando cambia il turno di guardia?",
+        "en": "When does the duty roster change?",
+        "es": "¿Cuándo cambia el turno de guardia?",
+        "pt": "Quando a escala de plantão muda?"
+      },
+      "passage": "The duty roster changes after the Monday briefing."
+    },
+    {
+      "expected": [
+        "wiki/aurora/delivery.md"
+      ],
+      "questions": {
+        "it": "Come arrivano i rifornimenti alla stazione?",
+        "en": "How are supplies delivered to the station?",
+        "es": "¿Cómo llegan los suministros a la estación?",
+        "pt": "Como os suprimentos chegam à estação?"
+      },
+      "passage": "Supply shipments arrive by cargo ship while the south channel is open."
+    },
+    {
+      "expected": [
+        "wiki/aurora/solar.md"
+      ],
+      "questions": {
+        "it": "Perché i pannelli solari sono inclinati a nord?",
+        "en": "Why are the solar panels tilted north?",
+        "es": "¿Por qué los paneles solares se orientan al norte?",
+        "pt": "Por que os painéis solares são inclinados para o norte?"
+      },
+      "passage": "The solar panels tilt north to capture low winter sunlight."
+    },
+    {
+      "expected": [
+        "wiki/aurora/water.md"
+      ],
+      "questions": {
+        "it": "Cosa succede all’acqua di fusione prima di entrare nei serbatoi?",
+        "en": "How is meltwater treated before reaching the tanks?",
+        "es": "¿Qué tratamiento recibe el agua de deshielo antes de llegar a los depósitos?",
+        "pt": "Como a água do degelo é tratada antes de chegar aos tanques?"
+      },
+      "passage": "Meltwater passes through a filter before entering the laboratory tanks."
+    },
+    {
+      "expected": [
+        "wiki/aurora/camera.md"
+      ],
+      "questions": {
+        "it": "Come evitiamo la condensa sull’obiettivo della fotocamera?",
+        "en": "How do we prevent condensation on the camera lens?",
+        "es": "¿Cómo evitamos la condensación en el objetivo de la cámara?",
+        "pt": "Como evitamos a condensação na lente da câmera?"
+      },
+      "passage": "The cliff camera uses a heated lens cover to prevent condensation."
+    },
+    {
+      "expected": [
+        "wiki/aurora/maps.md"
+      ],
+      "questions": {
+        "it": "Quali mappe preferiscono le squadre senza copertura?",
+        "en": "Which maps do teams prefer outside network coverage?",
+        "es": "¿Qué mapas prefieren los equipos fuera de cobertura?",
+        "pt": "Quais mapas as equipes preferem fora da área de cobertura?"
+      },
+      "passage": "Field teams prefer printed maps when working beyond the network boundary."
+    },
+    {
+      "expected": [
+        "wiki/aurora/training.md"
+      ],
+      "questions": {
+        "it": "Quale formazione ricevono i ricercatori ospiti?",
+        "en": "What training do visiting researchers receive?",
+        "es": "¿Qué formación reciben los investigadores visitantes?",
+        "pt": "Que treinamento os pesquisadores visitantes recebem?"
+      },
+      "passage": "Visiting researchers attend a laboratory orientation before collecting any specimens."
+    },
+    {
+      "expected": [
+        "wiki/aurora/logbook.md"
+      ],
+      "questions": {
+        "it": "Chi firma il registro di turno?",
+        "en": "Who signs the shift logbook?",
+        "es": "¿Quién firma el registro del turno?",
+        "pt": "Quem assina o livro do turno?"
+      },
+      "passage": "The shift lead signs the logbook after the evening handover."
+    },
+    {
+      "expected": [
+        "wiki/aurora/beacon.md"
+      ],
+      "questions": {
+        "it": "Quando va controllato il faro costiero?",
+        "en": "When should we inspect the coastal beacon?",
+        "es": "¿Cuándo revisamos la baliza costera?",
+        "pt": "Quando devemos inspecionar o farol costeiro?"
+      },
+      "passage": "Inspect the coastal beacon after every major storm."
+    },
+    {
+      "expected": [
+        "wiki/aurora/snow.md"
+      ],
+      "questions": {
+        "it": "Dove misuriamo la profondità della neve?",
+        "en": "Where do we measure snow depth?",
+        "es": "¿Dónde medimos la profundidad de la nieve?",
+        "pt": "Onde medimos a profundidade da neve?"
+      },
+      "passage": "Measure snow depth at the marked stake beside the east entrance."
+    },
+    {
+      "expected": [
+        "wiki/aurora/storage.md"
+      ],
+      "questions": {
+        "it": "Dove conserviamo le carote di sedimento?",
+        "en": "Where do we store sediment cores?",
+        "es": "¿Dónde guardamos los testigos de sedimento?",
+        "pt": "Onde guardamos os testemunhos de sedimento?"
+      },
+      "passage": "Preserve sediment cores in the cold room until laboratory analysis."
+    },
+    {
+      "expected": [
+        "wiki/aurora/review.md"
+      ],
+      "questions": {
+        "it": "Chi approva la pubblicazione del riepilogo giornaliero?",
+        "en": "Who approves publication of the daily summary?",
+        "es": "¿Quién aprueba la publicación del resumen diario?",
+        "pt": "Quem aprova a publicação do resumo diário?"
+      },
+      "passage": "The field coordinator approves publication of the daily research summary."
+    },
+    {
+      "expected": [
+        "wiki/aurora/seals.md"
+      ],
+      "questions": {
+        "it": "Da dove si contano le foche?",
+        "en": "Where are seals counted from?",
+        "es": "¿Desde dónde se cuentan las focas?",
+        "pt": "De onde são contadas as focas?"
+      },
+      "passage": "Observers count seals from the west lookout with binoculars."
+    },
+    {
+      "expected": [
+        "wiki/aurora/antenna.md"
+      ],
+      "questions": {
+        "it": "Dove si trova l’antenna di riserva?",
+        "en": "Where is the spare antenna kept?",
+        "es": "¿Dónde se guarda la antena de repuesto?",
+        "pt": "Onde fica a antena reserva?"
+      },
+      "passage": "The station keeps a spare antenna in the communications shed."
+    }
+  ],
+  "negative": [
+    "AURORA-ZXQ-77440",
+    "REMOTE-UNLISTED-94092",
+    "KELP-UNKNOWN-89274",
+    "SURVEY-ZZZ-33861"
+  ],
+  "temporal": [
+    {
+      "query": "buoy",
+      "kind": "decision",
+      "path": "wiki/aurora/buoy.md",
+      "start": "2026-03-01"
+    },
+    {
+      "query": "wind alerts",
+      "kind": "decision",
+      "path": "wiki/aurora/radio.md",
+      "start": "2026-03-01"
+    },
+    {
+      "query": "acoustic recordings",
+      "kind": "decision",
+      "path": "wiki/aurora/archive.md",
+      "start": "2026-03-01"
+    },
+    {
+      "query": "printed maps",
+      "kind": "preference",
+      "path": "wiki/aurora/maps.md",
+      "start": "2026-03-01"
+    }
+  ]
+}

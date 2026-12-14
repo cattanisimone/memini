@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections import Counter
 import hashlib
 import json
+import math
+import os
+import stat
 from pathlib import Path
 import re
 import tempfile
@@ -157,11 +160,47 @@ def current_topics(target: Path, graph: dict):
     return current_affinity(target, graph)
 
 
+def _write_private(target, data):
+    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, mode="w", encoding="utf-8") as handle:
+        stage = Path(handle.name)
+        try:
+            json.dump(data, handle, ensure_ascii=False, sort_keys=True, allow_nan=False)
+            handle.close()
+            stage.replace(target)
+        finally:
+            stage.unlink(missing_ok=True)
+
+
+def _cached_vectors(path, profile, policy):
+    """Derived data only, never exposed by the UI. Ignore stale or unsafe files."""
+    try:
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or info.st_size > 128_000_000):
+            return {}
+        data = json.loads(path.read_bytes())
+        if (data["profile"], data["policy"]) != (profile, policy):
+            return {}
+        result = {}
+        for key, raw in data["vectors"].items():
+            if not re.fullmatch("[a-f0-9]{64}", key) or not isinstance(raw, str):
+                return {}
+            vector = json.loads(raw)
+            if (not isinstance(vector, list) or len(vector) != 384 or
+                    not all(isinstance(v, (float, int)) and math.isfinite(v) for v in vector)):
+                return {}
+            result[key] = raw
+        return result
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+        return {}
+
+
 def publish_affinity(connection, generation: str, target: Path):
     """Materialize only the active generation, after the Indexer transaction."""
     previous = read_topic_snapshot(target)
     if previous is not None and previous.get("generation") == generation:
-        return previous
+        return {**previous, "fetched_vectors": 0}
     with connection.transaction(), connection.cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         cur.execute("SET LOCAL statement_timeout = '30s'")
@@ -172,27 +211,30 @@ def publish_affinity(connection, generation: str, target: Path):
         header = cur.fetchone()
         if header is None:
             return None
-        cur.execute("""SELECT c.path, c.page_id, c.title, c.content_hash, v.embedding::text
+        revision, profile, policy = header
+        cache = target.with_suffix(".vectors.json")
+        vectors = _cached_vectors(cache, profile, policy)
+        cur.execute("""SELECT DISTINCT c.path, c.page_id, c.title, c.content_hash
                        FROM brain_index.chunks c
-                       JOIN brain_index.vectors v
-                         ON v.profile = c.profile AND v.content_hash = c.content_hash
-                       WHERE c.generation = %s
-                       ORDER BY c.path, c.content_hash, c.chunk_id""", (generation,))
-        rows = cur.fetchall()
+                       WHERE c.generation = %s AND c.path NOT LIKE '%%/index.md'
+                       ORDER BY c.path, c.content_hash""", (generation,))
+        metadata = cur.fetchall()
+        active = {r[3] for r in metadata}
+        missing = sorted(active - vectors.keys())
+        if missing:
+            cur.execute("""SELECT content_hash, embedding::text FROM brain_index.vectors
+                           WHERE profile = %s AND content_hash = ANY(%s::text[])""", (profile, missing))
+            vectors.update(cur.fetchall())
 
-    revision, profile, policy = header
+    # Prune withdrawn hashes before clustering, even if clustering later fails.
+    current = {key: vectors[key] for key in active}
+    if missing or vectors.keys() != active or not active:
+        _write_private(cache, {"profile": profile, "policy": policy, "vectors": current})
+    rows = [(*row, current[row[3]]) for row in metadata]
     snapshot = {"version": TOPIC_VERSION, "generation": generation, "revision": revision,
                 "profile": profile, "policy": policy, **embedding_affinity(rows)}
-    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, mode="w", encoding="utf-8") as handle:
-        stage = Path(handle.name)
-        try:
-            json.dump(snapshot, handle, ensure_ascii=False, sort_keys=True, allow_nan=False)
-            handle.close()
-            stage.replace(target)
-        finally:
-            stage.unlink(missing_ok=True)
-    return snapshot
+    _write_private(target, snapshot)
+    return {**snapshot, "fetched_vectors": len(missing)}
 
 
 def publish_topics(connection, generation: str, target: Path):

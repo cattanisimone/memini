@@ -16,21 +16,29 @@ function decodedName(header) {
     return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
   } catch { return undefined; }
 }
-const scopes = {...Object.fromEntries(ideaSpecs.map(t=>[t.name,"brain:ideas"])),search:"brain:read",fetch:"brain:read",capture:"brain:capture",
+const scopes = {...Object.fromEntries(ideaSpecs.map(t=>[t.name,"brain:ideas"])),search:"brain:read",fetch:"brain:read",context:"brain:read",changes:"brain:read",capture:"brain:capture",
   ...Object.fromEntries(projectToolSpecs.map(t=>[t.name,"brain:read"]))};
 const citableFields = {id:{type:"string"},title:{type:"string"},url:{type:"string"}};
 const tools = [
-  {name:"search",description:"Search wiki passages. The bilingual query may be in English or Italian.",
+  {name:"search",description:"Search Wiki pages. Check mode and relaxed, verify candidates with fetch. valid_at only matches explicitly dated decisions or preferences.",
     inputSchema:{type:"object",properties:{query:{type:"string"},filters:{type:"object",properties:{
       context:{type:"string"},limit:{type:"integer",minimum:1,maximum:50},
-      mode:{type:"string",enum:["hybrid","lexical"]}},additionalProperties:false}},required:["query"],additionalProperties:false},
+      include_indexes:{type:"boolean"},group_by:{type:"string",enum:["page","passage"]},
+      project:{type:"string"},type:{type:"string"},kind:{type:"string",enum:["decision","preference"]},
+      valid_at:{type:"string",format:"date"},mode:{type:"string",enum:["hybrid","lexical"]}},additionalProperties:false}},required:["query"],additionalProperties:false},
     outputSchema:{type:"object",properties:{results:{type:"array",items:{type:"object",properties:citableFields,
       required:["id","title","url"]}}},required:["results"]},
     annotations:{readOnlyHint:true,openWorldHint:false}},
-  {name:"fetch",description:"Read a wiki Markdown page from Git by path or search result ID. Fetch wiki/index.md to browse the wiki.",
-    inputSchema:{type:"object",properties:{path:{type:"string"},sha:{type:"string"},id:{type:"string"}},
+  {name:"fetch",description:"Read a wiki Markdown page from Git by path or search result ID. Use compact for direct citations, section for a search anchor. Omit both for audit.",
+    inputSchema:{type:"object",properties:{path:{type:"string"},sha:{type:"string"},id:{type:"string"},view:{type:"string",enum:["full","compact"]},section:{type:"string"}},
       additionalProperties:false},outputSchema:{type:"object",properties:{...citableFields,text:{type:"string"}},
       required:["id","title","url","text"]},annotations:{readOnlyHint:true,openWorldHint:false}},
+  {name:"context",description:"Find direct and same-topic Wiki neighbors of a pinned search result. Shared topics are suggestions only.",
+    inputSchema:{type:"object",properties:{id:{type:"string"},limit:{type:"integer",minimum:1,maximum:20}},required:["id"],additionalProperties:false},
+    annotations:{readOnlyHint:true,openWorldHint:false}},
+  {name:"changes",description:"List net Wiki changes since a full commit SHA. On reset_required restart from current search.",
+    inputSchema:{type:"object",properties:{after:{type:"string"}},required:["after"],additionalProperties:false},
+    annotations:{readOnlyHint:true,openWorldHint:false}},
   {name:"capture",description:"Save a note, memory or conversation in the private raw archive for the Dreamer. Reuse key when retrying.",
     inputSchema:{type:"object",properties:{kind:{type:"string",maxLength:48},payload:{},key:{type:"string",maxLength:256}},
       required:["kind","payload","key"],additionalProperties:false},

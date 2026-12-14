@@ -29,6 +29,20 @@ python -m secondbrain.control_ui --config "$HOME/.config/memini/control-ui.json"
 
 Open [the loopback UI](http://127.0.0.1:8787). Keep it private. Schedule the pull and observation together, for example every five minutes. Atlas checks that the observation is fresh and matches the clone's HEAD. If it refuses to load, compare `git -C "$UI/wiki" rev-parse HEAD` with `wiki_sha` and refresh both. The [Ideas browser bridge](ideas.md) has additional identity requirements.
 
+## Cloud and Quality
+
+Open **Architecture** and select **Capacity sampler** or **Benchmark**. Follow the connections to each local history and its control room view. The [deployment diagram](deployment.md#reference-topology) shows where those jobs run. The example schedules require separate setup.
+
+**Monitoring → Cloud** reads `supabase-usage.json` next to the configured backlog file. To populate it, run the optional sampler in a private worker process with `SUPABASE_PROJECT_REF` and `SUPABASE_ACCESS_TOKEN` set for the target project. The token must allow the read-only database query and analytics endpoints. Keep it out of the browser, Edge secrets and the control room process. Use a separate directory for each project.
+
+```sh
+MEMINI_CONTROL_DIR="$UI" python -m secondbrain.control_usage
+```
+
+A six-hour interval is a reasonable starting point. The sampler reads project totals, function traffic and available Indexer measurements from `indexer.log` in the parent directory. The local file contains aggregate counters, timestamps and a hash that prevents mixing projects. Missing data can leave gaps. Readings older than 12 hours are flagged. The display uses 70% and 90% thresholds against [reference limits](../src/secondbrain/control_usage.py). Verify your plan and billing window separately. The 30-day traffic and invocation projections depend on observed hours and cover only part of organization usage.
+
+**Monitoring → Quality** reads `retrieval-quality.json` in the same directory. [Run the benchmark](../benchmarks/README.md) with questions and expected paths from your own Wiki. Check the sample size, missing references and control cases before comparing rankings. Run it manually first and schedule it only if the database cost is acceptable. A healthy gateway can still return a poorly ranked page.
+
 ## 2. Add OTLP export
 
 Install the extra in the **same virtual environment** the scheduler uses.

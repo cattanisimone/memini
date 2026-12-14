@@ -24,3 +24,13 @@ jobs.json
 credentials*.json
 token*.json
 *.log
+
+# Generated E5 files and deployment state
+deploy/supabase/functions/*/assets/
+*.safetensors
+*.wasm
+core.bin
+words.bin
+vocab.bin
+supabase-usage.json
+retrieval-quality.json

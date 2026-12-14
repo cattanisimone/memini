@@ -91,6 +91,35 @@ class EncoderBatchTest(unittest.TestCase):
 
 
 class WikiTest(unittest.TestCase):
+    def test_cited_effective_dates_and_resolved_links(self):
+        from secondbrain.wiki_index import parse_page
+        from secondbrain.dreamer_publish import dated_fact, ProposalRejected
+        page = parse_page("wiki/docs/a.md", b"""---
+type: project
+classification:
+  project: [lunar]
+---
+# Old
+- [preference] @valid[2025-01-01,2025-02-01) Daily [^a]
+## New
+- [decision] @valid[2025-02-01,) @supersedes[#old] Weekly [^b]
+[Next](../b.md#due)
+~~~
+- [decision] @valid[2025-02-01,) Ignore [^a]
+[Hidden](other.md)
+~~~
+- [decision] @valid[2025-03-01,) Missing definition [^c]
+[^a]: <https://example.test/a>
+[^b]: <https://example.test/b>
+""")
+        assert page["projects"] == ["lunar"] and page["links"] == ["wiki/b.md"]
+        assert [fact["anchor"] for fact in page["facts"]] == ["old", "new"]
+        assert page["facts"][1]["supersedes"] == "old"
+        assert page["facts"][1]["end"] is None
+        for invalid in ("[2025-02-30,) Text [^a]", "[2025-02-10,2024-12-01) Text [^a]", "[2025-01-01,) Missing"):
+            with self.assertRaises(ProposalRejected):
+                dated_fact("- [decision] @valid" + invalid, strict=True)
+
     def test_sentences_and_nested_sections_survive_reordering(self):
         page = parse_page("wiki/public/index.md", "---\nid: atlas\ncontext: work\n---\n# Città\n## Idee\nRoma\n## Idee\nTorino".encode())
         self.assertEqual(["città", "idee", "idee-1"], [part["anchor"] for part in page["parts"]])
@@ -192,6 +221,66 @@ class IndexDatabaseTest(unittest.TestCase):
                (query, vector_text(embedding) if embedding is not None else None, limit,
                 context, forget_hash, self.encoder.profile if embedding is not None else None)).fetchall()
 
+    @unittest.skipUnless(os.getenv("BRAIN_TEST_MODEL") == "1", "Opt in to real multilingual model weights")
+    def test_aurora_retrieval(self):
+        """Use a disposable index and real E5 vectors for the four-language suite."""
+        import runpy
+        quality = runpy.run_path(str(Path(__file__).parents[1] / "scripts/retrieval_quality.py"))
+        suite = json.loads(quality["SUITE"].read_text(encoding="utf-8"))
+        dates = {case["path"]: case for case in suite["temporal"]}
+        pages = {}
+        for topic in suite["topics"]:
+            path, = topic["expected"]
+            text = topic["passage"]
+            if path in dates:
+                case = dates[path]
+                text = (f"- [{case['kind']}] @valid[{case['start']},) {text} [^field]\n\n"
+                        "[^field]: <https://example.invalid/aurora/field>")
+            pages[path] = f"# {Path(path).stem.title()}\n{text}\n"
+        encoder = Encoder()
+        reconcile(self.db, Wiki(pages), encoder)
+        vectors = {q: vector_text(encoder.query(q))
+                   for topic in suite["topics"] for q in topic["questions"].values()}
+
+        def lookup(q, mode, filters):
+            vector = None if mode == "lexical" else vectors[q]
+            row = self.db.execute(quality["RANK"], (q, vector, EMPTY_HASH, encoder.profile if vector else None,
+                                                   json.dumps(filters), mode == "hybrid")).fetchone()
+            self.assertEqual(row[1], "true")
+            return row[2]
+
+        report = quality["evaluate"](suite, set(pages), lookup)
+        self.assertEqual(report["negative"], [4, 4])
+        self.assertEqual(report["temporal"], [8, 8])
+        for lang in quality["LANGUAGES"]:
+            self.assertEqual(report["groups"]["hybrid"][lang]["n"], 25)
+            self.assertGreaterEqual(report["groups"]["hybrid"][lang]["five"], 20)
+        print("Aurora retrieval", json.dumps(report["groups"], sort_keys=True))
+
+    def test_recall_and_context_policy_contract(self):
+        self.db.execute((Path(__file__).parent / "recall.sql").read_text(encoding="utf-8"))
+
+    def test_question_recovery_and_navigation_on_thirty_titles(self):
+        """Lexical regression for questions containing title terms. No translation assumed."""
+        cases = json.loads((Path(__file__).parent / "fixtures/bilingual_search.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(cases), 30)
+        pages = {f"wiki/{case['id']}.md": f"# {case['title']}\n{case['body']}" for case in cases}
+        pages["wiki/index.md"] = "# Topics\n" + "\n".join(case["title"] for case in cases)
+        revision = reconcile(self.db, Wiki(pages), self.encoder)["wiki_sha"]
+        for case in cases:
+            title = case["title"]
+            query = f"Where can I find {title}?" if case["source_language"] == "en" else f"Come posso vedere {title}?"
+            with self.subTest(topic=case["id"]):
+                data = self.db.execute(
+                    "SELECT public.brain_recall(%s,NULL,5,NULL,%s,NULL,'{}'::jsonb)", (query, EMPTY_HASH)
+                ).fetchone()[0]
+                self.assertEqual(data["wiki_sha"], revision)
+                self.assertTrue(data["relaxed"] and data["metadata_ready"])
+                paths = [row["path"] for row in data["results"]]
+                self.assertIn(f"wiki/{case['id']}.md", paths)
+                self.assertNotIn("wiki/index.md", paths)
+                self.assertEqual(len(paths), len(set(paths)))
+
     def test_dreamer_semantic_neighbors_reuse_pgvector_and_require_current_blobs(self):
         from secondbrain.dreamer_semantic import nearest, seed_vector, current_candidates
 
@@ -243,6 +332,87 @@ class IndexDatabaseTest(unittest.TestCase):
         self.assertEqual(0, reconcile(self.db, self.git, self.encoder, rebuild=True)["new_vectors"])
         self.assertEqual(expected, self.search("encrypted", context="personal"))
         self.assertEqual(1, self.db.execute("SELECT count(*) FROM brain_index.generations").fetchone()[0])
+
+    def test_compact_headers_and_reused_chunks_match_cold_rebuild(self):
+        path = "wiki/projects/old.md"
+        self.git.data[path] = self.git.data[path].replace("id: app", "id: app\nsources: [never-send-this]")
+        reconcile(self.db, self.git, self.encoder)
+        from secondbrain.indexer import document_headers
+        headers = document_headers(self.db.cursor(), Forget.parse(None))
+        self.assertNotIn("never-send-this", repr(headers))
+        self.assertNotIn("encrypted", repr(headers))
+        self.git.data["wiki/tmp.md"] = "# Updated\nNew content"
+        self.git.reads.clear()
+        change = reconcile(self.db, self.git, self.encoder)
+        self.assertEqual(["wiki/tmp.md"], self.git.reads)
+        self.assertEqual((2, 1, 1), (change["reused_pages"], change["copied_chunks"], change["new_vectors"]))
+        def contents():
+            return [self.db.execute("SELECT * FROM brain_index." + t + " ORDER BY 1,2").fetchall()
+                    for t in ("chunks", "documents", "vectors")]
+        expected = contents()
+        reconcile(self.db, self.git, self.encoder, rebuild=True)
+        self.assertEqual(expected, contents())
+
+    def test_ledger_change_while_reusing_pages_rechecks_sources_and_derivations(self):
+        self.git.data["wiki/tmp.md"] = "---\nid: a\nsources: [revoked]\n---\n# Original"
+        self.git.data["wiki/derived.md"] = "---\nid: b\ndepends_on: [a]\n---\n# Derivative"
+        reconcile(self.db, self.git, self.encoder)
+        self.git.data["wiki/first.md"] = "# New"
+        head, calls = self.git.head, []
+        def change():
+            if calls:
+                self.git.data[".brain/forget.json"] = json.dumps({
+                    "version": 1, "entries": [{"id": "request", "evidence_ids": ["revoked"]}]})
+            calls.append(head())
+            return calls[-1]
+        with patch.object(self.git, "head", side_effect=change):
+            result = reconcile(self.db, self.git, self.encoder)
+        self.assertEqual(1, result["rebases"])
+        self.assertEqual(3, result["pages"])
+        self.assertEqual(0, self.db.execute(
+            "SELECT count(*) FROM brain_index.chunks WHERE page_id IN ('a','b')").fetchone()[0])
+        self.assertEqual(0, self.db.execute(
+            "SELECT count(*) FROM brain_index.documents WHERE parsed->>'id' IN ('a','b')").fetchone()[0])
+
+    @unittest.skipUnless(find_spec("scipy"), "Install the local atlas dependencies")
+    def test_atlas_only_fetches_missing_vectors_and_drops_deleted_entries(self):
+        from secondbrain.atlas_clusters import publish_affinity, TOPIC_FILE, _cached_vectors
+        self.git.data["wiki/tmp.md"] += "\nA factual note."
+        import tempfile
+        # Test in the same disposable outer transaction as the index writes.
+        from contextlib import contextmanager
+        @contextmanager
+        def read_cursor():
+            with self.db.cursor() as cur:
+                execute = cur.execute
+                class Reader:
+                    def execute(self, sql, *args):
+                        if not sql.startswith("SET TRANSACTION"):
+                            return execute(sql, *args)
+                    fetchone = cur.fetchone
+                    fetchall = cur.fetchall
+                yield Reader()
+        reader = SimpleNamespace(transaction=self.db.transaction, cursor=read_cursor)
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / TOPIC_FILE
+            cache = target.with_suffix(".vectors.json")
+            def update():
+                r = reconcile(self.db, self.git, self.encoder)
+                return publish_affinity(reader, r["generation"], target)["fetched_vectors"]
+            self.assertEqual(update(), 2)
+            self.assertEqual(cache.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(_cached_vectors(cache, "different", EMPTY_HASH), {})
+            self.assertEqual(_cached_vectors(cache, self.encoder.profile, "different"), {})
+            self.git.data["wiki/tmp.md"] = "# Different\nReplacement text."
+            self.assertEqual(update(), 1)
+            retired = set(json.loads(cache.read_text())["vectors"])
+            del self.git.data["wiki/tmp.md"]
+            self.assertEqual(update(), 0)
+            self.assertEqual(len(retired - json.loads(cache.read_text())["vectors"].keys()), 1)
+            self.assertNotIn("vectors", json.loads(target.read_text()))
+            cache.write_text("invalid")
+            self.git.data["wiki/second.md"] = "# Another\nNew text."
+            self.assertEqual(update(), 2)
 
     def test_parser_upgrade_drops_stale_passages_and_reuses_unchanged_vectors(self):
         def legacy_parse(path, raw):

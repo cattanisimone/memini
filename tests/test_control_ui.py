@@ -346,3 +346,162 @@ def test_extractor_history_uses_raw_checkpoint_until_local_receipts_exist(tmp_pa
     assert [r["state"] for r in rows]==["Failed","Completed"]
     assert rows[0]["duration"]==60
     assert "private" not in str(rows)
+
+
+def test_review_signals_use_visible_pages_and_do_not_disclose_missing_targets():
+    files = {
+        "wiki/a.md": b"---\nid: a\ntype: decision\n---\n# First\n[link](missing.md)",
+        "wiki/b.md": b"---\nid: b\ntype: project\n---\n# first",
+        "wiki/c.md": b"---\nid: c\ntype: concept\n---\n# Other",
+        "wiki/d.md": b"---\nid: d\ntype: decision\n---\n# Other",
+        ".brain/forget.json": b'{"version":1,"entries":[{"id":"f","page_ids":["d"]}]}',
+    }
+    result = build_graph(WIKI, RAW, SHA, files, files.__getitem__)
+    by_id = {node["pid"]: node.get("review", []) for node in result["nodes"]}
+    assert by_id == {"a": ["check_citation", "same_title", "unresolved_link"], "b": ["same_title"], "c": []}
+    assert "missing.md" not in json.dumps(result)
+
+
+def test_capacity_deduplicates_hours_and_distinguishes_projections(tmp_path):
+    from secondbrain.control_usage import collect, report, FILENAME, HOUR, MONTH
+    now = HOUR * 500000 + 900
+    hour = now - 900 - HOUR
+    folder = tmp_path / "ui"
+    folder.mkdir()
+    target = folder / FILENAME
+    (tmp_path / "indexer.log").write_text(
+        json.dumps({"read_at": hour, "read_bytes": 1000, "private": "never return"}) + "\ninvalid\n")
+
+    def get(path, body=None):
+        if body:
+            assert path == "/database/query/read-only"
+            return [{"database_bytes": "350000000", "model_bytes": 101359616}]
+        assert "logs?" in path and "iso_timestamp_start" in path and "iso_timestamp_end" in path
+        return {"result": [{"hour_start": hour, "invocations": 625, "e5": "2",
+                            "http_bytes": 10, "unknown_size": 3, "private": "never return"}]}
+    data, errors = collect(folder, now, get)
+    assert not errors
+    data["hours"][str(hour - MONTH * HOUR)] = [5] * 5
+    target.write_text(json.dumps(data))
+    data, errors = collect(folder, now, get)
+    assert not errors and len(data["hours"]) == 1
+    assert "private" not in repr(data)
+    target.write_text(json.dumps(data))
+    metrics, signals = report(target, now)
+    assert metrics["hours"] == 1 and metrics["e5"] == 2
+    assert metrics["metrics"][1]["value"] == 450000
+    assert metrics["metrics"][2]["value"] == 1010 * MONTH
+    assert [s["tone"] for s in signals] == ["warn", "fail", "ok"]
+    assert all(m["stale"] for m in report(target, now + 13 * HOUR)[0]["metrics"])
+    assert report(target, now + 13 * HOUR)[1][2]["tone"] == "warn"
+
+
+def test_capacity_history_is_bound_to_one_project(tmp_path):
+    import pytest
+    from secondbrain.control_usage import collect, FILENAME
+
+    def missing(*args):
+        raise RuntimeError("no measurements")
+
+    data, _ = collect(tmp_path, 2000000, missing, project="a" * 20)
+    assert "a" * 20 not in repr(data)
+    target = tmp_path / FILENAME
+    target.write_text(json.dumps(data))
+    assert collect(tmp_path, 2000001, missing, project="a" * 20)[0] == data
+    with pytest.raises(ValueError, match="separate control directory"):
+        collect(tmp_path, 2000002, missing, project="b" * 20)
+    assert json.loads(target.read_text()) == data
+
+
+def test_capacity_ignores_corruption_and_degrades_independently(tmp_path):
+    from secondbrain.control_usage import collect, report, FILENAME
+    target = tmp_path / FILENAME
+    target.write_text("invalid")
+    assert report(target)[1][0]["state"] == "Incomplete"
+
+    def get(path, body=None):
+        if body:
+            return [{"database_bytes": 450000000, "model_bytes": 100}]
+        raise RuntimeError("redacted")
+    data, errors = collect(tmp_path, 2000000, get)
+    assert "redacted" not in str(errors)
+    target.write_text(json.dumps(data))
+    info, signals = report(target, 2000000)
+    assert len(info["metrics"]) == 1
+    assert [s["tone"] for s in signals] == ["fail", "warn"]
+    target.write_text(json.dumps(dict(data, database=-1)))
+    assert report(target, 2000000)[0]["metrics"] == []
+
+
+def test_cloud_attributes_only_metered_hours_and_upgrades_previous_sample(tmp_path):
+    from secondbrain.control_usage import collect, report, FILENAME, HOUR
+    end = HOUR * 500000
+    source = tmp_path / FILENAME
+    old = end - 24 * HOUR
+    hour = end - HOUR
+    source.write_text(json.dumps({"version": 1, "db_at": old + 4, "database": 160000000,
+                                  "hours": {str(old): [24, 21, 100, 4, 0]}}))
+    row = dict(hour_start=hour, invocations=50, e5=8, mcp=42, mcp_errors=1, embeds=5,
+               embed_timed=4, embed_ms=1960, http_bytes=900, mcp_bytes=510, e5_bytes=52,
+               unknown_size=10, path="do not store")
+
+    def get(path, body=None):
+        if body:
+            return [dict(database_bytes=177000000, model_bytes=101000000, search_bytes=49000000)]
+        return {"result": [row]}
+
+    for offset in (900, 920):
+        snapshot, errors = collect(tmp_path, end + offset, get)
+        assert not errors and "do not store" not in repr(snapshot)
+        assert all(len(v) == 5 for v in snapshot["hours"].values())
+        source.write_text(json.dumps(snapshot))
+    usage, _ = report(source, end + 1000)
+    assert usage["invocations"] == 74 and usage["e5"] == 29 and usage["hours"] == 2
+    assert usage["edge"] == dict(hours=1, e5=8, mcp=42, mcp_errors=1, embeds=5, embed_timed=4,
+                                  embed_ms=1960, mcp_bytes=510, e5_bytes=52)
+    assert usage["series"] == [[old, 24, 100], [hour, 50, 900]]
+    assert usage["storage"] == [(old, 160000000), (end, 177000000)]
+    assert usage["searchBytes"] == 49000000 and usage["trend"] is None
+    row["embed_timed"] = 6
+    next_sample, errors = collect(tmp_path, end + 1100, get)
+    assert errors == [("analytics", "ValueError", None)]
+    assert next_sample["components"] == snapshot["components"]
+
+
+def test_cloud_growth_requires_fresh_observations_and_resists_an_outlier():
+    from secondbrain.control_usage import summarize, HOUR
+    day = 24 * HOUR
+    start = day * 20000
+    now = start + 7 * day
+    sizes = {str(start + i * day): 400000000 + i * 1000000 for i in range(7)}
+    sizes[str(start + 3 * day)] = 480000000
+    data = dict(db_at=now, database=407000000, storage=sizes)
+    assert summarize(data, now)["trend"] == {"bytesDay": 1000000, "daysLeft": 93}
+    assert summarize(data, now + 13 * HOUR)["trend"] is None
+    data["storage"] = dict.fromkeys(sizes, 407000000)
+    assert summarize(data, now)["trend"] == {"bytesDay": 0, "daysLeft": None}
+    del data["storage"][str(start)]
+    assert summarize(data, now)["trend"] is None
+
+
+def test_retrieval_reports_are_sanitized_and_reconciled(tmp_path):
+    from secondbrain.control_ui import retrieval_reports
+
+    path = tmp_path / "retrieval-quality.json"
+    assert retrieval_reports(path) == []
+    sample = dict(sha="c"*40, suite="e"*12, at=1, pages=50, dated=1, facts=2, missing=0,
+                  improved=3, regressed=1, temporal=[8, 8], negative=[4, 4], query="private",
+                  groups={m: {lang: dict(first=n, five=n, n=n, mrr=1, excerpt="private")
+                              for lang, n in (("all", 4), ("it", 1), ("en", 1), ("es", 1), ("pt", 1))}
+                          for m in ("lexical", "baseline", "hybrid")})
+    path.write_text(json.dumps([sample]))
+    clean = retrieval_reports(path)
+    assert clean[0]["facts"] == 2 and "private" not in json.dumps(clean)
+    sample.update(ranker="f"*12, elapsed=125)
+    path.write_text(json.dumps([sample]))
+    assert retrieval_reports(path)[0]["elapsed"] == 125
+    sample["groups"]["hybrid"]["all"]["five"] = 5
+    path.write_text(json.dumps([sample]))
+    assert retrieval_reports(path) == []
+    path.write_text("invalid")
+    assert retrieval_reports(path) == []

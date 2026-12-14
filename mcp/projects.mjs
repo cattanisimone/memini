@@ -64,7 +64,7 @@ const notFound = () => new Problem(404,"Project or project resource unavailable.
 const upstream = () => new Problem(503,"Project reader temporarily unavailable.");
 
 /**
- * @param {{projectOwner?:string,excludedRepos?:string[],installToken:()=>Promise<string>,
+ * @param {{projectOwner?:string,storeIDs?:string[],excludedRepos?:string[],installToken:()=>Promise<string>,
  *   repoToken:(repo:string)=>Promise<string>,request?:typeof fetch}} settings
  */
 export function projectTools({projectOwner,storeIDs=[],excludedRepos=[],installToken,repoToken,request=fetch}) {

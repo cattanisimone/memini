@@ -1,10 +1,12 @@
 import { Problem, digest, hexSHA, json, limitedText, object, parseForget, requireInput, wikiPath } from "./util.mjs";
 
+import {projectPage, searchOptions} from "./retrieval.mjs";
+
 const sizeLimit = 1024 * 1024;
 const githubPage = (repo,path,sha) =>
   "https://github.com/" + repo + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
 function frontmatter(markdown, parseYaml) {
-  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/);
   if (!match) return {};
   try {
     const data = parseYaml(match[1]);
@@ -30,7 +32,7 @@ function blocked(entries,path,meta,markdown) {
   );
 }
 
-export function brainTools({wiki,raw,embed,searchDB,parseYaml,projects,forgetWriters = []}) {
+export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=>{},parseYaml,projects,forgetWriters = []}) {
   let cachedPolicy;
   async function policy() {
     const sha = await wiki.head();
@@ -76,7 +78,7 @@ export function brainTools({wiki,raw,embed,searchDB,parseYaml,projects,forgetWri
         await stillCurrent(active);
         const title=typeof meta.title==="string" ? meta.title :
           (text.match(/^#\s+(.+)$/m)?.[1] || path);
-        return {id:sha+":"+path,title,text,url:githubPage(wiki.repo,path,sha),path,sha};
+        return {id:sha+":"+path,title,...projectPage(text,meta,args),url:githubPage(wiki.repo,path,sha),path,sha};
       }
       if (!redirects) {
         const rawRedirects=await wiki.read(".brain/redirects.json",sha);
@@ -93,25 +95,109 @@ export function brainTools({wiki,raw,embed,searchDB,parseYaml,projects,forgetWri
     throw new Problem(404,"Page not found.");
   }
 
+  // Older ChatGPT schema snapshots accept only a query and a page ID.
+  // These explicit read variants share the native handlers and policy checks.
+  async function fetchRead(args) {
+    if(typeof args.id!=="string" || !args.id.startsWith("brain:")) return fetchPage(args);
+    const match=/^brain:(compact|context|changes):([a-f0-9]{40})(?::(wiki\/[^\r\n]*?\.md)(?:#([^\r\n]*))?)?$/u.exec(args.id);
+    requireInput(match && Object.keys(args).length===1 && args.id.length<=6300,"Invalid Brain read ID.");
+    const [,op,sha,path,section]=match;
+    if(op==="compact"){
+      requireInput(wikiPath(path),"Expected a pinned page.");
+      return fetchPage({path,sha,view:"compact",section});
+    }
+    const graph=op==="context";
+    requireInput(graph?!!contextDB && wikiPath(path) && section===undefined:!!wiki.compare && path===undefined,
+      "Unsupported read or invalid reference.");
+    const result=graph?await context({id:sha+":"+path}):await changes({after:sha});
+    const url=graph?githubPage(wiki.repo,path,sha):"https://github.com/"+wiki.repo+"/commit/"+result.wiki_sha;
+    return {id:args.id,title:graph?"Wiki context":"Wiki changes",url,text:JSON.stringify(result)};
+  }
+
   async function search(args) {
-    const {query,filters={}}=args;
+    let {query,filters={}}=args;
+    if(typeof query==="string" && query.startsWith("brain:filters ")){
+      const cut=query.indexOf("\n");
+      requireInput(cut>14 && cut<1024 && object(filters),"Expected one filter line followed by a question.");
+      let extra;
+      try { extra=JSON.parse(query.slice(14,cut)); } catch { throw new Problem(400,"Invalid filters JSON."); }
+      requireInput(object(extra) && Object.keys(extra).every(k=>
+        ["project","type","kind","valid_at","include_indexes","group_by"].includes(k) && !Object.hasOwn(filters,k)),
+        "Pass context, limit and mode in filters and do not repeat keys.");
+      filters={...filters,...extra};
+      query=query.slice(cut+1);
+    }
     requireInput(limitedText(query,4000) && object(filters),"Expected query and optional filters.");
-    requireInput(Object.keys(filters).every(k=>["context","limit","mode"].includes(k)),"Unknown search filter.");
-    const {context=null,limit=10,mode="hybrid"}=filters;
-    requireInput((context===null || limitedText(context,256)) && Number.isInteger(limit) &&
-      limit>=1 && limit<=50 && ["hybrid","lexical"].includes(mode),"Invalid context, limit or mode.");
+    const {context,limit,mode,options}=searchOptions(filters);
     const active=await policy();
-    const vector=mode==="hybrid" ? await embed(query) : null;
-    const rows=await searchDB({p_query:query,p_embedding:vector ? JSON.stringify(vector.embedding):null,
-      p_profile:vector ? vector.profile:null,p_limit:limit,p_context:context,p_forget_hash:active.hash});
-    if (!Array.isArray(rows) || rows.some(r=>!object(r)||!wikiPath(r.path)||!hexSHA(r.wiki_sha))) {
-      throw new Problem(503,"Invalid search response.");
+    const precise=/[0-9"“”]/.test(query);
+    // Page vectors describe whole passages, never an isolated dated assertion.
+    const dated=Boolean(options.kind || options.valid_at);
+    const vector=mode==="hybrid" && !precise && !dated ? await embed(query) : null;
+    const params={p_query:query,p_embedding:vector?.embedding ? JSON.stringify(vector.embedding):null,
+      p_profile:vector?.profile??null,p_limit:limit,p_context:context,p_forget_hash:active.hash,p_filters:options};
+    let reason=mode==="hybrid" && !vector?.embedding ? (precise?"exact_query":dated?"fact_filter":vector?.reason||"unavailable"):undefined;
+    let data;
+    try { data=await searchDB(params); }
+    catch (err) {
+      if(!params.p_embedding || err?.code!=="profile_mismatch") throw err;
+      reason="profile_mismatch";
+      data=await searchDB({...params,p_embedding:null,p_profile:null});
+    }
+    const rows=Array.isArray(data)?data:data?.results;
+    if (!Array.isArray(rows) || (!Array.isArray(data) && !hexSHA(data.wiki_sha)) ||
+        rows.some(r=>!object(r)||!wikiPath(r.path)||!hexSHA(r.wiki_sha)||
+          (data.wiki_sha && r.wiki_sha!==data.wiki_sha))) throw new Problem(503,"Invalid search response.");
+    await stillCurrent(active);
+    const diagnostics={requested_mode:mode,mode:vector?.embedding && !reason?"hybrid":"lexical",
+      fallback_reason:reason,relaxed:data.relaxed===true,metadata_ready:data.metadata_ready};
+    report({...diagnostics,result_count:rows.length});
+    return {...diagnostics,wiki_sha:data.wiki_sha??rows[0]?.wiki_sha,results:rows.map(r=>({
+      id:r.wiki_sha+":"+r.path,title:r.title,url:githubPage(wiki.repo,r.path,r.wiki_sha),
+      path:r.path,sha:r.wiki_sha,section:r.anchor,excerpt:r.excerpt,context:r.context,score:r.score,
+      type:r.type,fact:r.fact,
+      compact_id:"brain:compact:"+r.wiki_sha+":"+r.path+(r.anchor?"#"+r.anchor:""),
+      ...(contextDB?{context_id:"brain:context:"+r.wiki_sha+":"+r.path}:{})
+    }))};
+  }
+
+  async function context({id,limit=8}) {
+    requireInput(typeof id==="string" && hexSHA(id.slice(0,40)) && id[40]===":" && wikiPath(id.slice(41)) &&
+      Number.isInteger(limit) && limit>0 && limit<=20,"Expected a revision-pinned page ID and limit 1..20.");
+    const active=await policy(),sha=id.slice(0,40);
+    if(active.entries.length && active.sha!==sha) throw new Problem(409,"Refresh the search before reading context.");
+    const data=await contextDB({p_path:id.slice(41),p_sha:sha,p_forget_hash:active.hash,p_limit:limit});
+    await stillCurrent(active);
+    if(data?.state==="revision_mismatch" && hexSHA(data.wiki_sha))
+      return {state:data.state,wiki_sha:data.wiki_sha,related:[]};
+    if(data?.state==="missing") throw new Problem(404,"Page not found.");
+    if(data?.state!=="ready" || data.wiki_sha!==sha || !Array.isArray(data.related) ||
+      data.related.length>limit || data.related.some(r=>!wikiPath(r?.path) || typeof r.title!=="string"))
+      throw new Problem(503,"Invalid context response.");
+    return {state:"ready",wiki_sha:sha,related:data.related.map(({path,title,reason})=>({
+      id:sha+":"+path,title,path,reason,url:githubPage(wiki.repo,path,sha)
+    }))};
+  }
+
+  async function changes({after}) {
+    requireInput(hexSHA(after),"Expected a full Wiki commit SHA.");
+    const active=await policy();
+    const reset={state:"reset_required",wiki_sha:active.sha,changes:[]};
+    if(active.entries.length) return reset;
+    let files=[];
+    if(after!==active.sha) {
+      const earlier=await wiki.read(".brain/forget.json",after).catch(error=>{
+        if(error.status===404) return undefined;
+        throw error;
+      });
+      if(earlier===undefined || await digest(earlier??new Uint8Array())!==active.hash) return reset;
+      files=await wiki.compare(after,active.sha);
     }
     await stillCurrent(active);
-    return {mode:vector ? "hybrid":"lexical",results:rows.map(r=>({
-      id:r.wiki_sha+":"+r.path,title:r.title,url:githubPage(wiki.repo,r.path,r.wiki_sha),
-      path:r.path,sha:r.wiki_sha,section:r.anchor,excerpt:r.excerpt,context:r.context,score:r.score
-    }))};
+    if(!Array.isArray(files)) return reset;
+    return {state:"ready",wiki_sha:active.sha,changes:files.filter(f=>wikiPath(f.filename))
+      .map(f=>({path:f.filename,status:f.status,...(f.status==="renamed" && wikiPath(f.previous_filename)?
+        {from:f.previous_filename}:{})}))};
   }
 
   async function capture(args,principal) {
@@ -144,7 +230,8 @@ export function brainTools({wiki,raw,embed,searchDB,parseYaml,projects,forgetWri
     }
     return await raw.capture(writer,kind,key,payload);
   }
-  if (!projects) return {search,fetch:fetchPage,capture};
+  const base={search,fetch:fetchRead,capture,...(contextDB?{context}:{}),...(wiki.compare?{changes}:{})};
+  if (!projects) return base;
   async function gatedProject(read,args) {
     const active=await policy();
     const files=new Set(), blobs=new Set();
@@ -164,7 +251,7 @@ export function brainTools({wiki,raw,embed,searchDB,parseYaml,projects,forgetWri
     await stillCurrent(active);
     return result;
   }
-  return {search,fetch:fetchPage,capture,project_list:projects.project_list,
+  return {...base,project_list:projects.project_list,
     project_history:args=>gatedProject(projects.project_history,args),
     project_tree:args=>gatedProject(projects.project_tree,args),
     project_fetch:args=>gatedProject(projects.project_fetch,args)};

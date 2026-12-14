@@ -26,6 +26,7 @@ from .control_relational import MapCache, options as relational_options
 from .gitstore import oid
 from .supervisor import DEFAULT_STATE, private_settings
 from .wiki_index import Forget, LEDGER_PATH
+from . import control_usage
 
 PHASES = {"dreamer.run": "Run", "dreamer.attempt": "Attempt",
           "dreamer.snapshot": "Read wiki context", "dreamer.evidence": "Collect evidence",
@@ -47,6 +48,66 @@ SETTINGS = ("BRAIN_WIKI_REPO", "BRAIN_RAW_REPO", "BRAIN_STATE_DIR", "BRAIN_UI_BA
             "BRAIN_UI_WIKI_CHECKOUT", "BRAIN_UI_DATABASE_URL", "BRAIN_UI_MCP_HEALTH_URL",
             "BRAIN_UI_ENCODER_HEALTH_URL", "BRAIN_UI_INDEXER_LOG", "BRAIN_UI_GRAFANA_URL",
             "BRAIN_OTEL_ENABLED")
+
+
+def retrieval_reports(path):
+    """Expose aggregate metrics only. Reject partial data instead of reporting zero hits."""
+    def count(value):
+        if type(value) is not int or not 0 <= value <= 10**10:
+            raise ValueError
+        return value
+
+    def scores(row):
+        n, first, five = (count(row[k]) for k in ("n", "first", "five"))
+        mrr = row["mrr"]
+        if not first <= five <= n:
+            raise ValueError
+        if n and (type(mrr) not in (int, float) or not 0 <= mrr <= 1):
+            raise ValueError
+        return dict(n=n, first=first, five=five, mrr=mrr if n else None)
+
+    if not path:
+        return []
+    try:
+        with path.open("rb") as file:
+            data = file.read(65537)
+        if len(data) > 65536:
+            return []
+        rows = json.loads(data)
+        if not isinstance(rows, list) or len(rows) > 12:
+            return []
+        output = []
+        for raw in rows:
+            sha, suite = raw["sha"], raw["suite"]
+            if not re.fullmatch("[0-9a-f]{40}", sha) or not re.fullmatch("[0-9a-f]{12}", suite):
+                return []
+            row = {k: count(raw[k]) for k in ("at", "pages", "dated", "facts", "improved", "regressed", "missing")}
+            if row["dated"] > min(row["pages"], row["facts"]):
+                return []
+            if "ranker" in raw:
+                if not re.fullmatch("[0-9a-f]{12}", raw["ranker"]):
+                    return []
+                row.update(ranker=raw["ranker"], elapsed=count(raw["elapsed"]))
+            for key in ("negative", "temporal"):
+                passed, total = map(count, raw[key])
+                if passed > total:
+                    return []
+                row[key] = [passed, total]
+            groups = {mode: {lang: scores(raw["groups"][mode][lang]) for lang in ("all", "it", "en", "es", "pt")}
+                      for mode in ("lexical", "baseline", "hybrid")}
+            for group in groups.values():
+                for metric in ("n", "first", "five"):
+                    if group["all"][metric] != sum(group[k][metric] for k in ("it", "en", "es", "pt")):
+                        return []
+                if any(group[k]["n"] != groups["hybrid"][k]["n"] for k in group):
+                    return []
+            if row["improved"] + row["regressed"] > groups["hybrid"]["all"]["n"]:
+                return []
+            output.append(dict(row, sha=sha, suite=suite, groups=groups))
+        return sorted(output, key=lambda x: x["at"], reverse=True)
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError):
+        return []
+
 
 
 def timestamp(value=None):
@@ -642,7 +703,13 @@ class Reader:
         emit("telemetry", "Trace export", "Configured" if export else "Disabled", "off", "Worker settings",
              "Delivery has no live probe." if export else "Local receipts can still be available.")
         grafana = self.settings.get("BRAIN_UI_GRAFANA_URL")
-        return {"observedAt": observed, "signals": signals, "revisions": revs,
+        quotas, capacity = control_usage.report(
+            self.backlog_file.with_name(control_usage.FILENAME) if self.backlog_file else None)
+        signals.extend(capacity)
+        reports = retrieval_reports(self.backlog_file.with_name("retrieval-quality.json")
+                                    if self.backlog_file else None)
+        return {"observedAt": observed, "signals": signals, "revisions": revs, "supabase": quotas,
+                "quality": reports,
                 "unscannedRawFiles": pending, "backlogCurrent": raw_current,
                 "rawMonitor": sample.get("raw_dashboard") if observation else None,
                 "schedules": schedules, "extractorHistory": history, "exportCheckpoint": export_checkpoint,
@@ -650,7 +717,7 @@ class Reader:
                 "grafanaUrl": grafana if grafana and external_https(grafana) else None}
 
 
-CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; "
+CSP = ("default-src 'none'; manifest-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; "
        "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
@@ -667,6 +734,11 @@ class Server(ThreadingHTTPServer):
         self.document = files("secondbrain").joinpath("ui/index.html").read_bytes()
         self.atlas_script = files("secondbrain").joinpath("ui/wiki-atlas.js").read_bytes()
         self.relational_script = files("secondbrain").joinpath("ui/relational-atlas.js").read_bytes()
+        self.app_icons = {
+            "/" + name: files("secondbrain").joinpath("ui/" + name).read_bytes()
+            for name in ("apple-touch-icon.png", "icon-192.png", "icon-512.png")
+        }
+        self.app_icons["/apple-touch-icon-precomposed.png"] = self.app_icons["/apple-touch-icon.png"]
         self.icon = files("secondbrain").joinpath("ui/second-brain-icon.png").read_bytes()
         super().__init__((host, port), Handler)
 
@@ -721,6 +793,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/assets/wiki-atlas.js":
             self.reply(200, self.server.atlas_script, "text/javascript; charset=utf-8")
             return
+        if self.path in self.server.app_icons:
+            return self.reply(200, self.server.app_icons[self.path], "image/png")
+        if self.path == "/manifest.webmanifest":
+            return self.reply(200, {
+                "name": "Memini", "short_name": "Memini", "id": "/",
+                "start_url": "/#graph", "scope": "/", "display": "standalone",
+                "theme_color": "#101a28", "background_color": "#101a28",
+                "icons": [{"src": f"/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
+                          for size in (192, 512)],
+            }, "application/manifest+json")
         if self.path == "/assets/second-brain-icon.png":
             self.reply(200, self.server.icon, "image/png")
             return

@@ -37,6 +37,22 @@ language of the underlying material; do not make a parallel translation tree.
 time and unresolved contradictions. Give weight to manual wiki edits and their
 history; keep the supporting commit when citing a correction. Don't turn an
 assistant suggestion into a user's decision. Leave omissions and uncertainties visible.
+For a changing decision or preference with an explicitly supported effective
+date, use a short cited line (max 480 characters) like
+- [decision] @valid[2025-01-01,2025-02-01) Example text [^source-key]
+Use [preference] for preferences and leave an open end as @valid[2025-02-01,).
+If the source explicitly replaces an earlier section of this page, add
+@supersedes[#old-anchor] immediately after the interval. Keep the prior evidence.
+Never infer effective dates from import or publication dates. Leave uncertain
+dates in ordinary prose. A request does not prove that an action took place.
+During rotation review older cited decisions and preferences for missing
+validity intervals. Backfill only where the underlying evidence supports the
+effective date. Preserve prior dated facts and their citations on rewrites,
+closing a period only on evidence of a replacement or withdrawal. Keep
+one-off observations and speculative plans in prose. Avoid duplicate facts.
+During rotation check conflicting statements, broken links and missing direct
+citations. Preserve disagreements until evidence resolves them. Similarity alone
+cannot justify a merge or retirement.
 4. Organization: group by meaning, not by extractor. Consider renaming, separating
 contexts, splitting, merging and retiring redundant pages when useful. Preserve
 stable ids on moves; keep unrelated content and existing links valid.

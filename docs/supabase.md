@@ -2,7 +2,7 @@
 
 [Deployment options](deployment.md) · [Worker setup](workers.md) · [MCP settings](../mcp/README.md)
 
-This is a manual recipe for a dedicated, empty project. Memini supplies the [Deno handler](../mcp/mod.ts) and [database schema](../src/secondbrain/sql/schema.sql). You supply project provisioning, an Edge wrapper, OAuth registration, role credentials and rotation. No production workflow or hosted account is included.
+Start with a dedicated, empty project. Memini supplies the [Edge packages](../deploy/supabase/), [MCP handler](../mcp/mod.ts) and [database schema](../src/secondbrain/sql/schema.sql). You provision the project, register OAuth, issue credentials and handle rotation. Existing installations should follow [the upgrade sequence](deployment.md#upgrading-an-existing-index).
 
 A small personal deployment can fit [Supabase Free](https://supabase.com/pricing). Check the current database size, egress, [invocation allowance](https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations) and inactivity rules. Low activity may pause a project. Vectors, text and overlapping generations use space. Monitor size during reindexing and arrange independent backups.
 
@@ -15,7 +15,7 @@ psql "service=memini_admin" -v ON_ERROR_STOP=1 --single-transaction \
   -f src/secondbrain/sql/schema.sql
 ```
 
-Check that pgvector is installed in `extensions`. Keep `brain_index` out of the Data API exposed schemas. Expose the search function in `public`. Review default grants including CREATE privileges on public schemas. For a fresh project the following is an example of the role split. If these roles already exist, inspect their memberships and privileges before adapting this SQL.
+Check that pgvector is installed in `extensions`. Keep `brain_index` out of the Data API exposed schemas. Keep the reader RPCs in `public`. The legacy `brain_search` function remains available to older gateways. Review default grants including CREATE privileges on public schemas. For a fresh project the following is an example of the role split. If these roles already exist, inspect their memberships and privileges before adapting this SQL.
 
 ```sql
 BEGIN;
@@ -32,6 +32,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA brain_index
 REVOKE ALL ON FUNCTION public.brain_search(text,text,integer,text,text,text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.brain_search(text,text,integer,text,text,text) TO brain_reader;
+REVOKE ALL ON FUNCTION public.brain_recall(text,text,integer,text,text,text,jsonb),
+  public.brain_context(text,text,text,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brain_recall(text,text,integer,text,text,text,jsonb),
+  public.brain_context(text,text,text,integer) TO brain_reader;
+REVOKE ALL ON FUNCTION brain_index.rank_passages(text,text,integer,text,text,text,jsonb,boolean)
+  FROM PUBLIC, anon, authenticated, brain_reader;
+GRANT EXECUTE ON FUNCTION brain_index.rank_passages(text,text,integer,text,text,text,jsonb,boolean)
+  TO brain_indexer;
 NOTIFY pgrst, 'reload schema';
 COMMIT;
 ```
@@ -48,36 +56,17 @@ Set the writer password interactively with `\password brain_indexer` in psql. Pu
 
 If you cannot issue a restricted reader token, stop here and resolve database authentication or use the [local deployment](../deploy/local/README.md). A service-role key grants much broader privileges.
 
-## 3. Package a function
+## 3. Stage the gateway
 
-Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). From the repository root create a separate staging directory. Copy only runtime modules. Rebuild the stage when upgrading.
+Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). From the repository root, copy runtime modules to an empty staging directory outside the checkout. Use a fresh directory for each release. Keep it until the checks below pass.
 
 ```sh
-ROOT="$PWD"
+umask 077
 STAGE="$(mktemp -d)"
-cd "$STAGE"
-supabase init
-mkdir -p supabase/functions/{memini-mcp,_shared/memini}
-cp "$ROOT/mcp/mod.ts" "$ROOT"/mcp/*.mjs supabase/functions/_shared/memini/
-rm -f supabase/functions/_shared/memini/*.test.mjs
+python3 deploy/supabase/stage.py "$STAGE"
 ```
 
-Create `supabase/functions/memini-mcp/index.ts` in that stage.
-
-```ts
-import { createHandler } from "../_shared/memini/mod.ts";
-
-Deno.serve(createHandler((key: string) =>
-  key === "BRAIN_MCP_INTERNAL_PATH" ? "/memini-mcp" : Deno.env.get(key)
-));
-```
-
-For external OAuth, set this **only for this function** in the stage's `supabase/config.toml`. The [Edge platform check](https://supabase.com/docs/guides/functions/auth) expects a different token. Memini's handler must still validate the caller and enforce scopes. Do not deploy a wrapper that bypasses it.
-
-```toml
-[functions.memini-mcp]
-verify_jwt = false
-```
+Review [the function configuration](../deploy/supabase/config.toml). The two packaged functions validate their own callers and set `verify_jwt = false` individually. The [MCP entry point](../deploy/supabase/functions/memini-mcp/index.ts) enforces external OAuth through the shared handler. The optional encoder verifies signed requests. Deploy each function by name. SQL, model weights and credentials stay outside the staging script.
 
 ## 4. Set secrets and deploy
 
@@ -104,14 +93,59 @@ Sign in to the CLI. Set `PROJECT_REF` to the intended project reference in your 
 supabase projects list
 supabase secrets set --project-ref "${PROJECT_REF:?set PROJECT_REF}" \
   --env-file "$HOME/.config/memini/edge.env"
-supabase functions deploy memini-mcp --project-ref "$PROJECT_REF"
-cd "$ROOT"
+supabase functions deploy memini-mcp --project-ref "$PROJECT_REF" --workdir "$STAGE"
 ```
 
 ## 5. Test the boundaries
 
 - Check the function URL followed by `/.well-known/oauth-protected-resource`. Verify the resource and issuer. If the gateway returns 404, compare the function slug, public path and forwarded path.
 - Use an MCP client. An unauthenticated tool call and a token for the wrong audience must fail. A reader can fetch `wiki/index.md` and must be denied capture. Grant `brain:capture` to a test writer and run the [round trip](deployment.md#first-end-to-end-check).
-- Confirm that anonymous and ordinary authenticated Data API clients cannot execute the search RPC and that the reader cannot read index tables. If fetch works but search fails, check writer publication, reader expiry, grants, schema cache and the current forget ledger.
-- Start without `BRAIN_EMBED_URL`. Search will report lexical mode. To enable hybrid search provide a reachable HTTPS `/embed` endpoint and `BRAIN_EMBED_TOKEN`. Match the Indexer's embedding profile and 384 dimensions. A hosted function cannot reach the Mac through its own loopback address. Protect the endpoint and verify the returned search mode.
+- Confirm that anonymous and ordinary authenticated Data API clients cannot execute the reader RPCs and that the reader cannot read index tables. If fetch works but search fails, check writer publication, reader expiry, grants, schema cache and the current forget ledger.
+- Start without `BRAIN_EMBED_URL` or `BRAIN_ENABLE_EDGE_E5`. Search will report lexical mode. To enable hybrid search provide a reachable HTTPS `/embed` endpoint and `BRAIN_EMBED_TOKEN`. Match the Indexer's embedding profile and 384 dimensions. A hosted function cannot reach the Mac through its own loopback address. Protect the endpoint and verify the returned search mode.
 - Add [Ideas](ideas.md) only after the core flow works. Keep a last-known-good stage and a secure record of secret versions for rollback. Recheck access after every deployment.
+
+## Optional Edge E5
+
+Use this path to encode short queries on Supabase while the worker is asleep. The Indexer still embeds passages on the worker. Each query sent to E5 adds an Edge invocation and a bounded vocabulary lookup. The vocabulary matrix occupies about 97 MB before PostgreSQL overhead. Reserve capacity for the Wiki, vectors, backups and reindexing. Monitor [Cloud usage](monitoring.md#cloud-and-quality) and confirm usage in your project dashboard.
+
+### Build and test locally
+
+Use Python 3.11+, Deno, the CLI and an isolated build environment. The build downloads and verifies [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/fd1525a9fd15316a2d503bf26ab031a61d056e98) and packs quantized assets. Review the model terms before deploying. Keep model files and probe credentials outside the checkout.
+
+```sh
+python3 -m pip install 'numpy==2.3.5' 'safetensors==0.7.0' 'ziglang==0.13.0' 'psycopg[binary]>=3.2,<4'
+WEIGHTS="$(mktemp -d)"
+ASSETS="$STAGE/supabase/functions/memini-e5/assets"
+bash deploy/supabase/e5/build.sh "$ASSETS" "$WEIGHTS"
+deno test --allow-read deploy/supabase/e5/test.ts -- "$ASSETS" "$WEIGHTS"
+```
+
+The local test checks the request signature and compares the packed encoder with a 384-dimensional reference. The second test needs both paths. Keep the Indexer on the same model revision and profile.
+
+### Install the vocabulary once
+
+Inspect [the migration](../deploy/supabase/migrations/20261213221001_e5_words.sql) and apply it once after creating the roles above. Keep `brain_model` private. The reader can request at most 64 token rows at a time through the function. Use a private administrative connection with a trusted CA and permission to assume `brain_reader`.
+
+```sh
+psql "service=memini_admin" -v ON_ERROR_STOP=1 --single-transaction \
+  -f deploy/supabase/migrations/20261213221001_e5_words.sql
+MEMINI_MODEL_DATABASE_URL="service=memini_admin" \
+  python3 deploy/supabase/e5/install.py "$WEIGHTS/words.bin"
+```
+
+The installer checks the file digest, loads an empty table in one transaction and tests the reader lookup. It refuses to overwrite a partial installation.
+
+### Deploy and verify
+
+Keep the gateway on its previous mode for the first probe. Use the same project and PostgREST secrets as above. Set `FUNCTION_ORIGIN` to the HTTPS project origin without a trailing slash. The gateway targets the default same-project Supabase hostname. The probe proof expires after 15 minutes. Regenerate it before uploading assets if needed.
+
+```sh
+python3 deploy/supabase/e5/check.py prepare "$ASSETS" "$WEIGHTS"
+supabase functions deploy memini-e5 --use-api=false --project-ref "$PROJECT_REF" --workdir "$STAGE"
+python3 deploy/supabase/e5/check.py probe \
+  "${FUNCTION_ORIGIN:?set FUNCTION_ORIGIN}/functions/v1/memini-e5" "$WEIGHTS"
+```
+
+The fixed probe must return two normalized vectors with cosine similarity of at least 0.995. Check that the project reader token is current. The worker uses it for vocabulary access and to verify timestamped signatures on `/embed`. A health response alone only confirms reachability.
+
+To enable this route, remove any existing `BRAIN_EMBED_URL` override, set `BRAIN_ENABLE_EDGE_E5=1` in project secrets and test a short natural-language query. Verify `mode`, `fallback_reason` and the cited page. Requests over the worker's text or token limits can fall back to lexical search. To disable the route, set `BRAIN_ENABLE_EDGE_E5=0` and retest. Disabling the route leaves the separate function and model storage in place.

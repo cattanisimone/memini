@@ -8,16 +8,20 @@ A good first installation for a personal knowledge base is a **hybrid deployment
 | --- | --- | --- |
 | Client entry point | Supabase Edge Function with an external OAuth issuer | Deno on the Mac behind HTTPS with Keycloak |
 | Search | Supabase PostgreSQL, pgvector and Data API | PostgreSQL, pgvector and PostgREST in Compose |
-| Query encoding | Lexical by default. Add a reachable, authenticated encoder for hybrid search | Bundled local encoder |
+| Query encoding | Lexical by default. Add [Edge E5](supabase.md#optional-edge-e5) or an authenticated encoder for hybrid search | Bundled local encoder |
 | Background work | Local Dreamer and Indexer | Same workers |
 | When the Mac sleeps | Hosted capture, fetch and the last usable index can still work. New material waits for processing | Remote MCP is offline |
-| What you build | [Edge wrapper, role grants and credentials](supabase.md) following the recipe | [Included local bootstrap](../deploy/local/README.md), DNS, tunnel and client registration |
+| What you build | [Packaged Edge functions, role grants and credentials](supabase.md) following the recipe | [Included local bootstrap](../deploy/local/README.md), DNS, tunnel and client registration |
 
 Both routes use separate **private** Git stores for original evidence (Raw) and cited pages (Wiki). Both can send selected content to model providers. Hosting the gateway yourself does not make inference offline. Each instance has one readership across its wiki. Use separate instances for different trust boundaries.
 
+## Upgrading an existing index
+
+Back up the database and keep the last working gateway. Apply [schema.sql](../src/secondbrain/sql/schema.sql) as the migration owner on the existing database. Compose initialization scripts only run on a new volume. Keep the existing volume. Verify the [RPC grants](supabase.md#1-prepare-postgresql), then run `python -m secondbrain.indexer --rebuild` with the worker environment to populate the new metadata. Deploy the updated gateway and refresh tool discovery. Check `metadata_ready`, `wiki_sha` and the effective search mode on a real query before relying on project, context or date filters.
+
 ## Reference topology
 
-In this example, the Mac runs the scheduled jobs and query encoder. GitHub stores the private repositories. Supabase serves MCP requests and the search index. The Mac can sleep between jobs if you use lexical search or host the encoder elsewhere.
+This example runs scheduled jobs on a Mac. GitHub stores the private repositories. Supabase serves MCP requests, the search index and the optional E5 query encoder. Queries can still use the last published generation while the Mac sleeps. New content waits for the workers. Additional collectors and their schedules illustrate a possible installation.
 
 [![Deployment view from Memini showing client authentication, local workers, private GitHub repositories and Supabase](screenshots/deployment.png)](screenshots/deployment.png)
 
@@ -45,7 +49,7 @@ Call MCP `capture` with these arguments in a disposable instance.
 
 - Repeat the exact call. Confirm that Raw has one record for this key and writer. A read-only client must be refused when calling capture.
 - Run Dreamer. Inspect the Wiki change and its citation. If the note is deferred, inspect the receipt and backlog before troubleshooting search.
-- Run Indexer. Call `search` with `{"query":"Aurora tidal buoy"}`. Pass a returned result ID to `fetch` as `{"id":"REPLACE_WITH_RESULT_ID"}`. Follow the citation back to the note.
+- Run Indexer. Call `search` with `{"query":"Aurora tidal buoy"}`. Pass a returned result ID to `fetch` as `{"id":"REPLACE_WITH_RESULT_ID"}`. Follow the citation back to the note. Run `context` with the same ID. Check `changes` against a saved earlier Wiki SHA. If Ideas is enabled, verify that a read-only token cannot open the review inbox.
 - Check that an unauthenticated tool call is refused. Public metadata or a list of tool descriptions alone is expected. Review [MCP request and scope details](../mcp/README.md).
 
 ## Budget before enabling schedules

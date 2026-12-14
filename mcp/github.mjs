@@ -116,7 +116,17 @@ export function gitReader({repo, branch, issueToken, request = fetch, write = fa
     const result=await send("/git/commits",{tree:next.sha,parents:[parent],message:"Record proposal event "+id});
     await send("/git/refs/heads/"+encodePath(branch),{sha:result.sha,force:false},"PATCH");
   }
-  return {repo,head,read,capture,commit};
+  async function compare(base,tip) {
+    if(!hexSHA(base) || !hexSHA(tip)) throw new Problem(400,"Expected two revisions.");
+    const r=await api("/compare/"+base+"..."+tip+"?per_page=1");
+    if([404,409,422].includes(r.status)) return null;
+    if(!r.ok) throw new Problem(503,"Wiki comparison unavailable.");
+    const result=json(await limitedBytes(r.body,8*1024*1024));
+    if(result.status!=="ahead" || result.merge_base_commit?.sha!==base ||
+       !Array.isArray(result.files) || result.files.length>=300) return null;
+    return result.files;
+  }
+  return {repo,head,read,capture,commit,compare};
 }
 
 // Prefix PKCS#1 bytes with the ASN.1 PrivateKeyInfo wrapper required by Web Crypto.

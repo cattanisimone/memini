@@ -14,38 +14,13 @@ from urllib.parse import quote, unquote, urlsplit
 from .atlas_clusters import link_communities
 from .dreamer_policy import (REDIRECTS, markdown, page_id, references, page_classification,
                              checked_classification, classification_digest, classification_owner_managed)
-from .dreamer_publish import manual_body, resolve_redirect
+from .dreamer_publish import FACT_PREFIX, manual_body, resolve_redirect
 from .gitstore import oid, valid_path
 from .raw_layout import raw_path_aliases
 from .wiki_index import Forget, LEDGER_PATH, parse_page, visible_pages
 
-LINK = re.compile(r"(?<!!)\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
-FENCE = re.compile(r"^ {0,3}([~]{3,}|[\x60]{3,})(.*)$")
-CODE = re.compile(r"(\x60+).*?\1")
 REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 TYPES = {"concept", "project", "decision", "playbook", "reference", "index"}
-
-
-def links(body):
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
-    fence = ""
-    for line in body.splitlines():
-        marker = FENCE.match(line)
-        if marker:
-            mark, rest = marker.groups()
-            if not fence:
-                fence = mark
-            elif mark[0] == fence[0] and len(mark) >= len(fence) and not rest.strip():
-                fence = ""
-            continue
-        if not fence and not line.startswith(("    ", "\t")):
-            for match in LINK.finditer(CODE.sub("", line)):
-                try:
-                    url = urlsplit(match[1] or match[2])
-                except ValueError:
-                    continue
-                if not url.scheme and not url.netloc and url.path.endswith(".md"):
-                    yield unquote(url.path)
 
 
 def node_id(value):
@@ -112,6 +87,9 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None):
     coverage = Counter({k: 0 for k in ('eligible', 'tagged', 'agent_reviewed', 'agent_tagged',
                                        'agent_empty', 'owner_managed', 'pending', 'invalid', 'excluded_indexes')})
     dimensions = Counter()
+    titles = Counter((page["context"] if page["context"] in {"work", "personal", "general"} else "other",
+                      " ".join(page["title"].casefold().split()))
+                     for path, page in visible.items() if not path.endswith("/index.md") and page["type"] != "index")
 
     def add(a, b, relation):
         if a != b:
@@ -160,18 +138,28 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None):
                       "repo": repo, "rev": revision, "pid": page["id"], "age": age,
                       "when": changed.strftime("%Y-%m-%d %H:%M UTC") if changed else "Unknown",
                       "author": author, "classification": classification}
+        flags = set()
         for target in page["depends_on"]:
             destination = resolve(path_by_id.get(target, target))
             if destination:
                 add(key, destination, "depends_on")
-        for target in links(body):
-            if target.startswith("/"):
-                resolved = posixpath.normpath(target.lstrip("/"))
-            else:
-                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+        for resolved in page["links"]:
             destination = resolve(resolved)
             if destination:
                 add(key, destination, "nav" if kind == "index" else "links")
+            elif resolved.startswith("wiki/") and resolved not in pages and resolved not in ledger.paths:
+                flags.add("unresolved_link")
+        if kind != "index" and not path.endswith("/index.md"):
+            if kind == "other" and meta.get("type") != "todo":
+                flags.add("check_type")
+            if kind == "decision" and not re.search(r"(?m)^(?!\[\^).*\[\^[\w.:-]+\]", body):
+                flags.add("check_citation")
+            if sum(bool(FACT_PREFIX.match(line)) for line in body.splitlines()) > len(page["facts"]):
+                flags.add("check_dates")
+            if titles[ctx, " ".join(page["title"].casefold().split())] > 1:
+                flags.add("same_title")
+            if flags:
+                nodes[key]["review"] = sorted(flags)
 
         for source in meta.get("sources") or ():
             pin = citation_ref(source)

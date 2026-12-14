@@ -327,3 +327,122 @@ test("Ideas discovery never authorizes a call and disappears when disabled", asy
   assert.equal((await enabled(rpc(message("tools/list"),{token:"identity-only"}))).status,403);
   assert.equal(calls,0);
 });
+
+test("compact fetch preserves pinned citation definitions and duplicate section anchors",async()=>{
+  const text="---\nsources: [private-metadata]\n---\n# Main\n## Città\nFirst\n~~~\n## Città\n~~~\n## Città\nSecond [^s]\n### Details\nMore\n## Next\nOther\n[^s]: <https://example.test/1>\n";
+  const svc=service({files:{"wiki/a.md":text},parseYaml:()=>({title:"Main",sources:["private-metadata"]})});
+  const id=head+":wiki/a.md";
+  assert.equal((await svc.fetch({id})).text,text);
+  const result=await svc.fetch({id,section:"città-1",view:"compact"});
+  assert.equal(result.id,id);
+  assert.equal(result.sources_omitted,true);
+  assert.match(result.text,/Second \[\^s\][\s\S]*More[\s\S]*\[\^s\]: <https/);
+  assert.doesNotMatch(result.text,/First|Other|private-metadata/);
+  assert.equal((await svc.fetch({id,section:"next",view:"compact"})).text,text);
+  await assert.rejects(svc.fetch({id,section:"gone",view:"compact"}),/Section not found/);
+});
+
+test("projection checks the entire page before reducing it and fails safe for broken references",async()=>{
+  const text="---\nsources: [x]\n---\n# Note\nA [^missing]\n";
+  const files={"wiki/a.md":text},parseYaml=()=>({sources:["x"]});
+  const args={id:"wiki/a.md",section:"note",view:"compact"};
+  assert.equal((await service({files,parseYaml}).fetch(args)).fallback_reason,"preserve_provenance");
+  files[".brain/forget.json"]=JSON.stringify({version:1,entries:[{id:"f",page_ids:[],paths:[],evidence_ids:["x"]}]});
+  await assert.rejects(service({files,parseYaml}).fetch(args),/not found/);
+});
+
+test("search reports actual mode, forwards bounded filters and keeps exact references strict",async()=>{
+  let sends=0;
+  const calls=[];
+  const svc=service({embed:async()=>{sends++;return {reason:"timeout"};},
+    searchDB:async p=>{calls.push(p);return {wiki_sha:head,relaxed:true,metadata_ready:true,results:[]};}});
+  const filters={project:"sample",kind:"decision",valid_at:"2024-02-29",group_by:"passage",include_indexes:true};
+  const r=await svc.search({query:"Quale progetto?",filters});
+  assert.equal(r.fallback_reason,"fact_filter");
+  assert.equal(sends,0);
+  assert.equal((await svc.search({query:"Quale progetto?"})).fallback_reason,"timeout");
+  assert.equal(r.mode,"lexical");
+  assert.equal(r.requested_mode,"hybrid");
+  assert.equal(r.relaxed,true);
+  assert.deepEqual(calls[0].p_filters,filters);
+  for(const query of ['"name here"',"X2.3"]) assert.equal((await svc.search({query})).fallback_reason,"exact_query");
+  for(const filters of [{valid_at:"2025-02-29"},{include_indexes:"true"},{group_by:"bad"},{unknown:1}])
+    await assert.rejects(svc.search({query:"term",filters}),/filter/);
+  assert.equal(sends,1);
+});
+
+test("a profile mismatch retries once without vectors, other RPC errors are never bypassed",async()=>{
+  let n=0;
+  const svc=service({embed:async()=>({embedding:[1],profile:"other"}),searchDB:async p=>{
+    n++;
+    if(p.p_embedding) throw Object.assign(new Error("different"),{code:"profile_mismatch"});
+    assert.equal(p.p_profile,null);
+    return {wiki_sha:head,results:[]};
+  }});
+  assert.equal((await svc.search({query:"sample"})).fallback_reason,"profile_mismatch");
+  assert.equal(n,2);
+  await assert.rejects(service({searchDB:async()=>{throw new Error("stale policy");}}).search({query:"x"}),/stale policy/);
+});
+
+test("context requires matching revisions and changes returns only safe Wiki paths",async()=>{
+  const wiki={repo:"example/wiki",head:async()=>head,read:async()=>null,compare:async()=>[
+    {filename:"wiki/a.md",status:"renamed",previous_filename:".brain/private.md",patch:"hidden"},
+    {filename:".brain/ledger.json",status:"added"}]};
+  const svc=brainTools({wiki,contextDB:async p=>{
+    assert.equal(p.p_forget_hash,await digest(new Uint8Array()));
+    if(p.p_sha!==head) return {state:"revision_mismatch",wiki_sha:head};
+    return {state:"ready",wiki_sha:head,related:[{title:"B",path:"wiki/b.md",reason:"links_to"}]};
+  }});
+  assert.equal((await svc.context({id:head+":wiki/a.md"})).related[0].id,head+":wiki/b.md");
+  assert.equal((await svc.context({id:old+":wiki/a.md"})).state,"revision_mismatch");
+  await assert.rejects(svc.context({id:"wiki/a.md"}),/revision-pinned/);
+  assert.deepEqual((await svc.changes({after:old})).changes,[{path:"wiki/a.md",status:"renamed"}]);
+  wiki.compare=async()=>null;
+  assert.equal((await svc.changes({after:old})).state,"reset_required");
+  wiki.read=async()=>enc(JSON.stringify({version:1,entries:[{id:"f",paths:["wiki/a.md"],page_ids:[],evidence_ids:[]}]}));
+  const blocked=brainTools({wiki,contextDB:async()=>assert.fail()});
+  assert.equal((await blocked.changes({after:old})).state,"reset_required");
+  await assert.rejects(blocked.context({id:old+":wiki/a.md"}),/Refresh/);
+});
+
+test("comparison restarts on a fork or a saturated GitHub file list",async()=>{
+  for (const [status,count,ok] of [["diverged",1,false],["ahead",300,false],["ahead",2,true]]) {
+    const git=gitReader({repo:"example/wiki",branch:"main",issueToken:async()=>"token",request:async url=>{
+      assert.match(url,/compare\/[a-f0-9]{40}\.\.\.[a-f0-9]{40}\?per_page=1$/);
+      return Response.json({status,merge_base_commit:{sha:old},files:Array(count).fill({filename:"wiki/a.md"})});
+    }});
+    assert.equal(Array.isArray(await git.compare(old,head)),ok);
+  }
+});
+
+test("schema-compatible reads use the original read grant, filters and policy",async()=>{
+  let last;
+  const files={"wiki/demo.md":"# Example\nProof [^ref]\n## Part\nJust this [^ref]\n# Other\nHidden\n[^ref]: cited"};
+  const svc=brainTools({wiki:{repo:"owner/wiki",head:async()=>head,compare:async()=>[],
+      read:async p=>files[p]?enc(files[p]):null},
+    searchDB:async p=>{last=p;return [{path:"wiki/demo.md",wiki_sha:head,title:"Demo",anchor:"part"}]},
+    contextDB:async()=>({state:"ready",wiki_sha:head,related:[]}),embed:async()=>null});
+  const search=await svc.search({query:'brain:filters {"group_by":"passage","project":"abc"}\nread',filters:{context:"work",limit:1}});
+  assert.equal(last.p_context,"work");
+  assert.equal(last.p_query,"read");
+  assert.deepEqual(last.p_filters,{group_by:"passage",project:"abc"});
+  const [hit]=search.results;
+  const compact=await svc.fetch({id:hit.compact_id});
+  assert.equal(compact.text,(await svc.fetch({id:hit.id,section:"part",view:"compact"})).text);
+  assert.match(compact.text,/cited/);
+  assert.doesNotMatch(compact.text,/Hidden/);
+  assert.deepEqual(JSON.parse((await svc.fetch({id:hit.context_id})).text),await svc.context({id:hit.id}));
+  assert.deepEqual(JSON.parse((await svc.fetch({id:"brain:changes:"+head})).text),await svc.changes({after:head}));
+  const handler=makeHandler({...config,service:svc});
+  const call=message("tools/call",{name:"fetch",arguments:{id:hit.context_id}});
+  assert.equal((await handler(rpc(call,{token:"capture-only"}))).status,403);
+  for(const key of ["context","limit","__proto__","mode","bogus"])
+    await assert.rejects(svc.search({query:'brain:filters {"'+key+'":true}\nquestion'}));
+  await assert.rejects(svc.fetch({id:hit.compact_id,sha:head}));
+  await assert.rejects(svc.fetch({id:"brain:compact:"+head+":wiki/../private.md"}));
+  await assert.rejects(svc.fetch({id:"brain:capture:"+head}));
+  files[".brain/forget.json"]=JSON.stringify({version:1,entries:[{id:"f",paths:["wiki/demo.md"],page_ids:[],evidence_ids:[]}]});
+  const restricted=service({files});
+  await assert.rejects(restricted.fetch({id:hit.compact_id}),/not found/);
+  await assert.rejects(restricted.fetch({id:hit.context_id}));
+});

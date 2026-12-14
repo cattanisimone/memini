@@ -146,3 +146,353 @@ BEGIN
     END LOOP;
 END
 $grants$;
+-- Keep brain_search intact for older gateways and direct index clients.
+-- All reads use one MVCC snapshot of the active, policy-filtered generation.
+-- Leave the public signature and its existing grants intact. The paired
+-- baseline runs under the indexer's own table permissions, in read-only mode.
+CREATE OR REPLACE FUNCTION brain_index.rank_passages(
+    p_query text, p_embedding text, p_limit integer, p_context text,
+    p_forget_hash text, p_profile text, p_filters jsonb, p_expand boolean
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER
+SET search_path = pg_catalog, extensions, public, pg_temp
+SET plan_cache_mode = force_custom_plan
+AS $recall$
+DECLARE
+    active brain_index.generations%ROWTYPE;
+    strict_query tsquery;
+    relaxed_query tsquery;
+    words text[];
+    concepts tsquery[] := ARRAY[]::tsquery[];
+    vocab tsquery;
+    query_terms tsvector;
+    rerank boolean := p_expand AND p_embedding IS NOT NULL;
+    pool integer := greatest(40,4*p_limit);
+    word text;
+    qvec vector(384);
+    answer jsonb;
+    at_day text := p_filters->>'valid_at';
+    fact_kind text := p_filters->>'kind';
+    project text := p_filters->>'project';
+    page_type text := p_filters->>'type';
+    grouped boolean := coalesce(p_filters->>'group_by','page') = 'page';
+    include_index boolean := coalesce((p_filters->>'include_indexes')::boolean,false);
+BEGIN
+    IF p_query IS NULL OR btrim(p_query)='' OR length(p_query)>4096
+       OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 50
+       OR (at_day IS NOT NULL AND (at_day !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+           OR to_char(at_day::date,'YYYY-MM-DD') <> at_day)) THEN
+        RAISE EXCEPTION 'Invalid search parameters' USING ERRCODE='22023';
+    END IF;
+    SELECT g.* INTO active FROM brain_index.state s
+      JOIN brain_index.generations g ON g.id=s.generation WHERE s.singleton;
+    IF NOT FOUND OR active.forget_hash IS DISTINCT FROM p_forget_hash THEN
+        RAISE EXCEPTION 'Wiki index reconciliation required' USING ERRCODE='55000';
+    END IF;
+    IF p_embedding IS NOT NULL THEN
+        IF active.profile IS DISTINCT FROM p_profile THEN
+            RAISE EXCEPTION 'Embedding profile mismatch' USING ERRCODE='22023';
+        END IF;
+        qvec := p_embedding::vector(384);
+        IF vector_norm(qvec)<=0 THEN RAISE EXCEPTION 'Invalid vector'; END IF;
+    END IF;
+    strict_query := plainto_tsquery('simple',p_query);
+    -- A multilingual match contributes once per concept, regardless of how
+    -- many aliases occur in the same paragraph. Keep the original query for
+    -- both E5 and the strict lexical channel. Never parse caller text as SQL or tsquery.
+    IF rerank THEN
+        query_terms := to_tsvector('simple',p_query);
+        FOR vocab IN SELECT v::tsquery FROM unnest(ARRAY[
+            'spec | specifi:* | standard:* | especific:* | padrão:* | padrao:* | estándar:* | norma:*',
+            'adott:* | adottar:* | adozi:* | adopt:* | adopci:* | adoc | adoç | aderir:*',
+            'decis:* | decid:* | scelt:* | scegli:* | escolh:* | eleg | opt',
+            'rinvi:* | rimand:* | posticip:* | pospon:* | defer:* | postpon:* | aplaz:* | adiar:*',
+            'motiv:* | ragion:* | reason:* | razó | razon:* | motivo:* | why | perché:*',
+            'orchestr:* | orchestrat:* | orquest:* | coordina:*',
+            'agent | agente:* | agenti:* | agentes:* | agents',
+            'factory | fabbrica:* | fábrica:*',
+            'workflow:* | fluss:* | flujo:* | fluxo:* | pipeline:*',
+            'execution:* | esecuzion:* | ejecuc:* | execuç:* | runtime:*',
+            'proget:* | project:* | projet:* | proyec:*',
+            'procedur:* | procedim:*',
+            'email:* | mail | posta:* | inbox:* | correo:* | correio:* | gmail:*',
+            'triage:* | triagem | smist:* | classific:* | clasifica:* | categoriz:*',
+            'messagg:* | message:* | mensaje:* | mensage:*',
+            'archiv:* | arquiv:*',
+            'automat:* | automazi:* | deleg:*',
+            'estens:* | extension:* | extens:* | extensão:* | plugin:*',
+            'github | gitlab',
+            'pull <-> request:* | merge <-> request:* | pr | prs',
+            'bozz:* | draft:* | borrador:* | rascunh:*',
+            'rispost:* | risponder:* | reply | replies | respond:* | respuesta:* | resposta:*',
+            'dipendenz:* | dependenc:* | dependên:*',
+            'grafo:* | graph:* | diagram:* | graf',
+            'revis:* | review | reviews | reviewing',
+            'funzional:* | feature:* | característic:* | recurso:* | functionality | funcion:* | funcional:* | ux | interfac:*',
+            'interfaz:* | interface:* | interfaccia:* | ui',
+            'posizionament:* | posicion:* | posicionament:* | position:*',
+            'marchio:* | brand:* | marca:*',
+            'promozion:* | promot:* | promoc:* | divulga:*',
+            'marketing:* | mercado:* | market:*',
+            'impar:* | stud | learn:* | aprend:* | estud:* | formazion:* | lezione:* | leccion:* | aulas:*',
+            'preferenz:* | preferenc:* | preferên:* | preferisc:* | preference:*',
+            'investiment:* | investment:* | inversi:* | investim:*',
+            'portafogl:* | portfol:* | cartera:* | carteira:* | portfóli:*',
+            'transazion:* | transac:* | operaç:* | compravend:*',
+            'registro:* | histor:* | storic:* | ledger:*',
+            'ricostruz:* | ricostruir:* | rebuild:* | reconstruct:* | reconstru:*',
+            'titoli:* | posizion:* | holdings:* | posiciones:* | posições:*',
+            'notiz:* | news | notíc:* | noticia:*',
+            'editorial:* | criter:* | selezion:* | seleccion:* | seleç:* | seç | curat:*',
+            'memori:* | memór:* | memory:* | ricor:* | ricord:* | remember:*',
+            'conoscenz:* | conoscim:* | conhecim:* | knowledge:*',
+            'document:* | documen:*',
+            'sorgent:* | font | sourc:* | fuent:*',
+            'storag:* | salv | memor:* | armazen:* | guarda:* | archiv:*',
+            'proposal:* | propost:* | propues:* | suggest:* | sugger:*',
+            'approv:* | aprova:* | aprob:* | validazion:* | validaci:*',
+            'ideazion:* | idea | ideas | idee | ideia:* | ideator:*',
+            'umano:* | umana:* | human:*',
+            'monitor:* | observab:* | osservabil:* | supervis:*',
+            'separ:* | divid:* | isolat:* | split:*',
+            'scheduling:* | schedul:* | pianific:* | programazion:*',
+            'backup:* | restaur:* | ripristin:* | recover:* | recuper:*',
+            'risch:* | risk | riesg:* | risc',
+            'riconcili:* | reconci:* | concilia:*',
+            'transfer:* | trasfer:*',
+            'tecnolog:* | technolog:* | tech',
+            'verific:* | controll:* | check:* | comprob:*',
+            'test:* | collaud:* | validat:* | validaz:* | validaci:* | validaç:*',
+            'status | stato | estado | situação',
+            'sostitu:* | rimpiazz:* | reemplaz:* | replac:* | substitu:*',
+            'success:* | éxito:* | êxito:* | sucesso:*',
+            'metric:* | métric:* | indicator:* | indicador:* | kpi',
+            'version:* | versionamento:*',
+            'indipenden:* | independ:*',
+            'problem:* | erro:* | falha:* | bug:* | segnal:* | inciden:*',
+            'element:* | variabil:* | variabl:* | component:* | leve'
+        ]) t(v) LOOP
+            IF query_terms @@ vocab THEN concepts := array_append(concepts,vocab); END IF;
+            EXIT WHEN cardinality(concepts)=12;
+        END LOOP;
+    END IF;
+    -- Reparse individual lexemes with a plain parser. Never interpolate tsquery syntax.
+    IF p_query !~ '["“”0-9]' AND p_query !~ '\m(AND|OR|NOT)\M'
+       AND numnode(strict_query) BETWEEN 5 AND 95 THEN
+        SELECT array_agg(w) INTO words
+        FROM unnest(tsvector_to_array(to_tsvector('simple',p_query))) w
+        WHERE length(w)>1 AND w <> ALL(string_to_array(
+          'a ad al alla alle allo agli ai da dal dalla dalle dei del della delle dello di e ed che chi come con cosa è era ho hai ha hanno avevo ci si ' ||
+          'gli il in la le lo ma mi nel nella nelle nello nei per perché posso quali quale quando quanto sono su sul sulla un una uno vengono ' ||
+          'an and are as at be but by did do does for from had has have how in is it of on or our that the their they this to was we were what when where which who why will with you your',' '));
+        IF cardinality(words)>=2 THEN
+            FOREACH word IN ARRAY words LOOP
+                IF relaxed_query IS NULL THEN relaxed_query:=plainto_tsquery('simple',word);
+                ELSE relaxed_query:=relaxed_query || plainto_tsquery('simple',word); END IF;
+            END LOOP;
+        END IF;
+    END IF;
+    -- Keep only keys and scalar scores in the materialized CTEs and sorts.
+    -- The page text is needed for evidence and output, never for a cross-page tie.
+    WITH eligible AS NOT MATERIALIZED (
+        SELECT c.chunk_id,c.page_id,c.path,c.title,c.anchor,c.context,c.content_hash,
+               CASE WHEN rerank THEN to_tsvector('simple',c.title) END AS title_terms,
+               coalesce(f.body,c.excerpt) AS excerpt,
+               CASE WHEN f.body IS NULL THEN c.terms ELSE
+                 setweight(to_tsvector('simple',c.title),'A') ||
+                 setweight(to_tsvector('simple',f.body),'B') END AS terms,
+               d.parsed->>'type' AS kind, f.fact
+        FROM brain_index.chunks c
+        JOIN brain_index.documents d ON d.path=c.path
+        LEFT JOIN LATERAL (
+          SELECT item AS fact, item->>'text' AS body
+          FROM jsonb_array_elements(CASE WHEN at_day IS NOT NULL OR fact_kind IS NOT NULL
+              THEN d.parsed->'facts' END) item
+          WHERE item->>'anchor'=c.anchor AND strpos(c.excerpt,item->>'text')>0
+            AND (fact_kind IS NULL OR item->>'kind'=fact_kind)
+            AND (at_day IS NULL OR (item->>'start'<=at_day AND (item->>'end' IS NULL OR at_day<item->>'end')))
+        ) f ON true
+        WHERE c.generation=active.id AND (p_context IS NULL OR c.context=p_context)
+          AND (include_index OR (c.path NOT LIKE '%/index.md' AND d.parsed->>'type' IS DISTINCT FROM 'index'))
+          AND (project IS NULL OR d.parsed->'projects' ? project)
+          AND (page_type IS NULL OR d.parsed->>'type'=page_type)
+          AND (at_day IS NULL AND fact_kind IS NULL OR f.body IS NOT NULL)
+    ), matches AS MATERIALIZED (
+        SELECT e.chunk_id,e.page_id,e.content_hash,e.fact,
+            e.terms @@ strict_query AS exact,
+            CASE WHEN e.terms @@ strict_query THEN ts_rank_cd(e.terms,strict_query) END AS strict_rank,
+            CASE WHEN relaxed_query IS NOT NULL AND e.terms @@ relaxed_query THEN
+                 0.45 * ts_rank_cd(e.terms,relaxed_query,32) +
+                 least(0.54, 0.27 * (SELECT count(*) FROM unnest(words) w
+                   WHERE length(w)>=6 AND EXISTS (
+                      SELECT FROM unnest(tsvector_to_array(to_tsvector('simple',e.title))) t
+                      WHERE left(t,6)=left(w,6)))) END AS bonus,
+            CASE WHEN rerank AND cardinality(concepts)>0 THEN
+                 (SELECT count(*) FROM unnest(concepts) v WHERE e.terms @@ v)
+               ELSE 0 END AS hits,
+            CASE WHEN rerank AND cardinality(concepts)>0 THEN
+                 (SELECT count(*) FROM unnest(concepts) v WHERE e.title_terms @@ v)
+               ELSE 0 END AS headline_hits,
+            CASE WHEN relaxed_query IS NOT NULL AND e.terms @@ relaxed_query THEN
+              (SELECT count(*) FROM unnest(words) w WHERE e.terms @@ plainto_tsquery('simple',w))
+            ELSE 0 END AS coverage
+        FROM eligible e
+    ), strategy AS (
+        SELECT NOT EXISTS (SELECT FROM matches WHERE exact) AND relaxed_query IS NOT NULL AS relaxed
+    ), candidates AS MATERIALIZED (
+        SELECT m.chunk_id,m.page_id,m.fact,m.hits,m.headline_hits,m.exact,
+               CASE WHEN exact THEN strict_rank
+                    WHEN relaxed AND coverage >= greatest(2,ceil(cardinality(words)*0.4))
+                    THEN coverage + bonus END AS lex,
+               CASE WHEN qvec IS NOT NULL THEN
+                 (SELECT v.embedding <=> qvec FROM brain_index.vectors v
+                   WHERE v.profile=active.profile AND v.content_hash=m.content_hash)
+               END AS distance
+        FROM matches m CROSS JOIN strategy
+    ), evidence AS (
+        SELECT * FROM candidates WHERE lex IS NOT NULL OR distance IS NOT NULL
+    ), ranks AS (
+        SELECT c.*, row_number() OVER (ORDER BY lex DESC NULLS LAST,chunk_id,fact->>'text') AS lr,
+               row_number() OVER (ORDER BY distance,chunk_id,fact->>'text') AS vr
+        FROM evidence c
+    ), fused AS (
+        SELECT r.*, (CASE WHEN rerank THEN
+                        0.007 * least(hits,6) + 0.004 * least(headline_hits,4)
+                        + CASE WHEN exact THEN 0.020 ELSE 0 END
+                        + CASE WHEN cardinality(concepts)>=2 AND hits=cardinality(concepts) THEN 0.006 ELSE 0 END
+                        + 0.007/(1+vr/10.0)
+                      ELSE 0 END +
+                     CASE WHEN lex IS NOT NULL THEN 1.0::float8/(60+lr) ELSE 0 END +
+                     CASE WHEN distance IS NOT NULL AND (lex IS NULL OR vr<=greatest(40,4*p_limit)) THEN 1.0::float8/(60+vr) ELSE 0 END) AS score
+        FROM ranks r
+    ), chosen AS (
+        SELECT f.*, row_number() OVER (PARTITION BY page_id ORDER BY score DESC,chunk_id,fact->>'text') AS seq
+        FROM fused f
+    ), finalist AS MATERIALIZED (
+        SELECT * FROM chosen WHERE NOT grouped OR seq=1
+        ORDER BY score DESC,chunk_id,fact->>'text' LIMIT pool
+    ), shortlist AS MATERIALIZED (
+        SELECT f.*,c.path,c.title,c.anchor,c.context,
+               coalesce(f.fact->>'text',c.excerpt) AS excerpt,d.parsed->>'type' AS kind
+        FROM finalist f JOIN brain_index.chunks c ON c.generation=active.id AND c.chunk_id=f.chunk_id
+        JOIN brain_index.documents d ON d.path=c.path
+    ), diverse AS (
+        -- Keep the best source for text-equivalent passages. Passage mode
+        -- and explicit lexical/temporal requests retain all their evidence.
+        SELECT s.*, row_number() OVER (PARTITION BY context,md5(regexp_replace(lower(excerpt), '\[\^[^]]+\]|[[:space:][:punct:]]+', '', 'g'))
+                                      ORDER BY score DESC,chunk_id,excerpt) AS copy_no,
+               max(hits) OVER () AS best_hits, max(score) OVER () AS best_score
+        FROM shortlist s
+    ), winners AS (
+        SELECT * FROM diverse
+        WHERE NOT rerank OR NOT grouped OR
+          (copy_no=1 AND (exact OR vr<=2 OR best_hits<2 OR hits>=greatest(1,best_hits-2)
+                          OR score>=0.62*best_score))
+        ORDER BY score DESC,chunk_id,excerpt LIMIT p_limit
+    )
+    SELECT jsonb_build_object('wiki_sha',active.wiki_sha,
+        'relaxed',(SELECT relaxed FROM strategy),
+        'metadata_ready',active.chunker='okf-heading-v4-1100',
+        'results',coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'path',path,'title',title,'anchor',anchor,'excerpt',excerpt,'context',context,
+            'type',kind,'wiki_sha',active.wiki_sha,'score',score,'fact',fact-'text'-'anchor'
+        )) ORDER BY score DESC,chunk_id,excerpt),'[]'::jsonb)) INTO answer FROM winners;
+    RETURN answer;
+END
+$recall$;
+REVOKE ALL ON FUNCTION brain_index.rank_passages(text,text,integer,text,text,text,jsonb,boolean) FROM PUBLIC;
+DO $grant$
+BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname='brain_indexer') THEN
+        GRANT EXECUTE ON FUNCTION brain_index.rank_passages(text,text,integer,text,text,text,jsonb,boolean) TO brain_indexer;
+    END IF;
+END
+$grant$;
+
+CREATE OR REPLACE FUNCTION public.brain_recall(
+    p_query text, p_embedding text, p_limit integer, p_context text,
+    p_forget_hash text, p_profile text, p_filters jsonb
+) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, extensions, public, pg_temp
+AS $wrapper$
+    SELECT brain_index.rank_passages($1,$2,$3,$4,$5,$6,$7,true)
+$wrapper$;
+
+
+CREATE OR REPLACE FUNCTION public.brain_context(
+    p_path text, p_sha text, p_forget_hash text, p_limit integer
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, extensions, public, pg_temp
+AS $context$
+DECLARE
+    active brain_index.generations%ROWTYPE;
+    seed jsonb;
+    scope_name text;
+    result jsonb;
+BEGIN
+    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 20 THEN RAISE EXCEPTION 'Invalid limit'; END IF;
+    SELECT g.* INTO active FROM brain_index.state s
+      JOIN brain_index.generations g ON g.id=s.generation WHERE s.singleton;
+    IF NOT FOUND OR active.forget_hash IS DISTINCT FROM p_forget_hash THEN
+        RAISE EXCEPTION 'Wiki index reconciliation required' USING ERRCODE='55000';
+    END IF;
+    IF p_sha IS DISTINCT FROM active.wiki_sha OR active.chunker <> 'okf-heading-v4-1100' THEN
+        RETURN jsonb_build_object('state','revision_mismatch','wiki_sha',active.wiki_sha);
+    END IF;
+    SELECT d.parsed, c.context INTO seed,scope_name FROM brain_index.documents d
+      JOIN brain_index.chunks c ON c.path=d.path AND c.generation=active.id
+      WHERE d.path=p_path AND d.path NOT LIKE '%/index.md' AND d.parsed->>'type' IS DISTINCT FROM 'index'
+      LIMIT 1;
+    IF NOT FOUND THEN RETURN jsonb_build_object('state','missing'); END IF;
+    WITH pages AS (
+        SELECT DISTINCT c.path, c.title, c.page_id FROM brain_index.chunks c
+        WHERE c.generation=active.id AND c.context=scope_name AND c.path<>p_path AND c.path NOT LIKE '%/index.md'
+    ), edges AS (
+        SELECT p.*, CASE
+          WHEN seed->'depends_on' ?| ARRAY[p.page_id,p.path] THEN 'depends_on'
+          WHEN d.parsed->'depends_on' ?| ARRAY[seed->>'id',p_path] THEN 'required_by'
+          WHEN seed->'links' ? p.path THEN 'links_to'
+          WHEN d.parsed->'links' ? p_path THEN 'linked_from'
+          WHEN d.parsed->'projects' ?| ARRAY(SELECT jsonb_array_elements_text(seed->'projects'))
+            AND overlap.n>0 THEN 'shared_topic'
+        END AS reason, overlap.n
+        FROM pages p JOIN brain_index.documents d ON p.path=d.path
+        CROSS JOIN LATERAL (
+            SELECT count(*) n FROM unnest(tsvector_to_array(to_tsvector('simple',seed->>'title'))) w
+            WHERE length(w)>2 AND NOT (seed->'projects' ? w)
+              AND w NOT IN ('con','del','della','per','and','the','for')
+              AND to_tsvector('simple',p.title) @@ plainto_tsquery('simple',w)
+        ) overlap WHERE d.parsed->>'type' IS DISTINCT FROM 'index'
+    ), top_edges AS (
+        SELECT * FROM edges WHERE reason IS NOT NULL ORDER BY (reason='shared_topic'), n DESC,path LIMIT p_limit
+    )
+    SELECT jsonb_build_object('state','ready','wiki_sha',active.wiki_sha,'related',
+        coalesce(jsonb_agg(jsonb_build_object('path',path,'title',title,'reason',reason)
+            ORDER BY (reason='shared_topic'),n DESC,path),'[]'::jsonb)) INTO result FROM top_edges;
+    RETURN result;
+END
+$context$;
+
+DO $permissions$
+DECLARE
+    f regprocedure;
+    role_name text;
+BEGIN
+    FOREACH f IN ARRAY ARRAY['public.brain_recall(text,text,integer,text,text,text,jsonb)'::regprocedure,
+                              'public.brain_context(text,text,text,integer)'::regprocedure] LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
+        FOREACH role_name IN ARRAY ARRAY['anon','authenticated','brain_reader','service_role'] LOOP
+            IF EXISTS (SELECT FROM pg_roles WHERE rolname=role_name) THEN
+                IF role_name IN ('brain_reader','service_role') THEN
+                    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I',f,role_name);
+                ELSE
+                    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM %I',f,role_name);
+                END IF;
+            END IF;
+        END LOOP;
+    END LOOP;
+END
+$permissions$;
+NOTIFY pgrst, 'reload schema';

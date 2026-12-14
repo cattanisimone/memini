@@ -21,8 +21,9 @@ Expose the gateway over HTTPS and configure the OAuth authorization server to is
 | `BRAIN_GITHUB_APP_ID`, `BRAIN_GITHUB_INSTALLATION_ID`, `BRAIN_GITHUB_PRIVATE_KEY` | GitHub App identity. Use PEM with newlines or escaped newlines. Install the App on the private raw and wiki repositories. |
 | `BRAIN_RAW_REPO`, `BRAIN_WIKI_REPO`, `BRAIN_GIT_BRANCH` | Owner/name for each repository and a branch, default `main`. |
 | `BRAIN_POSTGREST_URL` | PostgREST base URL. On Supabase append `/rest/v1`. |
-| `BRAIN_POSTGREST_TOKEN`, `BRAIN_POSTGREST_API_KEY` | Bearer token authorized to execute `brain_search`, plus an optional Supabase API key header. Keep both server-side. |
+| `BRAIN_POSTGREST_TOKEN`, `BRAIN_POSTGREST_API_KEY` | Bearer token authorized to execute `brain_recall` and `brain_context`, plus an optional Supabase API key header. Keep both server-side. |
 | `BRAIN_EMBED_URL`, `BRAIN_EMBED_TOKEN` | Optional complete `/embed` endpoint and its bearer credential. Response must contain the 384-number `embedding` and its `profile`. |
+| `BRAIN_ENABLE_EDGE_E5` | Set to `1` on the packaged Supabase gateway to enable the [optional E5 worker](../docs/supabase.md#optional-edge-e5). A configured `BRAIN_EMBED_URL` takes priority. |
 | `BRAIN_FORGET_WRITERS` | Comma-separated writer IDs allowed to enqueue typed forgetting directives. IDs are lowercase SHA256 of JWT issuer, one LF byte, then subject in UTF-8. Configure the same value in the Dreamer. The default admits no forgetting requests. |
 
 ## Check discovery
@@ -36,6 +37,30 @@ BRAIN_EXPECT_IDEAS=1 python3 scripts/check_mcp.py https://gateway.example.invali
 ```
 
 The check compares public descriptors, connection challenges and protected resource metadata. To include authenticated discovery, supply a short-lived `brain:read` token in `BRAIN_SMOKE_TOKEN` through your private environment. Only use this with a trusted endpoint. The script does not read Wiki pages or submit decisions. For the client side, see the [ChatGPT example](../integrations/chatgpt-plugin/README.md).
+
+## Retrieval contract
+
+A reader with `brain:read` can use `search`, `fetch`, `context` and `changes`. Capture needs `brain:capture`. Enabling Ideas adds seven tools under `brain:ideas`. An optional project reader adds four more reads. Check both the gateway listing and your client's refreshed tools, then exercise the actions with an authorized token.
+
+```js
+// Pseudocode. Each method calls the named MCP tool and returns structured content.
+const page = await client.search({query: "Perché la boa campiona all’alba?", filters: {limit: 5}});
+const hit = page.results[0];
+if (hit) {
+  await client.fetch({id: hit.id, view: "compact", ...(hit.section ? {section: hit.section} : {})});
+  await client.context({id: hit.id, limit: 3});
+}
+// In a later session, pass the previous full Wiki commit.
+await client.changes({after: page.wiki_sha});
+```
+
+Upgrade the schema before the gateway. Keep the original search RPC for older clients. Rebuild the index with chunker v4 for project, type, effective date filters and the Context tool. The current hash of the forgetting ledger is required even for empty results.
+
+- Search returns one best passage per page and excludes index pages by default. To inspect navigation or multiple passages use `filters.include_indexes=true` or `filters.group_by="passage"`. The context, type and project filters are exact. Project values are classification paths. A relaxed query is a candidate list, never proof. Check the returned page before citing it.
+- `requested_mode`, `mode`, `fallback_reason`, `relaxed`, `metadata_ready` and `wiki_sha` describe the result. Diagnostics log counts and mode flags only. Quoted and numeric references stay lexical and skip widening. Search with exact words in the source language if the encoder is unavailable.
+- Use `view="compact"` with fetch and optionally supply the returned section slug. Full reads remain the default. Missing or ambiguous direct provenance causes a full response with `preserve_provenance`. Read the original for indirect sources.
+- `context({id,limit})` follows one hop at the indexed revision in the same context. Only explicit dependencies propagate forgetting. Treat shared-topic matches as suggestions. Refresh on revision mismatch. `changes({after})` returns net Git file changes, never patches. Restart on reset_required, including divergent history, large comparisons or active forgetting.
+- `kind` (decision or preference) and `valid_at` (ISO calendar day) search cited single-line claims such as `- [decision] @valid[2025-01-01,2025-03-01) Monthly review [^source]`. The end is exclusive and may be empty. An optional `@supersedes[#section]` identifies a prior local anchor. This describes effective dates at the indexed revision. Unknown dates remain ordinary prose and a missed match is inconclusive.
 
 ## Operations
 
@@ -64,7 +89,7 @@ The project reader is optional. Configure a separate GitHub App on the selected 
 
 `project_history({"repo":"example-owner/example","sha":"<40-hex commit>","path":"docs/design.md"})` inspects up to five recent changes to one file as of the pinned revision. For each eligible version, `commits` gives its SHA, UTC committer timestamp and pinned **file** URL. The query stays on the named path and returns no authors, messages or patches. History follows the exact path supplied. Deleted, blocked, binary and oversized versions are skipped. The returned timestamps are recorded by Git committers. Use `project_fetch` on a returned SHA to verify and cite the actual lines. An empty list means the bounded window yielded no eligible entries. [GitHub Commit.history](https://docs.github.com/en/graphql/reference/commits#commit)
 
-Each file read permits up to 80 lines, 8 KiB returned and a 128 KiB UTF-8 blob. The last returned line reflects EOF and the 8 KiB budget. A single oversized line fails. Symlinks and submodules are skipped. The reader exposes project workflows in `.github/workflows/*.yml` or `*.yaml`, and named skills under `.agents/skills/`, `.claude/skills/` and `.codex/skills/`. Root and collection directories support navigation. Other dot paths and agent settings stay hidden. Secret-like filenames, dependency/archive directories, binary data and recognizable private-key or credential markers are filtered throughout. These checks cover known patterns; access to a project grants read access to its ordinary source files. Keep repositories containing confidential material outside the reader installation or add them to the exclusion list. The raw, wiki and original ChatGPT export repositories are permanently denied by name and repository ID. The configured raw/wiki repositories and extra archives are denied by name.
+Each file read permits up to 80 lines, 8 KiB returned and a 128 KiB UTF-8 blob. The last returned line reflects EOF and the 8 KiB budget. A single oversized line fails. Symlinks and submodules are skipped. The reader exposes project workflows in `.github/workflows/*.yml` or `*.yaml`, and named skills under `.agents/skills/`, `.claude/skills/` and `.codex/skills/`. Root and collection directories support navigation. Other dot paths and agent settings stay hidden. Secret-like filenames, dependency/archive directories, binary data and recognizable private-key or credential markers are filtered throughout. These checks cover known patterns; access to a project grants read access to its ordinary source files. Keep repositories containing confidential material outside the reader installation or add them to the exclusion list. The configured Raw, Wiki, Ideas and extra archives are denied by name. Set `BRAIN_STORE_IDS` to a comma-separated list of their immutable numeric repository IDs to keep them excluded after a rename.
 
 Project file reads, path histories and directory listings consult the current wiki forget ledger. A composite project citation covers its file path across revisions and any identical blob. Dedicated `project-file-…` and `project-blob-…` IDs select each target separately. An unresolved legacy identifier blocks reads until reconciled. The gateway rejects a response if the ledger changed during retrieval. Project operations do not mutate Git, clone repositories or populate the index. Ordinary `search` continues to query the wiki.
 
