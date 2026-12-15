@@ -454,9 +454,23 @@ BEGIN
     ), finalist AS MATERIALIZED (
         SELECT * FROM chosen WHERE NOT grouped OR seq=1
         ORDER BY score DESC,chunk_id,fact->>'text' LIMIT pool
-    ), shortlist AS MATERIALIZED (
+    ), reviewed AS MATERIALIZED (
         SELECT f.*,c.path,c.title,c.anchor,c.context,
                coalesce(f.fact->>'text',c.excerpt) AS excerpt,d.parsed->>'type' AS kind,
+               -- Only review a standalone dated copy with a single declared
+               -- premise. Never infer lineage from titles or similar vectors.
+               CASE WHEN p_expand AND grouped
+                      AND (prefer_current OR at_day IS NOT NULL OR fact_kind IS NOT NULL)
+                      AND d.parsed->'depends_on'->>0 IS NOT NULL
+                      AND d.parsed->'depends_on'->1 IS NULL
+                      AND d.parsed->'facts'->0->>'anchor'=c.anchor
+                      AND d.parsed->'facts'->1 IS NULL
+                      AND (f.fact IS NOT NULL OR (
+                        strpos(c.excerpt,d.parsed->'facts'->0->>'text')>0 AND
+                        replace(c.excerpt,d.parsed->'facts'->0->>'text','')
+                            ~ '^(#{1,6} [^\n]*\n)?(\s*\[\^[^]]+\]: [^\n]*)*\s*$'))
+                    THEN d.parsed->'depends_on'->>0 END AS premise,
+               d.parsed->'facts'->0 AS copy_fact,
                -- Look only at the bounded finalists. A title alone cannot
                -- establish that a dated claim is about the requested subject.
                CASE WHEN prefer_current AND f.lex IS NOT NULL AND subject_query IS NOT NULL
@@ -468,6 +482,35 @@ BEGIN
                ) END AS claim
         FROM finalist f JOIN brain_index.chunks c ON c.generation=active.id AND c.chunk_id=f.chunk_id
         JOIN brain_index.documents d ON d.path=c.path
+    ), targets AS MATERIALIZED (
+        -- Keep the common case lazy. Resolve IDs and paths together once,
+        -- without scanning toasted document bodies for each finalist.
+        SELECT DISTINCT sc.page_id,sc.path,sc.context
+        FROM brain_index.chunks sc
+        WHERE sc.generation=active.id AND
+              (sc.page_id=ANY(ARRAY(SELECT premise FROM reviewed WHERE premise IS NOT NULL))
+               OR sc.path=ANY(ARRAY(SELECT premise FROM reviewed WHERE premise IS NOT NULL)))
+    ), shortlist AS MATERIALIZED (
+        SELECT r.* FROM reviewed r
+        WHERE CASE WHEN premise IS NULL THEN true ELSE EXISTS (
+            SELECT FROM targets t
+            JOIN brain_index.documents src ON src.path=t.path
+            WHERE (t.page_id=r.premise OR t.path=r.premise)
+              AND NOT EXISTS (
+                SELECT FROM jsonb_array_elements(src.parsed->'facts') prior
+                WHERE t.context=r.context AND prior->>'kind'=r.copy_fact->>'kind'
+                  AND prior->>'start'=r.copy_fact->>'start'
+                  AND prior->>'end'<=coalesce(at_day,today_utc)
+                  AND regexp_replace(prior->>'text', ',[0-9-]{10}\)', ',)')=r.copy_fact->>'text'
+                  AND 1=(SELECT count(*) FROM jsonb_array_elements(src.parsed->'facts') sibling
+                         WHERE sibling->>'anchor'=prior->>'anchor')
+                  AND EXISTS (
+                    SELECT FROM jsonb_array_elements(src.parsed->'facts') successor
+                    WHERE successor->>'supersedes'=prior->>'anchor'
+                      AND successor->>'kind'=prior->>'kind'
+                      AND successor->>'start'=prior->>'end')
+              ))
+            END
     ), diverse AS (
         -- Keep the best source for text-equivalent passages. Passage mode
         -- and explicit lexical/temporal requests retain all their evidence.

@@ -71,3 +71,7 @@ Run the [synthetic acceptance exercise](deployment.md#first-end-to-end-check) an
 ## Search with citations
 
 Install the current schema, Indexer, gateway and client instructions together. The same read scope and credentials apply. Older clients can continue verifying results with fetch. See [cited passages](../mcp/README.md#cited-passages) for conditions and [passage coverage](../benchmarks/README.md#passage-coverage) for the offline check.
+
+## Search for derived decisions
+
+Upgrade the ranking function with the existing schema deployment procedure. No reindex, data migration, extra job, permission or model call is required. The check uses the current index snapshot inside the same query. See the [retrieval contract](../mcp/README.md#retrieval-contract) for historical and audit reads.

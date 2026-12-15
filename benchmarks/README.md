@@ -90,3 +90,28 @@ node --test mcp/evidence.test.mjs
 With three inline keys and 24 source definitions, the UTF-8 section text falls from 2,470 to 341 bytes. With three definitions it stays at 341 bytes. This measures text before protocol framing. It does not measure tokens billed or answer quality.
 
 The search tests run actual PostgreSQL ranking with lexical terms and fixed vectors. They exercise section selection, not encoder quality. Only the next strict hit on the same page can replace a recognized Markdown link list. Page ranking, visibility filters and the number of RPCs stay the same. An earlier design sorted all candidates twice. The selected version reuses the page window and checks returned rows by primary key. Use the multilingual fixture separately to assess E5.
+
+## Derived claims and ranking traces
+
+Hindsight's [retraction checks](https://github.com/hindsightai/hindsight/blob/39803fb540f41e2ce3d6dde674acdf6329b504eb/hindsight-api-slim/hindsight_api/engine/reflect/retractions.py) inspired a check for dated copies whose declared premise disappeared or was explicitly replaced. Its [ranking traces](https://github.com/hindsightai/hindsight/blob/39803fb540f41e2ce3d6dde674acdf6329b504eb/hindsight-api-slim/hindsight_api/engine/search/trace.py) inspired a test-only explanation of winning passages. We implemented both independently using the existing SQL ranker. No Hindsight code, service or model is required.
+
+Run against an **empty, disposable** pgvector database with `BRAIN_TEST_DATABASE_URL` set. Use the same tests on both revisions.
+
+```sh
+python -m pytest -qs tests/test_derived_recall.py
+```
+
+A fictional radio schedule changes from sunset to dawn. The original decision closes when its named replacement starts. A summary still quotes the old open interval. In a separate run the source disappears. The test publishes both revisions through the indexer and checks the first result for two dependency forms (ID and path) across lexical, fixed-vector hybrid and dated search. The hybrid fixture tests SQL selection, not embedding quality.
+
+| Check | Before | After | Target |
+| --- | ---: | ---: | ---: |
+| Replacement selects the current decision | 0/6 | 6/6 | 6/6 |
+| Missing premise leaves no unsupported answer | 0/6 | 6/6 | 6/6 |
+| Controls including history, forget and unrelated edits | 17/17 | 17/17 | 17/17 |
+| Trace matches the normal response on synthetic winners | 5/5 | 5/5 | 5/5 |
+
+The test harness instruments a session-local copy of the SQL from the checkout. It prints lexical and vector positions when available, concept and title hits, fusion score, interval adjustment and excerpt substitution. It strips diagnostics and compares the remaining synthetic result with the normal RPC. The trace covers winners before optional citation enrichment. It runs only in the test transaction. No production query logging or new RPC is involved.
+
+Grouped search checks standalone dated claims with one explicit `depends_on` entry and one dated fact on the page. A copy drops out of the shortlist when its premise has no indexed passage, or when the source explicitly replaces the same claim in the same context. Replacement requires matching kind, start, wording and citation keys, an unambiguous old section, and a same-kind `@supersedes` starting at the old interval's exclusive end. The check uses `valid_at` or the current UTC day. Earlier dates keep the copy while its source is indexed.
+
+Use `group_by="passage"` to audit individual passages, including unsupported copies. Unfiltered quoted, numeric and history queries keep their existing behavior. Mixed prose, multiple dependencies and paraphrases need manual verification. The check runs after page selection, so a filtered page may leave fewer hits. It never rewrites the Wiki or relaxes forgetting rules.
