@@ -47,26 +47,10 @@ GRAPH = {
         {**wiki_page("test-page", "Synthetic decision <img src=\"https://invalid.example/smoke.png\">"),
          "relations": {"test-link": "instance_of"}},
         wiki_page("test-link", "Synthetic dependency", page_type="concept"),
-        {
-            "id": "test-evidence",
-            "title": "Synthetic evidence",
-            "kind": "ev",
-            "src": "mcp",
-            "path": "mcp/synthetic.json",
-            "repo": "smoke-raw",
-            "rev": RAW,
-            "anchor": "L2-L4",
-            "eid": "src-test",
-            "doc": "Synthetic source document",
-            "origin": "Synthetic capture",
-            "age": 2,
-            "when": "2026-03-15",
-        },
     ],
     "edges": [
         ["wiki-index", "test-page", "nav"],
         ["test-page", "test-link", "links"],
-        ["test-page", "test-evidence", "cites"],
     ],
 }
 
@@ -180,22 +164,12 @@ def production_scale_graph():
         page["ctx"] = "work" if i % 2 else "personal"
         page["classification"] = {"domain": ["technology/data" if i % 2 else "technology/platform"],
                                   "project": ["alpha" if i < 450 else "beta", "secondary"]}
-    sources = [
-        {
-            **GRAPH["nodes"][-1],
-            "id": f"scale-source-{i:03}",
-            "title": f"Scale source {i:03}",
-            "path": f"mcp/scale-source-{i:03}.json",
-        }
-        for i in range(501)
-    ]
     edges = [
         [page["id"], linked[(i + offset) % len(linked)]["id"], kind]
         for i, page in enumerate(linked)
         for offset, kind in [(1, "links"), (5, "depends_on")]
     ]
     edges.extend([page["id"], pages[i + 9]["id"], "links"] for i, page in enumerate(pages[:237]))
-    edges.extend([pages[i % len(pages)]["id"], source["id"], "cites"] for i, source in enumerate(sources))
     def group(group_id, label, nodes):
         paths = [node["path"] for node in nodes]
         return {"id": group_id, "label": label, "members": paths,
@@ -204,7 +178,7 @@ def production_scale_graph():
     communities = [group("community-aa0011", "Connected fixture", pages[:3]),
                    group("community-aa0033", "Second connected fixture", pages[3:6])]
     topics = [group("topic-bb0022", "Independent fixture", pages[-3:])]
-    return {"revision": REVISION, "nodes": pages + sources, "edges": edges,
+    return {"revision": REVISION, "nodes": pages, "edges": edges,
             "classification_coverage": {"eligible": len(pages), "tagged": len(pages), "agent_reviewed": len(pages)-5,
                                         "agent_tagged": len(pages)-5, "agent_empty": 0, "owner_managed": 5,
                                         "pending": 0, "invalid": 0, "excluded_indexes": 0, "without_tags": 0,
@@ -374,7 +348,11 @@ def check_browser():
                 return
             if url.path == "/api/page-body":
                 args = parse_qs(url.query)
-                route.fulfill(json={"revision":args["revision"][0],"id":args["id"][0],"body":"## Overview\n\nFull synthetic Wiki body.\n\n<img src=x>"})
+                refs = [{"id": "src-test", "repo": "sample/raw", "path": "mcp/synthetic.json",
+                         "rev": RAW, "anchor": "L2-L4", "family": "mcp",
+                         "url": f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4"}]
+                route.fulfill(json={"revision":args["revision"][0],"id":args["id"][0],
+                                    "sources": refs if args["id"][0] == "test-page" else [], "body":"## Overview\n\nFull synthetic Wiki body.\n\n<img src=x>"})
                 return
             if url.path == "/api/page-preview":
                 args = parse_qs(url.query)
@@ -447,23 +425,24 @@ def check_browser():
         assert abs(box["x"]+box["width"]-page.viewport_size["width"])<2
         assert box["y"]==0 and box["height"]>=page.viewport_size["height"]-2 and abs(box["width"]-min(max(420,page.viewport_size["width"]*.44),680,page.viewport_size["width"]-58))<2
 
-        # Evidence remains navigable in the Inspector, without a separate view.
-        drawer.get_by_role("button", name=re.compile("Synthetic evidence")).click()
-        expect(page).to_have_url(re.compile(r"#graph/atlas/test-evidence$"))
-        expect(drawer.get_by_role("heading", name="Synthetic evidence", exact=True)).to_be_visible()
-        drawer.get_by_role("button", name="Pinned reference").click()
-        expect(drawer.get_by_text(f'smoke-raw@{RAW}:mcp/synthetic.json#L2-L4', exact=True)).to_be_visible()
+        # Page-scoped pins stay outside graph state, search and navigation.
+        link = drawer.get_by_role("link", name=re.compile("synthetic.json"))
+        expect(link).to_have_attribute("href", f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4")
+        expect(link).to_have_attribute("rel", "noopener noreferrer")
+        assert "synthetic.json" not in page.evaluate("JSON.stringify(graph)")
         expect(page.locator('img[src*="invalid.example"]')).to_have_count(0)
         expect(style).to_have_value("relational")
-        page.go_back()
-        expect(drawer.get_by_role("heading", name=re.compile("^Synthetic decision"))).to_be_visible()
         drawer.get_by_role("button", name="Close inspector").click()
         expect(drawer).to_have_count(0)
 
+        search.fill("synthetic.json")
+        expect(page.locator("#matches")).to_have_text("No page or path matches.")
         search.fill("Synthetic dependency")
         search.press("Enter")
         expect(page).to_have_url(re.compile(r"#graph/atlas/test-link$"))
         expect(drawer.get_by_role("heading", name="Synthetic dependency", exact=True)).to_be_visible()
+        expect(drawer.get_by_text("Full synthetic Wiki body.", exact=True)).to_be_visible()
+        expect(link).to_have_count(0)
         expect(drawer.get_by_text("has instance", exact=True)).to_be_visible()
         drawer.get_by_role("button", name="Close inspector").click()
         expect(drawer).to_have_count(0)
@@ -875,7 +854,7 @@ def check_architecture_map(page, views):
                 assert actual == expected, actual
 
     drawer = page.get_by_role("region", name="Component details")
-    for key, phrase in [("dream", "validates typed links"), ("wiki", "typed links by stable page ID"),
+    for key, phrase in [("dream", "validates typed links"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                         ("index", "mutual neighbors for placement"), ("mcp", "type and direction of a Wiki link")]:
         page.locator(f'.arch-node[data-arg="{key}"]').press("Enter")
         expect(drawer).to_contain_text(phrase)

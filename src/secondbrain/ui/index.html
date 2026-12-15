@@ -773,7 +773,7 @@ const MINERAL_DOMAINS=Object.freeze({
 const MINERAL_CATEGORIES=Object.freeze({
   context:{work:'blue',personal:'lavender',general:'jade',other:'slate',none:'slate'},
   type:{concept:'blue',project:'jade',decision:'lavender',playbook:'amber',reference:'terracotta',todo:'rose',index:'slate',other:'slate',evidence:'slate'},
-  source:{chatgpt:'jade',claude:'terracotta',supermemory:'lavender',mcp:'blue',agent:'rose',project:'amber',other:'slate',none:'slate'},
+  source:{wiki:'jade',none:'slate'},
   author:{dreamer:'blue',hand:'terracotta',override:'lavender',raw:'slate'},
   fresh:{d1:'blue',d7:'jade',d30:'sage',old:'slate',unknown:'slate'}
 });
@@ -878,33 +878,26 @@ const DIMS = {
   classification: { label: 'Classification', vals: [] },
   context: { label: 'Context', vals: [['work', 'Work', 'c1'], ['personal', 'Personal', 'c2'], ['general', 'General', 'c5'], ['other', 'Other context', 'cn'], ['none', 'Evidence · no context', 'cn']] },
   type: { label: 'Page type', vals: [['concept', 'Concept', 'c1'], ['project', 'Project', 'c3'], ['decision', 'Decision', 'c4'], ['playbook', 'Playbook', 'c5'], ['reference', 'Reference', 'c2'], ['todo', 'Todo', 'c4'], ['index', 'Index', 'ink'], ['other', 'Other page type', 'cn'], ['evidence', 'Evidence', 'cn']] },
-  source: { label: 'Evidence source', vals: [['chatgpt', 'ChatGPT export', 'c3'], ['claude', 'Claude export', 'c2'], ['supermemory', 'Supermemory import', 'f3'], ['mcp', 'MCP capture', 'c1'], ['agent', 'Agent session', 'c4'], ['project', 'Project file', 'c5'], ['other', 'Other raw evidence', 'cn'], ['none', 'No citations', 'cn']] },
+  source: { label: 'Wiki citations', vals: [['wiki', 'Cites a Wiki page', 'c3'], ['none', 'No Wiki citations', 'cn']] },
   author: { label: 'Authorship', vals: [['dreamer', 'Dreamer only', 'ink'], ['hand', 'Hand-edited text', 'c2'], ['override', 'Owner field override', 'c4'], ['raw', 'Immutable evidence', 'cn']] },
   fresh: { label: 'Last change', vals: [['d1', '≤ 1 day', 'f1'], ['d7', '≤ 7 days', 'f2'], ['d30', '≤ 30 days', 'f3'], ['old', 'Older', 'f4'], ['unknown', 'Unknown', 'cn']] }
 };
 const REL = { nav: ['lists', 'listed in index'], links: ['links to', 'linked from'], depends_on: ['depends on', 'required by'], cites: ['cites', 'cited by'] };
 const TOPIC_REL = {part_of: ['part of', 'has part'], instance_of: ['instance of', 'has instance'], related_to: ['related to', 'related to']};
 const DASH = { nav: 'none', links: 'none', depends_on: '7 5', cites: '1.5 5' };
-const KIND = { hub: 'Hub page', page: 'Wiki page', ev: 'Raw evidence', file: 'Project file' };
+const KIND = { hub: 'Hub page', page: 'Wiki page' };
 const AUTH = { dreamer: ['Dreamer only', 'The page has no preserved manual body.'], hand: ['Hand-edited text', 'The page has a manual or edited body.'], override: ['Owner field override', 'The Dreamer preserves designated owner fields.'] };
 const isPage = n => n.kind === 'page' || n.kind === 'hub';
 const cv = k => k === 'ink' ? 'var(--ink)' : 'var(--' + k + ')';
 let neighbors = new Map();
 const relationships = id => neighbors.get(id) || [];
 const citesOf = id => relationships(id).filter(e => e[0] === id && e[2] === 'cites').map(e => byId[e[1]]);
-const citedEvidence = id => citesOf(id).filter(n => !isPage(n));
-const citedBy = id => relationships(id).filter(e => e[1] === id && e[2] === 'cites').length;
 const degree = id => relationships(id).filter(e => e[2] === 'links' || e[2] === 'depends_on').length;
 function dimVal(n, d) {
   if (isClusterMode(d)) return clusterView(d).byPath.get(n.path)?.id || 'none';
   if (d === 'context') return isPage(n) ? n.ctx : 'none';
   if (d === 'type') return isPage(n) ? n.type : 'evidence';
-  if (d === 'source') {
-    if (!isPage(n)) return n.src;
-    const c = citedEvidence(n.id); if (!c.length) return 'none';
-    const cnt = {}; c.forEach(x => cnt[x.src] = (cnt[x.src] || 0) + 1);
-    return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-  }
+  if (d === 'source') return citesOf(n.id).length ? 'wiki' : 'none';
   if (d === 'author') return isPage(n) ? n.author : 'raw';
   return !Number.isFinite(n.age) ? 'unknown' : n.age <= 1 ? 'd1' : n.age <= 7 ? 'd7' : n.age <= 30 ? 'd30' : 'old';
 }
@@ -1034,12 +1027,12 @@ function graphView() {
     <div class="graph-search-row">
     <label>
       <svg class="g" viewBox="0 0 24 24" style="width:14px;height:14px" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
-      <span class="sr">Find page, source or path</span>
-      <input id="q" type="search" placeholder="Find page, source or path" value="${esc(S.q)}" ${act('q')} autocomplete="off" aria-controls="matches">
+      <span class="sr">Find page or path</span>
+      <input id="q" type="search" placeholder="Find page or path" value="${esc(S.q)}" ${act('q')} autocomplete="off" aria-controls="matches">
     </label>
     ${results.length ? `<div id="matches" aria-label="Matches" style="position:absolute;z-index:5;left:0;top:38px;width:min(560px,100%);max-width:100%;padding:4px;border:1px solid var(--line);border-radius:0;background:var(--paper);box-shadow:0 8px 24px rgba(0,0,0,.12)">
       ${results.map(n => `<button type="button" class="hov" ${act('find', n.id)} style="width:100%;display:grid;grid-template-columns:12px minmax(0,1fr);gap:2px 8px;align-items:center;padding:6px 8px;border-radius:0;text-align:left">${ndot(n)}<span style="font-size:12.5px;font-weight:580">${esc(n.title)}</span><span></span><span class="mono" style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.path)}</span></button>`).join('')}
-    </div>` : q ? `<div id="matches" role="status" style="position:absolute;z-index:5;left:0;top:38px;padding:8px 12px;border:1px solid var(--line);border-radius:0;background:var(--paper);font-size:12px;color:var(--muted)">No page, source or path matches.</div>` : ''}
+    </div>` : q ? `<div id="matches" role="status" style="position:absolute;z-index:5;left:0;top:38px;padding:8px 12px;border:1px solid var(--line);border-radius:0;background:var(--paper);font-size:12px;color:var(--muted)">No page or path matches.</div>` : ''}
     </div>
     </div>
     <div class="graph-config-row" role="group" aria-label="Visualization settings">
@@ -1105,7 +1098,7 @@ function graphView() {
 }
 
 function refOf(n) {
-  const repo = n.repo || (isPage(n) ? 'memini-wiki' : 'memini-raw');
+  const repo = n.repo;
   return { repo, ref: repo + '@' + n.rev + ':' + n.path + (n.anchor ? '#' + n.anchor : '') };
 }
 
@@ -1132,6 +1125,24 @@ async function readInspector(){
       target.append(el);
     }
     if(!target.childNodes.length)target.textContent='This page has no body text.';
+    const pins=document.createElement('section');
+    pins.setAttribute('aria-label','External sources');
+    for(const source of data.sources || []){
+      if(!/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/blob\/[0-9a-f]{40}\//.test(source.url))continue;
+      const link=document.createElement('a');
+      link.href=source.url;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.style.cssText='display:block;overflow-wrap:anywhere;margin-top:8px;font-size:12px';
+      link.textContent=source.family+' · '+refOf(source).ref;
+      pins.append(link);
+    }
+    if(pins.childNodes.length){
+      const label=document.createElement('h3');
+      label.textContent='External sources · GitHub';
+      pins.prepend(label);
+      target.append(pins);
+    }
   }catch(error){
     if(!controller.signal.aborted)target.textContent='Page unavailable at this revision. Refresh the graph to try again.';
   }
@@ -1150,11 +1161,9 @@ function nodeInspector(S0) {
     const typed = e[2] === 'links' && TOPIC_REL[byId[e[0]]?.relations?.[e[1]]];
     return { o, rel: (typed || REL[e[2]])[out ? 0 : 1], k: e[2] === 'nav' ? 9 : out ? 0 : 1 };
   }).sort((a, b) => a.k - b.k);
-  const chips = isPage(S0) ? ['type: ' + S0.type, 'context: ' + S0.ctx] : [dimEntry(S0, 'source')[1]];
-  const classifications = isPage(S0) ? Object.entries(S0.classification || {}) : [];
-  const facts = isPage(S0)
-    ? [['Repository', repo], ['Path', S0.path], ['Revision', S0.rev], ['Last change', S0.when]]
-    : [['Repository', repo], ['Path', S0.path], ['Revision', S0.rev + (S0.anchor ? ' · ' + S0.anchor : '')], ['Evidence id', S0.eid], ['Document', S0.doc]];
+  const chips = ['type: ' + S0.type, 'context: ' + S0.ctx];
+  const classifications = Object.entries(S0.classification || {});
+  const facts = [['Repository', repo], ['Path', S0.path], ['Revision', S0.rev], ['Last change', S0.when]];
   const author = isPage(S0) ? `<div style="display:flex;gap:8px;margin-top:10px;padding:8px 10px;border-radius:0;background:var(--soft);font-size:11.5px;line-height:1.5"><i style="${dotStyle(cv(DIMS.author.vals.find(v => v[0] === S0.author)[2]), true)};margin-top:4px"></i><span><b style="font-weight:620">${AUTH[S0.author][0]}</b><br><span style="color:var(--muted)">${esc(AUTH[S0.author][1])}</span></span></div>` : '';
   return `<div style="display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:0 14px;border-bottom:1px solid var(--line)">
       <span class="cap">${KIND[S0.kind]}</span>
@@ -1952,7 +1961,7 @@ const ARCH_NODES = {
   projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
   dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
-  wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations.', ['wiki', 'checkout'], 'wiki'],
+  wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. The Inspector offers pinned external links on demand through GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
   index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
