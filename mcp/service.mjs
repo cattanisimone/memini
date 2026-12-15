@@ -174,8 +174,9 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     if(data?.state!=="ready" || data.wiki_sha!==sha || !Array.isArray(data.related) ||
       data.related.length>limit || data.related.some(r=>!wikiPath(r?.path) || typeof r.title!=="string"))
       throw new Problem(503,"Invalid context response.");
-    return {state:"ready",wiki_sha:sha,related:data.related.map(({path,title,reason})=>({
-      id:sha+":"+path,title,path,reason,url:githubPage(wiki.repo,path,sha)
+    return {state:"ready",wiki_sha:sha,related:data.related.map(({path,title,reason,relation})=>({
+      id:sha+":"+path,title,path,reason,url:githubPage(wiki.repo,path,sha),
+      ...(["links_to","linked_from"].includes(reason) && ["part_of","instance_of","related_to"].includes(relation) ? {relation} : {})
     }))};
   }
 

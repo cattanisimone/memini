@@ -79,7 +79,8 @@ def prepare(graph, mode, dims, depth, metric):
     for pid,n in sorted(pages.items()):
         def from_group(g, kind):
             if g: return (kind,g['id']),g['label']
-            return ('unassigned',n.get('ctx','other')), 'Unclassified · '+title(n.get('ctx','other'))
+            # Context describes ownership. It is not evidence that pages belong together.
+            return ('unassigned',pid), n.get('title') or 'Unclassified'
         if mode=='classification':
             values=tuple(tag(n,d,depth) for d in dims)
             key=('classification',dims,values); label=' · '.join(map(title,values))
@@ -117,7 +118,14 @@ def prepare(graph, mode, dims, depth, metric):
     return pages, countries, regions, country_of, region_of, weight, affinity
 
 
-def relations(graph, countries, country_of, affinity):
+def neighbor_pairs(graph, pages):
+    paths = {n['path']: pid for pid, n in pages.items() if n['kind'] == 'page'}
+    snapshot = graph.get('affinity') or graph.get('topics') or {}
+    return [(paths[a], paths[b], weight) for a, b, weight in snapshot.get('neighbors', [])
+            if a in paths and b in paths and a != b]
+
+
+def relations(graph, countries, country_of, affinity, pairs=()):
     import networkx as nx
     g=nx.Graph();g.add_nodes_from(sorted(countries))
     scores=Counter(); explicit=Counter()
@@ -125,6 +133,23 @@ def relations(graph, countries, country_of, affinity):
         x,y=country_of.get(a),country_of.get(b)
         if k!='nav' and x and y and x!=y:
             pair=tuple(sorted((x,y))); scores[pair]+=1;explicit[pair]+=1
+    # A standalone page may join one unambiguous semantic neighborhood.
+    # Do not let a weak bridge join unrelated continents or turn into an arc.
+    linked = {cid for edge in explicit for cid in edge}
+    standalone = {cid for cid, c in countries.items() if c['key'][0] == 'unassigned'}
+    targets = defaultdict(set)
+    for a, b, _ in pairs:
+        x, y = country_of[a], country_of[b]
+        if x in standalone:
+            targets[x].add(y)
+        if y in standalone:
+            targets[y].add(x)
+    for x, options in targets.items():
+        if x in linked or len(options) != 1:
+            continue
+        y = next(iter(options))
+        if y not in standalone or (x < y and y not in linked and targets[y] == {x}):
+            scores[tuple(sorted((x, y)))] += 1
     by_path={n['path']:n['id'] for n in graph['nodes'] if n['id'] in country_of}
     for cluster in affinity:
         cnt=Counter(country_of[by_path[p]] for p in cluster['members'] if p in by_path)
@@ -148,6 +173,39 @@ def continents(g,countries):
     for ids in groups:
         ids=sorted(ids); result.append({'id':'land-'+stable(ids),'ids':ids,'weight':sum(countries[i]['weight'] for i in ids)})
     return sorted(result,key=lambda c:(-c['weight'],c['id']))
+
+
+def nearby_lands(lands, country_of, pages, pairs):
+    """Pack mutual favorites together while leaving their coastlines separate."""
+    land_of = {cid: land["id"] for land in lands for cid in land["ids"]}
+    votes = defaultdict(Counter)
+    for a, b, weight in pairs:
+        x, y = land_of[country_of[a]], land_of[country_of[b]]
+        if x == y or not pages[a].get("ctx") or pages[a]["ctx"] != pages[b].get("ctx"):
+            continue
+        left, right = (n.get("classification", {}) for n in (pages[a], pages[b]))
+        common = set(left.get("domain", ())) & set(right.get("domain", ()))
+        if not (any("/" in t for t in common)
+                or set(left.get("project", ())) & set(right.get("project", ()))):
+            continue
+        votes[x][y] += weight
+        votes[y][x] += weight
+    preferred = {}
+    for x, neighbors in votes.items():
+        best = neighbors.most_common(2)
+        if len(best) == 1 or best[0][1] > best[1][1] * 1.1:
+            preferred[x] = best[0][0]
+    remaining = {land["id"]:land for land in lands}
+    ordered = []
+    for land in lands:
+        x = land["id"]
+        if x not in remaining:
+            continue
+        ordered.append(remaining.pop(x))
+        y = preferred.get(x)
+        if y in remaining and preferred.get(y) == x:
+            ordered.append(remaining.pop(y))
+    return ordered
 
 
 def boxes(items, rect, first=True):
@@ -203,8 +261,22 @@ def sites(items, shape, graph=None, previous=None):
         angle=int(stable(i)[:10],16)/16**10*2*pi
         radius=.25+.65*int(stable('r',i)[:8],16)/2**32
         positions[i]=(radius*cos(angle),radius*sin(angle))
-    if graph is not None and graph.number_of_edges() and len(ids)<500:
-        positions=nx.spring_layout(graph.subgraph(ids),pos=positions,seed=42,iterations=65,weight='weight',scale=1)
+    if graph is not None and graph.number_of_edges():
+        if len(ids)<500:
+            positions=nx.spring_layout(graph.subgraph(ids),pos=positions,seed=42,iterations=65,weight='weight',scale=1)
+        else:
+            # Bounded sparse smoothing avoids a quadratic force simulation.
+            local = graph.subgraph(ids)
+            for _ in range(3):
+                updated = positions.copy()
+                for i in ids:
+                    neighbors = local[i]
+                    if neighbors:
+                        total = sum(e.get('weight', 1) for e in neighbors.values())
+                        updated[i] = tuple(.6 * positions[i][axis] + .4 * sum(
+                            positions[j][axis] * e.get('weight', 1) for j, e in neighbors.items()) / total
+                            for axis in (0, 1))
+                positions = updated
     result=[]
     for i in ids:
         p=positions[i]; target=Point(center.x+float(p[0])*(x1-x0)*.44,center.y+float(p[1])*(y1-y0)*.44)
@@ -352,22 +424,40 @@ def feature(item,shape):
 def build_map(graph,mode,dims,depth,metric,previous=None):
     import networkx as nx
     pages,countries,regions,country_of,region_of,weights,aff=prepare(graph,mode,dims,depth,metric)
-    network,explicit=relations(graph,countries,country_of,aff)
+    pairs = neighbor_pairs(graph, pages)
+    network,explicit=relations(graph,countries,country_of,aff,pairs if mode=='none' else ())
     lands=continents(network,countries)
+    if mode == 'none' and pairs:
+        lands = nearby_lands(lands, country_of, pages, pairs)
     land_floor=sum(l['weight'] for l in lands)*.0015
     for l in lands:l['weight']=max(l['weight'],land_floor)
     result={'engine':'relational','revision':graph['revision'],'countries':[],'regions':[],'pages':[],'lands':[],
             'arcs':[[a,b,count] for (a,b),count in sorted(explicit.items(),key=lambda i:(-i[1],i[0]))]}
     local_graphs=defaultdict(nx.Graph)
+    page_graphs=defaultdict(nx.Graph)
     subgroups=defaultdict(list)
     for r in regions.values():
         subgroups[r['country']].append(r)
         local_graphs[r['country']].add_node(r['id'])
-    for a,b,k in graph['edges']:
+        page_graphs[r['id']].add_nodes_from(r['members'])
+
+    def attract(a, b, weight):
         x,y=region_of.get(a),region_of.get(b)
         cid=country_of.get(a)
-        if k!='nav' and x and y and x!=y and cid==country_of.get(b):
-            rg=local_graphs[cid];rg.add_edge(x,y,weight=rg.get_edge_data(x,y,{}).get('weight',0)+1)
+        if not x or not y or cid != country_of.get(b) or a == b:
+            return
+        if x == y:
+            network = page_graphs[x]
+            x, y = a, b
+        else:
+            network = local_graphs[cid]
+        network.add_edge(x, y, weight=network.get_edge_data(x, y, {}).get('weight', 0) + weight)
+
+    for a,b,k in graph['edges']:
+        if k != 'nav':
+            attract(a, b, 1.0)
+    for a,b,similarity in pairs:
+        attract(a, b, similarity)
     for land,rect in boxes(lands,(22,20,956,560)):
         shape=coast(rect,land['id']);result['lands'].append(feature({'id':land['id'],'members':land['ids']},shape))
         items=[countries[c] for c in land['ids']]
@@ -377,7 +467,7 @@ def build_map(graph,mode,dims,depth,metric,previous=None):
             for region,rshape in zip(sub,cells(sub,cshape,local_graphs[cid])):
                 result['regions'].append(feature(region,rshape))
                 ps=[{'id':p,'weight':weights[p]} for p in region['members']]
-                for page,pshape in zip(ps,cells(ps,rshape)):
+                for page,pshape in zip(ps,cells(ps,rshape,page_graphs[region['id']])):
                     result['pages'].append(feature({'id':page['id'],'country':cid,'region':region['id'],'weight':page['weight']},pshape))
     if len(result['pages'])!=len(pages):raise ValueError('Incomplete map')
     return result
@@ -386,7 +476,9 @@ def build_map(graph,mode,dims,depth,metric,previous=None):
 class MapCache:
     def __init__(self):self.items=OrderedDict()
     def get(self,graph,mode,dims,depth,metric):
-        fingerprint=stable([(g['id'],g['members']) for g in (graph.get('affinity') or graph.get('topics') or {}).get('groups',[])])
+        affinity = graph.get('affinity') or graph.get('topics') or {}
+        fingerprint=stable([(g['id'],g['members']) for g in affinity.get('groups',[])],
+                           affinity.get('neighbors', []))
         key=(graph['revision'],mode,dims,depth,metric,fingerprint)
         if key not in self.items:
             previous=None

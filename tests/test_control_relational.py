@@ -81,6 +81,75 @@ def test_cross_domain_relations_and_cache():
     assert cache.get({**g,"revision":"b"*40},"none",(),1,"uniform")["revision"]=="b"*40
 
 
+def untagged(count):
+    g = graph(count)
+    for node in g["nodes"]:
+        node.update(ctx="personal", classification={})
+    g["edges"] = []
+    return g
+
+
+@pytest.mark.parametrize("mode", ["none", "topic", "community"])
+def test_one_dependency_does_not_drag_other_unclassified_pages_onto_an_island(mode):
+    g = untagged(13)
+    for n in g["nodes"][10:]:
+        n["classification"] = {"project": ["garden"]}
+    g["edges"] = [["p0009", "p0010", "depends_on"], ["p0009", "p0010", "cites"],
+                  ["p0000", "p0009", "nav"], ["p0000", "external", "cites"]]
+    data = build_map(g, mode, (), 1, "uniform")
+    countries = {c["id"]: set(c["members"]) for c in data["countries"]}
+    lands = [set.union(*(countries[c] for c in land["members"])) for land in data["lands"]]
+    assert all({f"p{i:04}"} in lands for i in range(9))
+    assert any({"p0009", "p0010"} <= land for land in lands)
+    assert len(data["arcs"]) == 1
+    assert all(c["label"] != "Unclassified · Personal" for c in data["countries"])
+
+
+def test_semantic_pair_changes_placement_without_creating_a_wiki_edge():
+    g = untagged(4)
+    cache = MapCache()
+    before = cache.get(g, "none", (), 1, "uniform")
+    assert len(before["lands"]) == 4
+    g["topics"]["neighbors"] = [["wiki/p0000.md", "wiki/p0001.md", .96]]
+    after = cache.get(g, "none", (), 1, "uniform")
+    assert len(after["lands"]) == 3 and not after["arcs"]
+    assert len(after["countries"]) == 4 and not g["edges"]
+    # Conflicting targets cannot turn one unclassified page into a bridge.
+    g["topics"]["neighbors"].append(["wiki/p0000.md", "wiki/p0002.md", .95])
+    assert len(cache.get(g, "none", (), 1, "uniform")["lands"]) == 4
+    g["topics"]["neighbors"].pop()
+    g["edges"] = [["p0001", "p0002", "links"]]
+    assert len(build_map(g, "none", (), 1, "uniform")["lands"]) == 3
+
+
+def test_nearest_pages_are_placed_together_inside_a_domain():
+    g = untagged(12)
+    for n in g["nodes"]:
+        n["classification"] = {"domain": ["travel"]}
+    g["topics"]["neighbors"] = [[g["nodes"][i]["path"], g["nodes"][i+6]["path"], .97]
+                                for i in range(6)]
+    data = build_map(g, "none", (), 1, "uniform")
+    assert len(data["countries"]) == len(data["regions"]) == 1
+    assert not data["arcs"] and not g["edges"]
+    points = [p["anchor"] for p in sorted(data["pages"], key=lambda p:p["id"])]
+    paired = [math.dist(points[i], points[i+6]) for i in range(6)]
+    others = [math.dist(points[i], points[j]) for i in range(6) for j in range(6,12) if j-i != 6]
+    assert sum(paired) / len(paired) < sum(others) / len(others)
+
+
+def test_large_layout_respects_the_current_island():
+    import networkx as nx
+    from secondbrain.control_relational import sites
+
+    nodes = [{"id": str(i)} for i in range(500)]
+    network = nx.path_graph([n["id"] for n in nodes])
+    area = box(0, 0, 500, 500)
+    points = sites(nodes, area, network)
+    assert len(set(points)) == len(nodes)
+    network.add_edge("499", "outside", weight=2)
+    assert sites(nodes, area, network) == points
+
+
 @pytest.mark.parametrize("count", [2,30,55,240])
 def test_weighted_cells_do_not_become_uniform_for_large_groups(count):
     items=[{"id":str(i),"weight":1+math.sqrt(i%13)} for i in range(count)]
@@ -111,3 +180,44 @@ def test_relevance_and_citations_are_distinct_metrics():
     assert weights==page_weights(g,pages,"relevance")
     assert sum(c["weight"] for c in m["countries"])==pytest.approx(sum(weights.values()))
     assert sum(r["weight"] for r in m["regions"])==pytest.approx(sum(weights.values()))
+
+
+def test_assigned_islands_move_closer_without_fabricated_edges():
+    from secondbrain.control_relational import nearby_lands
+    lands = [{"id":x, "ids":[x]} for x in "ABC"]
+    pages = {x:{"ctx":"personal","classification":{"domain":["research", "research/aurora"]}} for x in "ABC"}
+    locate = {x:x for x in pages}
+    pair = [("A","C",.95)]
+    assert nearby_lands(lands, locate, pages, pair) == [lands[0],lands[2],lands[1]]
+    assert nearby_lands(lands, locate, pages, pair+[("A","B",.94)]) == lands
+    pages["C"]["ctx"] = "work"
+    assert nearby_lands(lands, locate, pages, pair) == lands
+    pages["C"] = {"ctx":"personal","classification":{"domain":["research"]}}
+    assert nearby_lands(lands, locate, pages, pair) == lands
+
+
+def test_station_map_keeps_inventory_separate_and_links_field_observations():
+    from secondbrain.control_graph import build_graph
+    from secondbrain.dreamer_policy import render
+    groups = ["inventory"]*4 + ["research/ocean"]*4 + ["research/aurora"]*3
+    documents = {}
+    for i,domain in enumerate(groups):
+        tags = {"domain":[domain]}
+        if i >= 8:
+            tags["project"] = ["aurora-tides"]
+        documents[f"wiki/p{i}.md"] = render(dict(id=f"p{i}",title=f"Note {i}",context="personal",
+                                                   classification=tags), f"# Note {i}")
+    def atlas():
+        graph = build_graph("fixture/wiki", "fixture/raw", "a"*40, documents, documents.__getitem__)
+        return graph, build_map(graph,"none",(),1,"uniform")
+    graph0, before = atlas()
+    assert len(before["lands"]) == 3 and not graph0["edges"]
+    documents["wiki/p8.md"] = render(dict(id="p8",title="Survey", context="personal",
+        classification={"project":["aurora-tides"],"domain":["research/aurora"]},
+        semantic_links={"p4":"instance_of", "p8":"part_of","absent":"related_to"}), "# Survey")
+    graph1, after = atlas()
+    assert len(after["lands"]) == 2 and len(after["countries"]) == 3
+    assert len(graph1["edges"]) == 1
+    source, target, relation = graph1["edges"][0]
+    assert relation == "links"
+    assert next(n for n in graph1["nodes"] if n["id"]==source)["relations"] == {target:"instance_of"}

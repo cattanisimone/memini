@@ -52,6 +52,28 @@ These commands **write** Wiki and the index. Use [the fictional capture](deploym
 
 For a preview before writing Wiki, the Mac bootstrap supports `python deploy/local/manage.py run dreamer --dry-run`. On other hosts inject the private job settings through your secret manager and run `python -m secondbrain.dreamer --dry-run`. The direct module reads environment variables. A dry run can still send evidence and consume quota.
 
+### Review and typed links
+
+Dreamer compares the current evidence with a rotating sample of Wiki pages. In a daily export, a memory entry with an explicit reference such as `- source_reference: batch#C21` can point back to the original conversation in export `batch`. Exact episode matches rank ahead of matches on the batch alone. Mentions in the body and references to other batches do not establish this provenance. A retelling of one observation adds no independent confirmation.
+
+During idle review, Dreamer can bring together pages with matching titles in the same context or shared terms that suggest a project. It also prioritizes missing classifications within the page budget and preserves owner overrides. These are review suggestions. A merge still needs evidence of identity and must preserve citations, authored content and redirects. A dated observation and a recurring survey can remain distinct.
+
+To link the fictional Aurora observation to the survey, Dreamer can propose this action.
+
+```json
+{"op":"relate","path":"wiki/dawn.md","id":"dawn","relations":{"tide":"instance_of"}}
+```
+
+A `write` action also accepts `relations`. Each proposal can add one to six targets per source page by stable ID. Both ends must be ordinary pages in the same context, editable in the review window or written in this proposal. Dreamer checks the cited content. The publisher validates the endpoints, direction and allowed types, rejects self-links and preserves existing kinds.
+
+| Type | Meaning from the source | Example target |
+| --- | --- | --- |
+| `instance_of` | One occurrence of a recurring activity | Tidal survey |
+| `part_of` | A component of a larger system | Buoy assembly |
+| `related_to` | A documented association | Radio schedule |
+
+The publisher stores the mapping under `semantic_links` in Wiki front matter. Write one direction and let the Inspector and [MCP context](../mcp/README.md) show the reverse. Links support navigation. Keep citations for evidence and `depends_on` for dependencies that propagate forgetting. Forgetting a target removes the navigation link while the neighboring page survives unless it is independently affected. There is no additional scheduled job or model call for link validation. The extra review instructions and metadata can affect token use.
+
 ## 3. Schedule on macOS
 
 After the foreground test, keep the same shell variables and virtual environment. The example runs Dreamer hourly and checks the index every 15 minutes. Adjust for volume, freshness and quota. Both jobs run immediately on load and their timers are independent.

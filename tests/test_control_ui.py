@@ -8,7 +8,7 @@ from threading import Thread
 
 import pytest
 
-from secondbrain.atlas_clusters import TOPIC_VERSION, current_topics, link_communities, semantic_topics
+from secondbrain.atlas_clusters import TOPIC_VERSION, current_affinity, current_topics, link_communities, semantic_topics
 from secondbrain.control_graph import Checkout, WikiReader, build_graph, source_kind, page_excerpt
 from secondbrain.control_ui import Server, backlog_change, backlog_observation, indexer_observation, run_model, worker_state
 
@@ -173,6 +173,42 @@ def test_atlas_topics_cluster_unlinked_pages_and_require_current_policy(tmp_path
     assert current_topics(target, {**graph, "policy": "changed"}) is None
     assert current_topics(target, {**graph, "revision": "new-commit"}) is None
     assert current_topics(target, {**graph, "nodes": graph["nodes"][1:]}) is None
+
+
+def test_mutual_neighbors_are_bounded_private_and_policy_checked(tmp_path):
+    rows = [(f"wiki/{i}.md", str(i), str(i), str(i), json.dumps(vector))
+            for i, vector in enumerate([[1, 0, 0]] * 5 + [[0, 1, 0], [0, 0, 1]])]
+    data = semantic_topics(rows)
+    assert data == semantic_topics(reversed(rows))
+    # Only the first four tied pages pick one another. Neither outlier
+    # qualifies, even though its nearest available match is in the corpus.
+    assert len(data["neighbors"]) == 6
+    assert all(a < b < "wiki/4.md" and w == 1 for a, b, w in data["neighbors"])
+    snapshot = {"version": TOPIC_VERSION, "revision": SHA, "policy": "p", "profile": "test", **data}
+    target = tmp_path / "atlas.json"
+    graph = {"revision": SHA, "policy": "p", "nodes": [{"kind": "page", "path": row[0]} for row in rows]}
+    target.write_text(json.dumps(snapshot))
+    public = current_affinity(target, graph)
+    private = current_affinity(target, graph, for_layout=True)
+    assert "neighbors" not in public and private["neighbors"] == data["neighbors"]
+    assert public["layout_id"] == private["layout_id"]
+    assert current_affinity(target, dict(graph, policy="changed"), for_layout=True) is None
+    for pair in [["wiki/0.md", "wiki/forgotten.md", 1], ["wiki/0.md", "wiki/1.md", 0.1],
+                 ["wiki/0.md", "wiki/1.md", True], ["wiki/0.md", "wiki/0.md", 1]]:
+        target.write_text(json.dumps(dict(snapshot, neighbors=[pair])))
+        assert current_affinity(target, graph, for_layout=True) is None
+    del snapshot["neighbors"]
+    target.write_text(json.dumps(snapshot))
+    assert current_affinity(target, graph, for_layout=True)["neighbors"] == []
+
+
+def test_similar_pair_survives_without_a_three_page_cluster():
+    rows = [(f"wiki/{i}.md", str(i), str(i), str(i), json.dumps(v))
+            for i, v in enumerate([[1, 0, 0], [1, .05, 0], [0, 1, 0], [0, 0, 1]])]
+    data = semantic_topics(rows)
+    assert len(data["neighbors"]) == 1
+    assert data["neighbors"][0][:2] == ["wiki/0.md", "wiki/1.md"]
+    assert .99 < data["neighbors"][0][2] < 1
 
 
 def test_receipt_exposes_allowlisted_provider_metrics_and_unknown_billing():

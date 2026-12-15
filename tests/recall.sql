@@ -88,3 +88,20 @@ BEGIN
         array_fill(1.0,ARRAY[384])::vector::text,5,'ui','policy','e5','{}')#>>'{results,0,path}'='wiki/ui.md';
 END
 $ui$;
+
+-- A topic link works without a shared project or title. Inverse lookup retains
+-- the recorded direction. Same-scope isolation and navigation exclusions apply.
+DO $topics$
+DECLARE r jsonb;
+BEGIN
+    UPDATE documents SET parsed=(parsed-'links'-'projects') ||
+      '{"relations":{"b":"instance_of","c":"part_of","i":"related_to","gone":"related_to"}}'::jsonb
+      WHERE path='wiki/a.md';
+    r := brain_context('wiki/a.md',repeat('a',40),'policy',10);
+    ASSERT jsonb_array_length(r->'related')=1 AND r#>>'{related,0,path}'='wiki/b.md';
+    ASSERT r#>>'{related,0,reason}'='links_to' AND r#>>'{related,0,relation}'='instance_of';
+    r := brain_context('wiki/b.md',repeat('a',40),'policy',10);
+    ASSERT r#>>'{related,0,reason}'='linked_from' AND r#>>'{related,0,relation}'='instance_of';
+    ASSERT brain_context('wiki/c.md',repeat('a',40),'policy',10)->'related'='[]'::jsonb;
+END
+$topics$;

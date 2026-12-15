@@ -29,6 +29,10 @@ python -m secondbrain.control_ui --config "$HOME/.config/memini/control-ui.json"
 
 Open [the loopback UI](http://127.0.0.1:8787). Keep it private. Schedule the pull and observation together, for example every five minutes. Atlas checks that the observation is fresh and matches the clone's HEAD. If it refuses to load, compare `git -C "$UI/wiki" rev-parse HEAD` with `wiki_sha` and refresh both. The [Ideas browser bridge](ideas.md) has additional identity requirements.
 
+The Atlas layout uses a bounded list of strong mutual neighbors from the private affinity snapshot. A standalone page can join an unambiguous group. Separate islands with a shared project or specific domain in the same context can be placed together when they are each other's clear first choice. The layout adds no Wiki link. Check the Inspector for explicit relationships and citations.
+
+If placement looks stale, compare the snapshot revision and forgetting policy with the Wiki. Older snapshots still provide groups until the Indexer refreshes them. The control room uses the local pairs for layout and returns a layout identifier to invalidate cached maps. It does not expose the pair list through the graph response.
+
 ## Cloud and Quality
 
 Open **Architecture** and select **Capacity sampler** or **Benchmark**. Follow the connections to each local history and its control room view. The [deployment diagram](deployment.md#reference-topology) shows where those jobs run. The example schedules require separate setup.

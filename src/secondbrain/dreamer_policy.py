@@ -39,6 +39,26 @@ def string_list(value: Any, label: str) -> list[str]:
 
 
 CLASSIFICATION_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
+RELATION_KINDS = ("part_of", "instance_of", "related_to")
+
+
+def page_relations(meta):
+    """Navigation by stable page ID. These links never imply evidentiary support."""
+    data = meta.get("semantic_links")
+    if not isinstance(data, dict):
+        return {}
+    return {target: kind for target, kind in data.items()
+            if isinstance(target, str) and KEY.fullmatch(target) and kind in RELATION_KINDS}
+
+
+def prune_relations(pages, removed_ids):
+    """Erase references to withdrawn pages without cascading across topical links."""
+    if not removed_ids:
+        return
+    for path, (meta, body) in pages.items():
+        links = meta.get("semantic_links")
+        if isinstance(links, dict) and removed_ids.intersection(links):
+            pages[path] = {**meta, "semantic_links": {k:v for k,v in links.items() if k not in removed_ids}}, body
 
 
 def checked_classification(value):

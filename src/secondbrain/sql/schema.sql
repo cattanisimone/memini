@@ -453,12 +453,18 @@ BEGIN
         SELECT p.*, CASE
           WHEN seed->'depends_on' ?| ARRAY[p.page_id,p.path] THEN 'depends_on'
           WHEN d.parsed->'depends_on' ?| ARRAY[seed->>'id',p_path] THEN 'required_by'
+          WHEN rel.forward IS NOT NULL THEN 'links_to'
+          WHEN rel.backward IS NOT NULL THEN 'linked_from'
           WHEN seed->'links' ? p.path THEN 'links_to'
           WHEN d.parsed->'links' ? p_path THEN 'linked_from'
           WHEN d.parsed->'projects' ?| ARRAY(SELECT jsonb_array_elements_text(seed->'projects'))
             AND overlap.n>0 THEN 'shared_topic'
-        END AS reason, overlap.n
+        END AS reason, overlap.n, coalesce(rel.forward,rel.backward) AS relation
         FROM pages p JOIN brain_index.documents d ON p.path=d.path
+        CROSS JOIN LATERAL (
+            SELECT seed->'relations'->>p.page_id AS forward,
+                   d.parsed->'relations'->>(seed->>'id') AS backward
+        ) rel
         CROSS JOIN LATERAL (
             SELECT count(*) n FROM unnest(tsvector_to_array(to_tsvector('simple',seed->>'title'))) w
             WHERE length(w)>2 AND NOT (seed->'projects' ? w)
@@ -469,7 +475,8 @@ BEGIN
         SELECT * FROM edges WHERE reason IS NOT NULL ORDER BY (reason='shared_topic'), n DESC,path LIMIT p_limit
     )
     SELECT jsonb_build_object('state','ready','wiki_sha',active.wiki_sha,'related',
-        coalesce(jsonb_agg(jsonb_build_object('path',path,'title',title,'reason',reason)
+        coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('path',path,'title',title,'reason',reason,
+            'relation',CASE WHEN reason IN ('links_to','linked_from') THEN relation END))
             ORDER BY (reason='shared_topic'),n DESC,path),'[]'::jsonb)) INTO result FROM top_edges;
     RETURN result;
 END

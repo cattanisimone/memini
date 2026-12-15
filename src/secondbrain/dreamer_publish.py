@@ -9,7 +9,7 @@ from urllib.parse import quote, unquote
 from .dreamer_policy import (
     KEY, NAV, TODO_INDEX, TODO_INDEX_ID, TODO_PREFIX, TODO_STATES,
     digest, page_id, string_list, wiki_path, checked_classification,
-    classification_digest, classification_owner_managed,
+    classification_digest, classification_owner_managed, page_relations,
 )
 
 FOOTNOTE = re.compile(r"\[\^([a-zA-Z0-9._:-]+)\]")
@@ -210,6 +210,45 @@ def apply_classification(action, meta):
     meta["dreamer_classification_sha256"] = classification_digest(value)
 
 
+def publish_relations(pages, pending, substitutions, supplied, retired):
+    """Validate all endpoints against the final tree, including same-pass moves."""
+    if not pending and not substitutions:
+        return
+    targets = {page_id(p, m): m["context"] for p, (m, _) in pages.items()
+               if m.get("context") and m.get("type") != "index" and not p.endswith("/index.md")}
+    inherited = {}
+    for previous, meta in retired.items():
+        successor = substitutions[previous]
+        if successor in targets and meta.get("context") == targets[successor]:
+            inherited.setdefault(successor, {}).update(page_relations(meta))
+    for path, (meta, body) in pages.items():
+        pid = page_id(path, meta)
+        old = page_relations(meta)
+        links = dict(old)
+        for target, kind in inherited.get(pid, {}).items():
+            dest = substitutions.get(target, target)
+            if dest != pid and targets.get(dest) == targets[pid]:
+                links.setdefault(dest, kind)
+        for previous in old.keys() & substitutions.keys():
+            dest = substitutions[previous]
+            kind = links.pop(previous)
+            if dest != pid and pid in targets and targets.get(dest) == targets[pid]:
+                links.setdefault(dest, kind)
+        if path in pending:
+            requested = pending[path]
+            if (pid not in targets or not isinstance(requested, dict) or not 1 <= len(requested) <= 6
+                    or page_relations({"semantic_links": requested}) != requested
+                    or meta.get("semantic_links", {}) != old):
+                raise ProposalRejected("invalid_relation", "Use 1..6 typed links on an ordinary page")
+            for target, kind in requested.items():
+                if (target == pid or target not in supplied or target not in targets
+                        or targets[target] != targets[pid] or links.get(target, kind) != kind):
+                    raise ProposalRejected("invalid_relation", "Use supplied same-context targets and retain existing kinds")
+                links[target] = kind
+        if links != old:
+            pages[path] = {**meta, "semantic_links": dict(sorted(links.items()))}, body
+
+
 def apply_actions(response, pages, editable, sources, entries, redirects, max_actions=14):
     actions = response.get("actions")
     if not isinstance(actions, list) or len(actions) > max_actions:
@@ -221,6 +260,8 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
     touched, moved = set(), {}
     retirements = []
     cited_pages, required_links = {}, {}
+    pending = {}
+    supplied = {page_id(p, initial[p][0]) for p in editable if p in initial}
     for action in actions:
         if not isinstance(action, dict):
             raise ProposalRejected("invalid_action", "expected an action object")
@@ -241,6 +282,15 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
         if path in redirects:
             raise ProposalRejected("path_alias", "a prior path alias cannot be reused")
         touched.update((old, path))
+        if "relations" in action:
+            if action["op"] not in ("write", "relate"):
+                raise ProposalRejected("invalid_relation", "Use write or relate to add relations")
+            pending[path] = action["relations"]
+        if action["op"] == "relate":
+            if (set(action) != {"op", "path", "id", "relations"} or path not in initial
+                    or action["id"] != page_id(path, initial[path][0]) or action["id"] in blocked_ids):
+                raise ProposalRejected("invalid_relation", "Relate requires an existing editable page and its ID")
+            continue
         if action["op"] == "retire":
             replacement = wiki_path(action["replacement"])
             if old != path or old not in initial or replacement == path or replacement in blocked_paths:
@@ -273,6 +323,7 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
         if old in initial and pid != page_id(old, meta):
             raise ProposalRejected("page_id_changed", "a wiki revision must retain its page id")
         title, kind = action["title"], action["type"]
+        supplied.add(pid)
         if not isinstance(title, str) or not 1 <= len(title.strip()) <= 200 or "\n" in title:
             raise ProposalRejected("invalid_title", "invalid title")
         if not isinstance(kind, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,40}", kind):
@@ -369,6 +420,8 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
         if manual and manual not in pages[result][1]:
             raise ProposalRejected("manual_content_missing", "a merge must retain the predecessor's hand-written content")
         substitutions[previous_id] = page_id(result, pages[result][0])
+    retired = {pid: initial[path][0] for path, pid, _ in retirements}
+    publish_relations(pages, pending, substitutions, supplied, retired)
     for old in list(redirects):
         dest = resolve_redirect(old, redirects)
         if dest not in pages or old in blocked_paths:

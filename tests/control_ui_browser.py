@@ -44,7 +44,8 @@ GRAPH = {
     "revision": REVISION,
     "nodes": [
         wiki_page("wiki-index", "Synthetic index", kind="hub", page_type="index"),
-        wiki_page("test-page", "Synthetic decision <img src=\"https://invalid.example/smoke.png\">"),
+        {**wiki_page("test-page", "Synthetic decision <img src=\"https://invalid.example/smoke.png\">"),
+         "relations": {"test-link": "instance_of"}},
         wiki_page("test-link", "Synthetic dependency", page_type="concept"),
         {
             "id": "test-evidence",
@@ -64,7 +65,7 @@ GRAPH = {
     ],
     "edges": [
         ["wiki-index", "test-page", "nav"],
-        ["test-page", "test-link", "depends_on"],
+        ["test-page", "test-link", "links"],
         ["test-page", "test-evidence", "cites"],
     ],
 }
@@ -441,6 +442,7 @@ def check_browser():
         expect(drawer.get_by_role("heading", name=re.compile("^Synthetic decision"))).to_be_visible()
         expect(drawer.get_by_text("Full synthetic Wiki body.", exact=True)).to_be_visible()
         expect(drawer.locator("article img")).to_have_count(0)
+        expect(drawer.get_by_text("instance of", exact=True)).to_be_visible()
         box = drawer.bounding_box()
         assert abs(box["x"]+box["width"]-page.viewport_size["width"])<2
         assert box["y"]==0 and box["height"]>=page.viewport_size["height"]-2 and abs(box["width"]-min(max(420,page.viewport_size["width"]*.44),680,page.viewport_size["width"]-58))<2
@@ -462,6 +464,7 @@ def check_browser():
         search.press("Enter")
         expect(page).to_have_url(re.compile(r"#graph/atlas/test-link$"))
         expect(drawer.get_by_role("heading", name="Synthetic dependency", exact=True)).to_be_visible()
+        expect(drawer.get_by_text("has instance", exact=True)).to_be_visible()
         drawer.get_by_role("button", name="Close inspector").click()
         expect(drawer).to_have_count(0)
         # Re-rendering a closed drawer at an existing deep link must not reopen it.
@@ -872,6 +875,11 @@ def check_architecture_map(page, views):
                 assert actual == expected, actual
 
     drawer = page.get_by_role("region", name="Component details")
+    for key, phrase in [("dream", "validates typed links"), ("wiki", "typed links by stable page ID"),
+                        ("index", "mutual neighbors for placement"), ("mcp", "type and direction of a Wiki link")]:
+        page.locator(f'.arch-node[data-arg="{key}"]').press("Enter")
+        expect(drawer).to_contain_text(phrase)
+        page.keyboard.press("Escape")
     gateway = page.locator('.arch-node[data-arg="mcp"]')
     gateway.press("Enter")
     expect(drawer).to_contain_text("offers 12 tools")

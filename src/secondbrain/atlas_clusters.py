@@ -16,6 +16,8 @@ import tempfile
 TOPIC_VERSION = 1
 TOPIC_FILE = "atlas-topics.json"
 MIN_GROUP_SIZE = 3
+NEIGHBOR_LIMIT = 3
+MIN_SIMILARITY = 0.85
 STRUCTURAL = {"links", "depends_on", "cites"}
 STOPWORDS = set("""
 and are can for from had has have how into its more new not one only out
@@ -78,6 +80,22 @@ def link_communities(nodes, edges):
     return {"eligible": len(pages), "groups": describe_groups(results, titles, stable_ids, "community")}
 
 
+def layout_neighbors(paths, distances, cut):
+    """Keep only strong reciprocal neighbors. Never force a nearest match."""
+    import numpy as np
+
+    # Distances have an infinite diagonal and sorted paths resolve exact ties.
+    # Stay inside the corpus cut, with an absolute floor for sparse corpora.
+    radius = min(round(1 - MIN_SIMILARITY, 8), 0.9 * cut)
+    nearest = []
+    for row in distances:
+        candidates = np.flatnonzero(row <= radius)
+        order = np.argsort(row[candidates], kind="stable")[:NEIGHBOR_LIMIT]
+        nearest.append(candidates[order].tolist())
+    return [[paths[i], paths[j], round(1 - float(distances[i, j]), 8)]
+            for i, near in enumerate(nearest) for j in near if i < j and i in nearest[j]]
+
+
 def embedding_affinity(rows):
     """Aggregate normalized passage embeddings and cluster exact cosine distances."""
     import numpy as np
@@ -103,7 +121,7 @@ def embedding_affinity(rows):
             vectors.append(vector / norm)
 
     if len(paths) < MIN_GROUP_SIZE:
-        return {"eligible": len(paths), "groups": [], "distance_cut": None}
+        return {"eligible": len(paths), "groups": [], "distance_cut": None, "neighbors": []}
 
     distances = np.maximum(0, pdist(np.asarray(vectors), metric="cosine").round(8))
     square = squareform(distances)
@@ -125,7 +143,7 @@ def embedding_affinity(rows):
         representatives = [paths[i] for _, i in sorted(zip(mean_distances, members))]
         results.append(([paths[i] for i in members], representatives))
     return {"eligible": len(paths), "groups": describe_groups(results, titles, stable_ids, "topic"),
-            "distance_cut": cut}
+            "distance_cut": cut, "neighbors": layout_neighbors(paths, neighbors, cut)}
 
 
 def semantic_topics(rows):
@@ -141,7 +159,7 @@ def read_topic_snapshot(target: Path):
     return data if isinstance(data, dict) and data.get("version") == TOPIC_VERSION else None
 
 
-def current_affinity(target: Path, graph: dict):
+def current_affinity(target: Path, graph: dict, *, for_layout=False):
     snapshot = read_topic_snapshot(target)
     if (snapshot is None or snapshot.get("revision") != graph["revision"]
             or snapshot.get("policy") != graph["policy"]):
@@ -151,8 +169,29 @@ def current_affinity(target: Path, graph: dict):
         if any(not set(group["members"]) <= pages or not set(group["representatives"]) <= set(group["members"])
                for group in snapshot["groups"]):
             return None
-        return {key: snapshot[key] for key in ("eligible", "groups", "profile", "distance_cut")}
-    except (TypeError, KeyError):
+        result = {key: snapshot[key] for key in ("eligible", "groups", "profile", "distance_cut")}
+        # Older snapshots are still usable until the Indexer refreshes its snapshot.
+        pairs = snapshot.get("neighbors", [])
+        if not isinstance(pairs, list) or len(pairs) > len(pages) * NEIGHBOR_LIMIT // 2:
+            return None
+        degrees = Counter()
+        seen = set()
+        for pair in pairs:
+            if not isinstance(pair, list) or len(pair) != 3:
+                return None
+            a, b, weight = pair
+            if (a not in pages or b not in pages or a >= b or (a, b) in seen
+                    or type(weight) not in (int, float) or not MIN_SIMILARITY <= weight <= 1):
+                return None
+            degrees.update((a, b))
+            seen.add((a, b))
+        if max(degrees.values(), default=0) > NEIGHBOR_LIMIT:
+            return None
+        result["layout_id"] = hashlib.sha256(json.dumps(pairs).encode()).hexdigest()[:20]
+        if for_layout:
+            result["neighbors"] = pairs
+        return result
+    except (TypeError, KeyError, ValueError):
         return None
 
 
@@ -199,7 +238,7 @@ def _cached_vectors(path, profile, policy):
 def publish_affinity(connection, generation: str, target: Path):
     """Materialize only the active generation, after the Indexer transaction."""
     previous = read_topic_snapshot(target)
-    if previous is not None and previous.get("generation") == generation:
+    if previous is not None and previous.get("generation") == generation and "neighbors" in previous:
         return {**previous, "fetched_vectors": 0}
     with connection.transaction(), connection.cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")

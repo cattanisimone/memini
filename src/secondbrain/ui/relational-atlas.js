@@ -67,8 +67,8 @@ function invalidateRelational(revision){
 function rRequest(){
   if(!graph?.revision)return null;
   const settings=JSON.stringify([S.groupBy,S.groupBy==='classification'?S.classDims:[],S.classDepth,S.relationalSizeBy]);
-  const affinity=(graph.affinity??graph.topics)?.groups||[];
-  const key=JSON.stringify([graph.revision,settings,affinity.map(g=>g.id)]);
+  const affinity=graph.affinity??graph.topics;
+  const key=JSON.stringify([graph.revision,settings,affinity?.layout_id,affinity?.groups?.map(g=>g.id)]);
   if(relationalCache?.key===key)return relationalCache;
   const old=relationalCache;
   if(old&&old.settings!==settings){Object.assign(relationalCamera,{x:500,y:300,zoom:1});relationalFocus=null;}

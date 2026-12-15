@@ -883,6 +883,7 @@ const DIMS = {
   fresh: { label: 'Last change', vals: [['d1', '≤ 1 day', 'f1'], ['d7', '≤ 7 days', 'f2'], ['d30', '≤ 30 days', 'f3'], ['old', 'Older', 'f4'], ['unknown', 'Unknown', 'cn']] }
 };
 const REL = { nav: ['lists', 'listed in index'], links: ['links to', 'linked from'], depends_on: ['depends on', 'required by'], cites: ['cites', 'cited by'] };
+const TOPIC_REL = {part_of: ['part of', 'has part'], instance_of: ['instance of', 'has instance'], related_to: ['related to', 'related to']};
 const DASH = { nav: 'none', links: 'none', depends_on: '7 5', cites: '1.5 5' };
 const KIND = { hub: 'Hub page', page: 'Wiki page', ev: 'Raw evidence', file: 'Project file' };
 const AUTH = { dreamer: ['Dreamer only', 'The page has no preserved manual body.'], hand: ['Hand-edited text', 'The page has a manual or edited body.'], override: ['Owner field override', 'The Dreamer preserves designated owner fields.'] };
@@ -1144,7 +1145,11 @@ function atlasInspector(){
 }
 function nodeInspector(S0) {
   const { repo, ref } = refOf(S0);
-  const conns = relationships(S0.id).filter(e => S.nav || e[2] !== 'nav').map(e => { const out = e[0] === S0.id, o = byId[out ? e[1] : e[0]]; return { o, rel: REL[e[2]][out ? 0 : 1], k: e[2] === 'nav' ? 9 : out ? 0 : 1 }; }).sort((a, b) => a.k - b.k);
+  const conns = relationships(S0.id).filter(e => S.nav || e[2] !== 'nav').map(e => {
+    const out = e[0] === S0.id, o = byId[out ? e[1] : e[0]];
+    const typed = e[2] === 'links' && TOPIC_REL[byId[e[0]]?.relations?.[e[1]]];
+    return { o, rel: (typed || REL[e[2]])[out ? 0 : 1], k: e[2] === 'nav' ? 9 : out ? 0 : 1 };
+  }).sort((a, b) => a.k - b.k);
   const chips = isPage(S0) ? ['type: ' + S0.type, 'context: ' + S0.ctx] : [dimEntry(S0, 'source')[1]];
   const classifications = isPage(S0) ? Object.entries(S0.classification || {}) : [];
   const facts = isPage(S0)
@@ -1946,12 +1951,12 @@ const ARCH_NODES = {
   raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints.', ['raw'], 'raw'],
   projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
-  dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. Publishes cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
-  wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, links and evidence citations.', ['wiki', 'checkout'], 'wiki'],
-  index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac and reads missing vectors. The worker log records the last successful revision.'],
+  dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
+  wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations.', ['wiki', 'checkout'], 'wiki'],
+  index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
-  mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 12 tools before optional project tools. Search, fetch, context and changes read memory. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
+  mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 12 tools before optional project tools. Search, fetch, context and changes read memory. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Context can return the type and direction of a Wiki link. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
   encoder: ['Query encoder', 'Supabase · E5', 'An isolated Edge Function encodes short queries with multilingual-e5-small. The probe checks reachability. Verify real inference via the search mode. Longer or unsupported input falls back to lexical search.', ['encoder']]
 };
 const ARCH_WEB_ICON = '<rect x="1.5" y="2.5" width="13" height="10" rx="2"/><path d="M1.5 5.5h13m-9 4.5h5"/>';

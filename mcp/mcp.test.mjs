@@ -446,3 +446,16 @@ test("schema-compatible reads use the original read grant, filters and policy",a
   await assert.rejects(restricted.fetch({id:hit.compact_id}),/not found/);
   await assert.rejects(restricted.fetch({id:hit.context_id}));
 });
+
+test("context retains typed navigation and leaves ordinary links unchanged",async()=>{
+  const wiki={repo:"example/wiki",head:async()=>head,read:async()=>null};
+  const svc=brainTools({wiki,contextDB:async()=>({state:"ready",wiki_sha:head,related:[
+    {title:"Plan",path:"wiki/plan.md",reason:"links_to",relation:"instance_of"},
+    {title:"Event",path:"wiki/event.md",reason:"linked_from",relation:"part_of"},
+    {title:"Other",path:"wiki/other.md",reason:"shared_topic",relation:"related_to"},
+    {title:"Old",path:"wiki/old.md",reason:"links_to"}
+  ]})});
+  const r=await svc.context({id:head+":wiki/a.md"});
+  assert.deepEqual(r.related.map(x=>x.relation),["instance_of","part_of",undefined,undefined]);
+  assert.ok(!("relation" in r.related[3]));
+});

@@ -4,10 +4,11 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections import Counter
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
-from .dreamer_policy import (KEY, checked_request, digest, page_id, references,
+from .dreamer_policy import (KEY, checked_request, digest, page_id, references, page_relations,
                              page_classification, classification_owner_managed)
 from .raw_layout import legacy_raw_path, raw_path_aliases
 
@@ -46,6 +47,13 @@ EPISODE_CONTEXT_CHARS = 1500
 
 FOOTER = re.compile(r"(?im)^#{1,2}\s+(?:knowledge connections|linked context|gaps|lacune)\b")
 CHAT_LINK = re.compile(r"https?://(?:chatgpt\.com|chat\.openai\.com)/c/([a-f0-9-]{15,64})\b", re.I)
+
+
+def conversation_sources(content, export_id):
+    """Only explicit references to conversations in this export carry provenance."""
+    field = re.compile(r"(?im)^[-*]?[ \t]*source_reference:[ \t]*`?(" +
+                       re.escape(export_id) + r"#C\d{1,5})(?=[` \t\r\n,(]|$)")
+    return {match for match in field.findall(content) if match.startswith(export_id + "#C")}
 
 
 def evidence_units(raw, raw_sha, files, path):
@@ -93,7 +101,10 @@ def evidence_units(raw, raw_sha, files, path):
                 section_end = footer.start() if footer else end
                 local_id = marker.group(1).upper()
                 qualified = f"{export_id}#{local_id}"
-                parts.append((marker.start(), section_end, qualified, [qualified, event_id], local_id))
+                ids = [qualified, event_id]
+                if local_id.startswith("M"):
+                    ids.extend(conversation_sources(text[marker.start():section_end], export_id))
+                parts.append((marker.start(), section_end, qualified, ids, local_id))
                 if footer:
                     # Cross-links may restate any episode mentioned in this section.
                     linked = {f"{export_id}#{x.upper()}" for x in
@@ -209,6 +220,43 @@ def normalized_words(text):
     return re.findall(r"\w+", normalized)
 
 
+def review_pairs(pages, sweep):
+    """Find same-scope review candidates without treating title matches as identity."""
+    groups = {}
+    for path, (meta, _) in pages.items():
+        if path.endswith("/index.md") or meta.get("type") == "index":
+            continue
+        title = tuple(normalized_words(str(meta.get("title") or "")))
+        if not title:
+            continue
+        tags = page_classification(meta)
+        # A specific secondary tag can connect notes from different sources.
+        anchors = {t for t in tags.get("domain", []) if "/" in t}
+        groups[path] = (meta.get("context", "general"), title, anchors, set(tags.get("project", [])))
+    frequency = Counter(w for _, title, _, _ in groups.values() for w in set(title))
+    pairs = {}
+    for seed in sweep:
+        if seed not in groups:
+            continue
+        scope, title, tags, projects = groups[seed]
+        terms = {w for w in title if len(w) >= 4 and frequency[w] <= 12}
+        for path, (ctx, other, domains, memberships) in groups.items():
+            if ctx != scope or path == seed:
+                continue
+            shared = terms.intersection(other)
+            if title == other:
+                reason = "same title"
+            elif (bool(projects) != bool(memberships) and shared and
+                  (tags & domains or any(shared.intersection(p.split("-")) for p in projects | memberships))):
+                reason = "check project membership"
+            else:
+                continue
+            priority = (int(title != other), -len(shared), seed, reason)
+            if path not in pairs or priority < pairs[path]:
+                pairs[path] = priority
+    return pairs
+
+
 def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit, blocked=False,
                   requested_paths=(), candidate_lookup=None):
     """Combine topical matches and a rotating sweep, including no-ingest runs."""
@@ -232,6 +280,8 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
     words = {word for episode in episode_words for word in episode if len(word) >= 4}
     phrases = [" " + " ".join(episode) + " " for episode in episode_words]
     ids = {ref for row in evidence_rows for ref in row["source"]["evidence_ids"]}
+    episodes = {key for key in ids if re.search(r"#[CM]\d{1,5}$", key)}
+    pairs = review_pairs(pages, sweep)
 
     def rank(path):
         meta, body = pages[path]
@@ -243,8 +293,10 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
             phrase in episode for episode in phrases)
         # A likely canonical title is a retrieval candidate, never a merge
         # decision. Keep the existing rotation and evidence-origin priority.
-        return (-bool(references(meta) & ids), -int(exact),
+        refs = references(meta)
+        return (-bool(refs & episodes), -bool(refs & ids), -int(exact),
                 path not in semantic_rank, semantic_rank.get(path, 0),
+                pairs.get(path, (2,))[:2],
                 -len(title_terms & words), -len(terms & words), path)
 
     # After validation rejected an edit to an existing page outside the window,
@@ -252,6 +304,25 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
     preferred = [p for p in dict.fromkeys(requested_paths)
                  if p in pages and p not in {NAV, TODO_INDEX} and p not in sweep and len(pages[p][1]) <= body_limit]
     selected = sweep + preferred[:max_pages - len(sweep)]
+    # Reserve part of an idle review for missed tags. Keep ingestion, retry
+    # context, the rotating half and the total model input budget unchanged.
+    if not evidence_rows:
+        # One slot for reconciliation, preserving the sweep and semantic lookup.
+        matches = [p for p in pairs if p not in selected and len(pages[p][1]) <= body_limit]
+        if matches and len(selected) < max_pages:
+            selected.append(min(matches, key=lambda p: (pairs[p][:2], rank(p))))
+    vacancies = min(max_pages - len(selected) - bool(semantic_rank), max_pages // 4)
+    if not evidence_rows and vacancies > 0:
+        for path in sorted(rotated[len(sweep):], key=lambda p: semantic_rank.get(p, float("inf"))):
+            meta, body = pages[path]
+            if (path in selected or path.endswith("/index.md") or meta.get("type") == "index"
+                    or len(body) > body_limit
+                    or "classification" in meta or classification_owner_managed(meta)):
+                continue
+            selected.append(path)
+            vacancies -= 1
+            if not vacancies:
+                break
     selected += sorted(set(paths) - set(selected), key=rank)[:max_pages - len(selected)]
     rows, editable, sources = [], set(), {}
     for path in selected:
@@ -277,12 +348,16 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
         row = {"id": pid, "title": meta.get("title"), "path": path, "editable": complete,
                "source_key": key, "sources": meta.get("sources", []),
                "depends_on": meta.get("depends_on", []),
+                "relations": page_relations(meta),
                "body": body[:body_limit], "history": hist,
                "classification": page_classification(meta),
                "classification_reviewed": "classification" in meta,
                "classification_owner_managed": classification_owner_managed(meta)}
         if path in semantic_rank:
             row["retrieval_hint"] = "vector candidate, not confirmed identity or a duplicate"
+        if path in pairs:
+            _, _, peer, reason = pairs[path]
+            row["review_with"] = {"path": peer, "reason": reason}
         if meta.get("type") == "todo":
             row.update(status=meta.get("status"), status_date=meta.get("status_date"))
         rows.append(row)

@@ -455,18 +455,18 @@ class Reader:
             raise ValueError("Verified wiki observation is stale or unavailable")
         return observation[0]["wiki_sha"]
 
-    def graph(self):
+    def graph(self, *, for_layout=False):
         with self.lock:
             if self._wiki is None:
                 raise ValueError("Wiki checkout not configured")
             result = self._wiki.graph()
-            topics = current_affinity(DEFAULT_STATE / TOPIC_FILE, result)
+            topics = current_affinity(DEFAULT_STATE / TOPIC_FILE, result, for_layout=for_layout)
             return {key: result[key] for key in ("revision", "nodes", "edges", "communities", "classification_coverage")} | {"topics": topics, "affinity": topics}
 
     def relational_map(self, query):
         revision, mode, dims, depth, metric = relational_options(query)
         with self.relational_lock:
-            graph = self.graph()
+            graph = self.graph(for_layout=True)
             if graph["revision"] != revision:
                 raise ValueError("Wiki revision changed")
             policy = self._wiki.last["policy"]

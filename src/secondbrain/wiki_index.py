@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 import yaml
 
-from .dreamer_policy import page_classification
+from .dreamer_policy import page_classification, page_relations
 from .dreamer_publish import dated_fact, FOOTNOTE, MANAGED_END, MANAGED_START, NAV_END, NAV_START
 
 
@@ -244,6 +244,7 @@ def parse_page(path: str, raw: bytes) -> dict:
         return {"id": page_id, "title": title, "context": context, "sources": sorted(sources),
                 "type": meta.get("type") if isinstance(meta.get("type"), str) else None,
                 "projects": page_classification(meta).get("project", []),
+                "relations": page_relations(meta),
                 "links": sorted(set(resolved_links(path, body))), "facts": facts,
                 "depends_on": sorted(dependencies), "parts": parts}
     except (ValueError, TypeError, yaml.YAMLError) as exc:

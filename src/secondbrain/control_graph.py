@@ -139,6 +139,14 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None):
                       "when": changed.strftime("%Y-%m-%d %H:%M UTC") if changed else "Unknown",
                       "author": author, "classification": classification}
         flags = set()
+        if page["context"] and kind != "index" and not path.endswith("/index.md"):
+            for target, relation in page["relations"].items():
+                peer = path_by_id.get(target)
+                if (peer and peer != path and not peer.endswith("/index.md")
+                        and visible[peer]["type"] != "index" and visible[peer]["context"] == page["context"]):
+                    dest = active_paths[peer]
+                    nodes[key].setdefault("relations", {})[dest] = relation
+                    add(key, dest, "links")
         for target in page["depends_on"]:
             destination = resolve(path_by_id.get(target, target))
             if destination:

@@ -257,6 +257,24 @@ class IndexDatabaseTest(unittest.TestCase):
             self.assertGreaterEqual(report["groups"]["hybrid"][lang]["five"], 20)
         print("Aurora retrieval", json.dumps(report["groups"], sort_keys=True))
 
+    def test_typed_links_survive_indexing_in_both_directions(self):
+        install_schema(self.db)  # Upgrading an existing installation must be safe.
+
+        def page(pid, title, links):
+            return render({"id": pid, "title": title, "context": "work", "type": "concept",
+                           "semantic_links": links}, f"# {title}\n\nRead the {title} log at dawn.").decode()
+
+        wiki = Wiki({"wiki/dawn.md": page("dawn", "First observation", {"tide": "instance_of"}),
+                     "wiki/tide.md": page("tide", "Tidal survey", {})})
+        revision = reconcile(self.db, wiki, self.encoder)["wiki_sha"]
+        for seed, target, reason in [("dawn", "tide", "links_to"), ("tide", "dawn", "linked_from")]:
+            result = self.db.execute("SELECT public.brain_context(%s,%s,%s,10)",
+                                     (f"wiki/{seed}.md", revision, EMPTY_HASH)).fetchone()[0]
+            self.assertEqual(result["state"], "ready", result)
+            link, = result["related"]
+            self.assertEqual((link["path"], link["reason"], link["relation"]),
+                             (f"wiki/{target}.md", reason, "instance_of"))
+
     def test_recall_and_context_policy_contract(self):
         self.db.execute((Path(__file__).parent / "recall.sql").read_text(encoding="utf-8"))
 

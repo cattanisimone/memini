@@ -21,6 +21,7 @@ from .dreamer_inputs import (
 )
 from .dreamer_model import call_model
 from .dreamer_policy import FORGET, REDIRECTS, STATE, expand_forget, markdown, packed, render, classification_catalog
+from .dreamer_policy import prune_relations
 from .dreamer_projects import expand_project_targets, model_actions
 from .dreamer_semantic import SemanticCandidates
 from .project_reader import ProjectReader
@@ -153,6 +154,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     removed = expand_forget(entries, pages)
     for path in removed:
         del pages[path]
+    prune_relations(pages, {pid for entry in entries for pid in entry["page_ids"]})
     for request in entries:
         paths = set(request["paths"])
         # Old paths pointing to a suppressed destination remain suppressed too.

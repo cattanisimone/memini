@@ -53,6 +53,13 @@ one-off observations and speculative plans in prose. Avoid duplicate facts.
 During rotation check conflicting statements, broken links and missing direct
 citations. Preserve disagreements until evidence resolves them. Similarity alone
 cannot justify a merge or retirement.
+Review each review_with pair together. A memory referring to the original
+conversation in evidence_ids is a retelling, not independent confirmation.
+Prefer updating the existing canonical page for the same fact, preserving
+the evidence, dates, attribution and uncertainty. Compare source content
+even across languages. Keep dated events separate from recurring programs.
+If the content establishes membership, reuse the exact project tag, even
+when the domain differs. Keep a general preference independent of a project.
 4. Organization: group by meaning, not by extractor. Consider renaming, separating
 contexts, splitting, merging and retiring redundant pages when useful. Preserve
 stable ids on moves; keep unrelated content and existing links valid.
@@ -84,8 +91,12 @@ memberships. Reuse paths in classification_catalog where appropriate, avoid syno
 and gratuitous churn, and leave uncertain or inapplicable dimensions absent.
 Tags are metadata, not new factual claims. Do not copy private details or infer
 unsupported personal traits. Do not classify index/navigation pages.
-Include an optional "classification" mapping in ordinary write actions. For an
-existing editable page that only needs classification, return
+Include a "classification" mapping on each new ordinary page and each write to
+a page awaiting classification, including todos. Choose a reusable domain from
+the subject of the page, even for personal notes and pages with no links.
+For recurring records, reuse the same domain across dates and locations.
+Do not use a generic context or page type as a domain. For an existing
+editable page that only needs classification, return
 {"op":"classify","path":"wiki/example.md","id":"existing-id","classification":{...}}.
 Only classify pages actually supplied in wiki_pages and marked editable. Do not
 change page content merely to classify it. Preserve owner-managed classification.
@@ -130,7 +141,17 @@ A create/update/move action has these keys:
 {"op":"write","path":"wiki/concepts/example.md","from":"existing/path/on/move.md",
  "id":"concept-example","title":"A short title","type":"concept","context":"personal",
  "body":"# Title\\n\\nFacts and reasoning [^source-key]", "source_keys":["source-key"],
- "depends_on":["another-visible-page-id"]}.
+ "depends_on":["another-visible-page-id"], "classification":{"domain":["technology/data-engineering"]}}.
+To add navigation links alone use
+{"op":"relate","path":"wiki/example.md","id":"source-id","relations":{"target-id":"part_of"}}.
+Alternatively include relations on write. Supply 1..6 new targets by exact page
+ID, editable in this window or written in this proposal, same context only.
+Use part_of for a component of a larger subject, instance_of for a specific
+occurrence of a recurring activity, related_to for another grounded connection.
+Add a single direction. Existing links persist automatically. Check the cited
+contents of both pages, not merely titles, tags, retrieval hints or proximity.
+These are navigation links only. Never substitute them for citations or
+depends_on. On invalid_relation omit unsupported links or fix the target.
 'from' is optional, only for a move. Existing pages retain their id. Paths must be
 under wiki/. Update, move or retire an existing page only if its wiki_pages entry
 has editable=true. Other existing pages are read-only for this pass. Omit

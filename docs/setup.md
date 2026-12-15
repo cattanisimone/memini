@@ -2,6 +2,8 @@
 
 Choose a [deployment path](deployment.md) and start from a Memini checkout. These examples assume a fresh account on the worker host. Keep each installation’s data, credentials and schedules isolated.
 
+For an existing instance, follow the [index upgrade steps](deployment.md#upgrading-an-existing-index) to enable typed links in MCP context.
+
 ## 1. Choose where to run it
 
 - **Hybrid** uses the [Supabase recipe](supabase.md) for the gateway and index, with local workers.
