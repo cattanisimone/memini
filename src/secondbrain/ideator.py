@@ -3,9 +3,11 @@ import hashlib
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import time
+from collections import defaultdict
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -15,8 +17,8 @@ import httpx
 from . import telemetry
 from .dreamer_inputs import normalized_words
 from .dreamer_model import call_model
-from .dreamer_policy import FORGET, expand_forget, markdown
-from .dreamer_publish import FACT_PREFIX, FOOTNOTE
+from .dreamer_policy import FORGET, digest, expand_forget, markdown
+from .dreamer_publish import FACT_PREFIX, FOOTNOTE, MANAGED_END, MANAGED_START
 from .dreamer_semantic import SemanticCandidates
 from .supervisor import DEFAULT_STATE, private_settings
 from .wiki_index import FENCE, parse_page
@@ -142,6 +144,40 @@ def _prose(body):
             yield line, end
 
 
+def _replaced_rules(started):
+    """Only retire one unambiguous earlier rule at the time of a change."""
+    targets = {f["supersedes"] for f in started if f["supersedes"]}
+    if not targets:
+        return set()
+    # On a boundary day, close intervals, then open them, then read the
+    # referenced section. A later addition cannot change an earlier decision.
+    close, open_rule, check = range(3)
+    events = []
+    for i, fact in enumerate(started):
+        if fact["anchor"] in targets:
+            events.append((fact["start"], open_rule, i))
+            if fact["end"]:
+                events.append((fact["end"], close, i))
+        if fact["supersedes"]:
+            events.append((fact["start"], check, i))
+    live = defaultdict(set)
+    replaced = set()
+    for day, event, i in sorted(events):
+        fact = started[i]
+        if event == close:
+            live[fact["anchor"]].discard(i)
+        elif event == open_rule:
+            live[fact["anchor"]].add(i)
+        else:
+            candidates = live[fact["supersedes"]]
+            if len(candidates) == 1:
+                previous, = candidates
+                prior = started[previous]
+                if prior["start"] < day and prior["supersedes"] != fact["anchor"]:
+                    replaced.add(previous)
+    return replaced
+
+
 def _excerpt(path, body, limit, day, focus):
     """Pack complete, sourced rules and related prose in original order within the page budget."""
     if len(body) <= limit or "@valid[" not in body:
@@ -154,8 +190,8 @@ def _excerpt(path, body, limit, day, focus):
     # The mirror has already removed frontmatter. Use the indexer's citation and anchor checks.
     facts = parse_page(path, ("\n" + "\n".join(lines)).encode())["facts"]
     started = [f for f in facts if f["start"] <= day]
-    replaced = {f["supersedes"] for f in started if f["supersedes"]}
-    active = {f["text"]: f for f in started if f["anchor"] not in replaced
+    replaced = _replaced_rules(started)
+    active = {f["text"]: f for i, f in enumerate(started) if i not in replaced
               and (not f["end"] or day < f["end"])}
     if not active:
         return body[:limit]
@@ -237,6 +273,32 @@ def _excerpt(path, body, limit, day, focus):
     return "\n\n".join(lines[i] for i in sorted(selected.values()))
 
 
+def _prompt_text(meta, body, excerpt):
+    """Remove only a verified generated URL footer, after the window is fixed."""
+    if (not body.startswith(excerpt) or MANAGED_START not in excerpt
+            or body.count(MANAGED_START) != 1 or body.count(MANAGED_END) != 1):
+        return excerpt
+    begin = body.index(MANAGED_START) + len(MANAGED_START)
+    end = body.index(MANAGED_END)
+    footer = body.rfind("\n\n", begin, end)
+    if footer < begin or footer + 2 >= len(excerpt):
+        return excerpt
+    sources = meta.get("sources")
+    if not isinstance(sources, list) or digest(body[begin:end].strip()) != meta.get("dreamer_body_sha256"):
+        return excerpt
+    pins = {}
+    for item in sources:
+        if isinstance(item, dict) and isinstance(key := item.get("id"), str):
+            pins[key] = None if key in pins else item.get("resource")
+    for line in body[footer + 2:end].splitlines():
+        match = re.fullmatch(r"\[\^([a-zA-Z0-9._:-]+)\]: <(https://github\.com/[a-zA-Z0-9-]+/"
+                             r"[a-zA-Z0-9_.-]+/blob/[a-f0-9]{40}/[^\s<>?#]+(?:#L[1-9]\d*(?:-L[1-9]\d*)?)?)>", line)
+        if not match or pins.pop(match[1], None) != match[2]:
+            return excerpt
+    # The original cut may be in the middle of a URL. Never refill with later text.
+    return excerpt[:footer + 2] + excerpt[end:]
+
+
 def _context(pages, pairs, day, proposals=()):
     focus = {}
     for pair in pairs:
@@ -248,7 +310,11 @@ def _context(pages, pairs, day, proposals=()):
         for path in idea["sources"]:
             focus[path].update(terms)
     limit = 3500 if proposals else 1400
-    return {p: _excerpt(p, pages[p][1], limit, day, words) for p, words in focus.items()}
+    context = {}
+    for path, words in focus.items():
+        meta, body = pages[path]
+        context[path] = _prompt_text(meta, body, _excerpt(path, body, limit, day, words))
+    return context
 
 
 def generate(pairs,pages,history,invoke=call_model):

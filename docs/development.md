@@ -104,3 +104,21 @@ An unrelated duplicate definition no longer invalidates a good pin. A valid cita
 The previous server did not advertise `explain.valid_at`. The two passing controls were an unfiltered timeline and an overlap that already included both choices. With 24 expired lines followed by one active line, the default response stops before the active line. The selected day retrieves that line in one request. The UTF-8 structured result shrinks from 7,500 bytes to 396 bytes in this fixture, excluding protocol framing. The two cold readers each make two Wiki head checks and two file reads in this fixture, including the policy file. Redirects can add reads as before. No Raw reads, additional model calls, index requests, stores, new grants or scheduled tasks are needed. Real traffic and answer quality can differ.
 
 Run `python -m pytest -q tests/test_citation_contract.py tests/test_citation_support.py`, `node --test mcp/*.test.mjs`, `python tests/control_ui_browser.py` and `python tests/memory_replay.py`. The existing replay retained 104/104 checks. For a paired run, keep the same test files and JSON fixture on both revisions.
+
+## Scoped evidence and rule updates
+
+[Supermemory](https://supermemory.ai/about/) exposes its clients and documents its engine behavior. This evaluation uses the public [MCP reader](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/mcp/src/server/client/index.ts#L342-L381), [mode-specific deduplication](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/packages/tools/src/tools-shared.ts#L295-L315) and [change semantics](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/concepts/graph-memory.mdx#L61-L100). The [MemScore discussion](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/memorybench/memscore.mdx#L25-L48) inspired separate quality and resource checks. We implemented the changes locally and used no provider endpoint, SDK or source code in the runtime.
+
+| Synthetic contract | Before | After | What is checked |
+| --- | ---: | ---: | --- |
+| Compact section | 12/15 | 15/15 | Keep required and nested citations, hand notes, complete reads, policy and fallback behavior |
+| Idea prompts | 8/16 | 16/16 | Preserve prose, citation keys, edits and the original cutoff in both stages |
+| Rule updates | 10/24 | 24/24 | Twelve change histories evaluated separately during generation and review |
+
+1. A compact section can omit a generated definition only if its pin matches a single metadata record and its managed block checksum passes. A manual definition may use another key. Those links remain visible. Missing or ambiguous direct provenance keeps the existing full-page fallback. Withdrawal checks still see the complete page.
+2. Select the same prompt window first, then omit the verified URL footer or its truncated prefix. Keep path attribution and inline keys. Never use freed room to expose additional content. Manual or uncertain footers stay intact.
+3. In long excerpts, a replacement can retire only a single strictly earlier rule in force in the named section at the time of the change. Ignore ambiguous and reciprocal pointers for retirement. An unrelated later detail under the same heading remains eligible. The character cap still limits what fits.
+
+Run `node --test --test-name-pattern="scoped passage" mcp/mcp.test.mjs`, `python -m pytest -q tests/test_ideator.py -k "prompt_sources or specific_update"` and `python tests/memory_replay.py`. Use the same test files on both revisions. Full browser checks use `python tests/control_ui_browser.py`. The comparison measures selection and attribution. It does not evaluate generated answers or proposal usefulness.
+
+The reference revision is `79cc63e`. The synthetic memory replay retained 104/104 checks. No extra services or provider configuration are required.

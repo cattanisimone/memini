@@ -6,7 +6,7 @@ const legacyVersions = ["2025-11-25","2025-06-18","2025-03-26"];
 const currentVersion = "2026-07-28";
 export const versions = [currentVersion, ...legacyVersions];
 const metaPrefix = "io.modelcontextprotocol/";
-const serverInfo = {name:"second-brain", version:"1.0.8"};
+const serverInfo = {name:"second-brain", version:"1.0.9"};
 const publicMethods = new Set(["server/discover","tools/list","notifications/initialized"]);
 
 function decodedName(header) {

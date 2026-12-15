@@ -80,10 +80,11 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
           await stillCurrent(active);
           return {id:sha+":"+path,...result};
         }
+        const projection=await projectPage(text,meta,args);
         await stillCurrent(active);
         const title=typeof meta.title==="string" ? meta.title :
           (text.match(/^#\s+(.+)$/m)?.[1] || path);
-        return {id:sha+":"+path,title,...projectPage(text,meta,args),url:githubPage(wiki.repo,path,sha),path,sha};
+        return {id:sha+":"+path,title,...projection,url:githubPage(wiki.repo,path,sha),path,sha};
       }
       if (!redirects) {
         const rawRedirects=await wiki.read(".brain/redirects.json",sha);

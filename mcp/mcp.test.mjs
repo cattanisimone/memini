@@ -706,3 +706,104 @@ test("dated response size / retrieve the current line without a second page read
   assert.deepEqual(selected.claims.map(c=>[c.claim_id,c.state]),[["L25","cited"]]);
   assert.ok(enc(JSON.stringify(selected)).length<enc(JSON.stringify(all)).length/10);
 });
+
+async function scopedFixture(overrides={}) {
+  const pin="https://github.com/owner/raw/blob/"+old+"/mcp/example/capture.json#L";
+  const sources=["past","now","child"].map((id,i)=>({id,resource:pin+(i+1)}));
+  const defs=sources.map(({id,resource})=>"[^"+id+"]: <"+resource+">").join("\n");
+  const block=["## Early","Earlier [^past].","## Focus","Current [^now].",
+    "### Detail","Still relevant [^child].",overrides.extra||"",defs].join("\n");
+  const meta={id:"test",sources:structuredClone(sources),dreamer_body_sha256:await digest(block)};
+  const text=["---","id: test","---","<!-- dreamer:begin -->",block,"<!-- dreamer:end -->",
+    overrides.suffix||""].join("\n");
+  const calls=[];
+  const files={"wiki/test.md":text};
+  overrides.mutate?.(files,meta);
+  const svc=service({files,calls,parseYaml:()=>meta});
+  const id=head+":wiki/test.md";
+  return {svc,id,files,calls,args:{id,view:"compact",section:"focus"},pin};
+}
+
+test("scoped passage / skip unrelated pins and keep child evidence",async()=>{
+  const {svc,args,calls,pin}=await scopedFixture();
+  const result=await svc.fetch(args);
+  assert.equal(result.view,"compact");
+  assert.equal(result.sources_omitted,true);
+  assert.deepEqual(calls.map(c=>c[0]),[".brain/forget.json","wiki/test.md"]);
+  assert.ok(result.text.includes("[^now]: <"+pin+"2>"));
+  assert.ok(result.text.includes("[^child]: <"+pin+"3>"));
+  assert.doesNotMatch(result.text,/past|Earlier/);
+});
+
+test("scoped passage / preserve citations reused in another section",async()=>{
+  const {svc,args}=await scopedFixture({extra:"Also relevant [^past]."});
+  const result=await svc.fetch(args);
+  assert.match(result.text,/\[\^past\]: </);
+});
+
+test("scoped passage / retain hand annotations, including references in notes",async()=>{
+  const {svc,args}=await scopedFixture({suffix:"More [^manual].\n[^manual]: See [^past] for history."});
+  const result=await svc.fetch(args);
+  assert.match(result.text,/\[\^manual\]: See/);
+  assert.match(result.text,/\[\^past\]: </);
+});
+
+test("scoped passage / an early section still gets definitions outside its boundary",async()=>{
+  const {svc,args}=await scopedFixture();
+  const result=await svc.fetch({...args,section:"early"});
+  assert.match(result.text,/\[\^past\]: </);
+  assert.doesNotMatch(result.text,/\[\^(now|child)\]/);
+});
+
+test("scoped passage / full and whole-page output stay complete",async()=>{
+  const {svc,args,id,files}=await scopedFixture();
+  assert.equal((await svc.fetch({id})).text,files["wiki/test.md"]);
+  for(const opts of [{id,view:"compact"},{...args,view:"full"}]){
+    assert.match((await svc.fetch(opts)).text,/\[\^past\]: </);
+  }
+});
+
+for(const [name,mutate] of [
+  ["edited block",f=>{f["wiki/test.md"]=f["wiki/test.md"].replace("Current","Revised");}],
+  ["missing checksum",(_,m)=>{delete m.dreamer_body_sha256;}],
+  ["duplicate metadata",(_,m)=>m.sources.push(m.sources[0])],
+  ["target mismatch",(_,m)=>{m.sources[0].resource+="8";}],
+  ["multiple markers",f=>{f["wiki/test.md"]+="\n<!-- dreamer:begin -->";}],
+  ["missing marker",f=>{f["wiki/test.md"]=f["wiki/test.md"].replace("<!-- dreamer:end -->","");}]
+]){
+  test("scoped passage / keep uncertain definitions on "+name,async()=>{
+    const {svc,args}=await scopedFixture({mutate});
+    assert.match((await svc.fetch(args)).text,/\[\^past\]: </);
+  });
+}
+
+test("scoped passage / a manual note outside the generated block stays visible",async()=>{
+  const {svc,args}=await scopedFixture({suffix:"[^manual]: Original wording."});
+  const result=await svc.fetch(args);
+  assert.match(result.text,/\[\^manual\]: Original wording/);
+  assert.doesNotMatch(result.text,/\[\^past\]:/);
+});
+
+test("scoped passage / generated citation in a section with CRLF",async()=>{
+  const {svc,args}=await scopedFixture({mutate:f=>{
+    f["wiki/test.md"]=f["wiki/test.md"].replaceAll("\n","\r\n");
+  }});
+  const result=await svc.fetch(args);
+  assert.doesNotMatch(result.text,/\[\^past\]:/);
+  assert.match(result.text,/\[\^now\]: </);
+});
+
+test("scoped passage / preserve full fallback on ambiguity",async()=>{
+  const {svc,args,files}=await scopedFixture({suffix:"[^now]: Duplicate."});
+  const result=await svc.fetch(args);
+  assert.equal(result.fallback_reason,"preserve_provenance");
+  assert.equal(result.text,files["wiki/test.md"]);
+});
+
+test("scoped passage / an omitted source still triggers withdrawal of the page",async()=>{
+  const {svc,args}=await scopedFixture({mutate:f=>{
+    f[".brain/forget.json"]=JSON.stringify({version:1,entries:[
+      {id:"f",page_ids:[],paths:[],evidence_ids:["past"]}]});
+  }});
+  await assert.rejects(svc.fetch(args),/not found/i);
+});

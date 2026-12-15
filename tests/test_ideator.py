@@ -52,10 +52,10 @@ LONG_PAGE = "\n\n".join((
 ))
 
 
-def prompts(page, proposal="Book a ferry for the cryostat"):
+def prompts(page, proposal="Book a ferry for the cryostat", *, meta=None):
     pair = ("wiki/route.md", "wiki/science.md")
     peer = "## Station\nThe laboratory has a weekly delivery."
-    pages = {pair[0]: ({"title": "Field notes"}, page), pair[1]: ({"title": "Laboratory"}, peer)}
+    pages = {pair[0]: ({"title": "Field notes", **(meta or {})}, page), pair[1]: ({"title": "Laboratory"}, peer)}
     calls = []
 
     def answer(payload):
@@ -183,3 +183,97 @@ def test_a_repeated_citation_does_not_hide_the_condition_for_reconsideration():
                          CURRENT, REASON, DEFS])
     excerpt, _ = prompts(body)
     assert condition in excerpt and evidence in excerpt and CURRENT in excerpt
+
+
+def generated_page(prose="The harbor remains open. [^s]", *, extra="", tail=""):
+    from secondbrain.dreamer_policy import digest
+    from secondbrain.dreamer_publish import MANAGED_END, MANAGED_START
+
+    pin = "https://github.com/owner/raw/blob/" + "a"*40 + "/mcp/sample/capture.json#L2"
+    footer = f"[^s]: <{pin}>"
+    block = prose + "\n\n" + footer + extra
+    text = "\n".join([MANAGED_START, block, MANAGED_END]) + tail
+    return text, {"sources": [{"id": "s", "resource": pin}], "dreamer_body_sha256": digest(block)}, footer
+
+
+@pytest.mark.parametrize("stage", [0, 1], ids=["generation", "review"])
+@pytest.mark.parametrize("prefix", [
+    "The harbor remains open. [^s]",
+    "- [decision] @valid[2026-01-01,) Use the pier. [^s]",
+    "Check https://example.test/notice before sailing. [^s]",
+])
+def test_prompt_sources_keep_the_prose_and_key_without_the_generated_url(stage, prefix):
+    text, meta, footer = generated_page(prefix, tail="\nA hand-written note. [^m]\n[^m]: User annotation.")
+    selected = prompts(text, meta=meta)[stage]
+    assert selected == text.replace(footer + "\n", "")
+    assert "[^s]" in selected and "[^m]: User annotation." in selected
+    assert meta["sources"][0]["resource"] in footer
+
+
+@pytest.mark.parametrize("stage,limit", [(0, 1400), (1, 3500)])
+def test_prompt_sources_never_leave_a_truncated_locator_or_refill_the_window(stage, limit):
+    text, meta, footer = generated_page("Route [^s]. " + "x"*(limit-92), tail="\nOutside the original window.")
+    assert text.index(footer) < limit < text.index(footer) + len(footer)
+    assert prompts(text, meta=meta)[stage] == text[:text.index(footer)]
+
+
+@pytest.mark.parametrize("change", ["fingerprint", "manual", "ambiguous", "unmatched", "annotation",
+                                    "markers", "mutable", "unmanaged"])
+def test_prompt_sources_preserve_uncertain_or_manual_definitions(change):
+    text, meta, _ = generated_page(extra=" annotation" if change == "annotation" else "")
+    if change == "fingerprint":
+        meta.pop("dreamer_body_sha256")
+    elif change == "manual":
+        text = text.replace("harbor", "pier")
+    elif change == "ambiguous":
+        meta["sources"] *= 2
+    elif change == "unmatched":
+        meta["sources"][0]["resource"] += "0"
+    elif change == "markers":
+        text += "\n<!-- dreamer:begin -->"
+    elif change == "mutable":
+        from secondbrain.dreamer_policy import digest
+        text = text.replace("a"*40, "main")
+        meta["sources"][0]["resource"] = meta["sources"][0]["resource"].replace("a"*40, "main")
+        meta["dreamer_body_sha256"] = digest("\n".join(text.splitlines()[1:-1]))
+    elif change == "unmanaged":
+        text = text.split("\n", 1)[1]
+    assert prompts(text, meta=meta) == (text, text)
+
+
+def timeline(line, start, prior="", end="", kind="decision"):
+    link = f" @supersedes[#{prior}]" if prior else ""
+    return f"- [{kind}] @valid[{start},{end}){link} {line}. [^b]"
+
+
+@pytest.mark.parametrize("stage", [0, 1], ids=["generation", "review"])
+@pytest.mark.parametrize("case", [
+    "unique", "ambiguous", "other-kind", "same-day", "reversed", "reciprocal",
+    "expired-alternative", "future-update", "two-revisions", "parallel-detail",
+    "late-detail", "ambiguous-at-change",
+])
+def test_specific_update_retains_unrelated_rules(stage, case):
+    start = "2026-01-02"
+    if case == "same-day":
+        start = "2026-01-01"
+    if case == "reversed":
+        start = "2025-12-30"
+    if case == "future-update":
+        start = "2026-02-02"
+    previous = timeline("Use pier one", "2026-01-01", "new" if case == "reciprocal" else "")
+    change = timeline("Use pier two", start, "" if case == "parallel-detail" else "old")
+    expires = {"expired-alternative": start, "ambiguous-at-change": "2026-01-07"}
+    rule = timeline("Always carry a radio", "2026-01-05" if case == "late-detail" else "2025-12-01",
+                    kind="preference" if case == "other-kind" else "decision", end=expires.get(case, ""))
+    final = timeline("Use pier three", "2026-01-03", "new")
+    lines = ["## Old", previous]
+    if case in {"ambiguous", "other-kind", "expired-alternative", "late-detail", "ambiguous-at-change"}:
+        lines.append(rule)
+    lines += ["## New", change]
+    if case == "two-revisions":
+        lines += ["## Final", final]
+    selected = prompts("\n\n".join([GAP, *lines, DEFS]))[stage]
+    assert (previous in selected) == (case not in {"unique", "expired-alternative", "two-revisions", "late-detail"})
+    assert (rule in selected) == (case in {"ambiguous", "other-kind", "late-detail"})
+    assert (change in selected) == (case not in {"future-update", "two-revisions"})
+    assert (final in selected) == (case == "two-revisions")

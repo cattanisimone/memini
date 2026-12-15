@@ -1,4 +1,4 @@
-import {Problem, limitedText, requireInput, wikiPath} from "./util.mjs";
+import {Problem, digest, limitedText, requireInput, wikiPath} from "./util.mjs";
 
 export function searchOptions(filters) {
   const {context=null,limit=10,mode="hybrid",...options}=filters;
@@ -57,7 +57,37 @@ function scan(lines,section,visit) {
   return {start,end,defs,refs,ambiguous};
 }
 
-export function projectPage(text,meta,{view="full",section}) {
+// Only prune the generated footer of a verified block. This runs on the
+// selected text after adding any citations defined outside the section.
+async function scopedBody(lines,meta,body,start,stop,defs,refs) {
+  const hash=meta.dreamer_body_sha256;
+  if (!Array.isArray(meta.sources) || typeof hash!=="string" || !/^[a-f0-9]{64}$/.test(hash)) return body;
+  const begin=lines.indexOf("<!-- dreamer:begin -->"),end=lines.indexOf("<!-- dreamer:end -->");
+  if (begin<0 || end<=begin || end<start || end>=stop ||
+      begin!==lines.lastIndexOf(lines[begin]) || end!==lines.lastIndexOf(lines[end])) return body;
+  if (await digest(lines.slice(begin+1,end).join("\n").trim())!==hash) return body;
+
+  const sources=new Map();
+  for (const item of meta.sources) {
+    if (typeof item?.id==="string") sources.set(item.id,sources.has(item.id)?null:item.resource);
+  }
+  const keep=new Set(refs.keys());
+  // A hand-written definition can itself point to a generated citation.
+  for (const line of body) {
+    const def=line.match(definition);
+    if (def) for (const ref of def[2].matchAll(footnote)) keep.add(ref[1]);
+  }
+  const omit=new Set();
+  for (let i=end-1;i>begin && i>=start;i--) {
+    const def=lines[i].match(definition);
+    if (!def || defs.get(def[1])!==i) break;
+    const key=def[1],resource=sources.get(key);
+    if (!keep.has(key) && pinnedSource(resource) && lines[i]==="[^"+key+"]: <"+resource+">") omit.add(i);
+  }
+  return body.filter((_,index)=>!omit.has(start+index));
+}
+
+export async function projectPage(text,meta,{view="full",section}) {
   requireInput(["full","compact"].includes(view) &&
     (section===undefined || typeof section==="string" && section.length<=4096),"Invalid view or section.");
   if(view==="full" && section===undefined) return {text};
@@ -78,7 +108,9 @@ export function projectPage(text,meta,{view="full",section}) {
     const i=defs.get(id);
     if(i<start || i>=end) body.push("",lines[i]);
   }
-  return {text:prefix+body.join("\n"),view,section,sources_omitted:compact && hasSources};
+  const selected=compact && section!==undefined && hasSources
+    ? await scopedBody(lines,meta,body,start,end,defs,refs) : body;
+  return {text:prefix+selected.join("\n"),view,section,sources_omitted:compact && hasSources};
 }
 
 const dated=/^- \[(decision|preference)\] @valid\[(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)?\)(?: @supersedes\[#([\p{L}\p{N}_-]+)\])? (.+)$/u;
