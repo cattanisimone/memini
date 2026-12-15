@@ -82,6 +82,8 @@ Ask **“Perché la boa campiona all’alba?”** The relevant field note is in 
 
 Try the [100-question benchmark](benchmarks/README.md) in English, Italian, Spanish and Portuguese. See [MCP examples and permissions](mcp/README.md#retrieval-contract) for the read tools, capture and optional integrations.
 
+When a lexical question in English or Italian has no matches, PostgreSQL can compare word stems in a shortlist of up to 40 passages. For example, “Where can I extend the loan of a book?” can match a note about borrowed books. Check the returned passage and its citations. For an answer on a specific day, request `valid_at` on dated claims.
+
 <details>
 <summary><strong>How Memini handles stale results and forgotten evidence</strong></summary>
 
@@ -145,6 +147,8 @@ Memini is a personal project shared for technical review. See the [development n
 - **Processing history.** Honcho’s [write receipts](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/crud/write_receipt.py#L1-L25) inspired the capture outcomes the Dreamer records alongside its Git checkpoint.
 
 [vault-engine](https://github.com/svdepasquale/vault-engine) by [@svdepasquale](https://github.com/svdepasquale) takes a similar approach to [Ideas](#ideas). Its [dream script](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/maintenance/dream.py) pairs related Markdown pages that don’t link to each other and asks a model to propose ideas supported by both. Its [retrieval tests](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/eval/run-eval.py) check whether an updated fact ranks above the one it replaced.
+
+[@svdepasquale](https://github.com/svdepasquale)'s [lexical reproduction](https://github.com/cattanisimone/memini/issues/1) and [retrieval experiments](https://github.com/cattanisimone/memini/issues/2) prompted our [same-language questions, negative controls and changed-answer checks](benchmarks/README.md#question-recovery). We implemented these independently using PostgreSQL's built-in dictionaries and the existing index. They require no vault-engine installation.
 
 ## License
 

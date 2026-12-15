@@ -122,6 +122,20 @@ BEGIN
         FROM fused f JOIN brain_index.chunks c
           ON c.generation = active.id AND c.chunk_id = f.chunk_id
         ORDER BY f.total DESC, c.chunk_id LIMIT p_limit;
+    -- Preserve exact hits and the legacy vector order. An empty plain question
+    -- can reuse the same lexical recovery without a second client request.
+    IF NOT FOUND AND p_embedding IS NULL AND numnode(query_terms) BETWEEN 5 AND 95
+       AND p_query !~ '["“”0-9]' AND p_query !~ '\m(AND|OR|NOT)\M' THEN
+        RETURN QUERY
+        SELECT coalesce(d.parsed->>'id',r->>'path'),r->>'path',r->>'anchor',
+               r->>'title',r->>'excerpt',active.wiki_sha,r->>'context',(r->>'score')::float8
+        FROM jsonb_array_elements(brain_index.rank_passages(
+            p_query,NULL,p_limit,p_context,p_forget_hash,NULL,
+            '{"include_indexes":true,"group_by":"passage"}'::jsonb,false)->'results')
+            WITH ORDINALITY AS recovered(r,ord)
+        JOIN brain_index.documents d ON d.path=r->>'path'
+        ORDER BY ord;
+    END IF;
 END
 $function$;
 
@@ -146,7 +160,7 @@ BEGIN
     END LOOP;
 END
 $grants$;
--- Keep brain_search intact for older gateways and direct index clients.
+-- The legacy RPC and the current gateway share lexical recovery.
 -- All reads use one MVCC snapshot of the active, policy-filtered generation.
 -- Leave the public signature and its existing grants intact. The paired
 -- baseline runs under the indexer's own table permissions, in read-only mode.
@@ -162,13 +176,23 @@ DECLARE
     active brain_index.generations%ROWTYPE;
     strict_query tsquery;
     relaxed_query tsquery;
+    subject_query tsquery;
     words text[];
+    word_queries tsquery[] := ARRAY[]::tsquery[];
+    ignored constant text[] := string_to_array(
+          'a ad al alla alle allo agli ai da dal dalla dalle dei del della delle dello di e ed che chi come con cosa è era ho hai ha hanno avevo ci si ' ||
+          'gli il in la le lo ma mi nel nella nelle nello nei per perché posso quali quale quando quanto sono su sul sulla un una uno vengono ' ||
+          'an and are as at be but by did do does for from had has have how in is it of on or our that the their they this to was we were what when where which who why will with you your',' ');
+    stem_config regconfig;
+    stems text[];
+    prefix_query tsquery;
+    prefixes tsquery[];
     concepts tsquery[] := ARRAY[]::tsquery[];
     vocab tsquery;
     query_terms tsvector;
     rerank boolean := p_expand AND p_embedding IS NOT NULL;
     pool integer := greatest(40,4*p_limit);
-    word text;
+    term tsquery;
     qvec vector(384);
     answer jsonb;
     at_day text := p_filters->>'valid_at';
@@ -176,6 +200,9 @@ DECLARE
     project text := p_filters->>'project';
     page_type text := p_filters->>'type';
     grouped boolean := coalesce(p_filters->>'group_by','page') = 'page';
+    today_utc text := to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD');
+    prefer_current boolean := p_expand AND grouped AND at_day IS NULL AND fact_kind IS NULL
+        AND p_query !~ '["“”0-9]' AND p_query !~* '\m(previous|old|past|formerly|history|historical|before|was|were|precedente|vecchio|vecchia|prima|storia|era|anterior|antes|antigo|historia|história)\M';
     include_index boolean := coalesce((p_filters->>'include_indexes')::boolean,false);
 BEGIN
     IF p_query IS NULL OR btrim(p_query)='' OR length(p_query)>4096
@@ -275,27 +302,52 @@ BEGIN
             IF query_terms @@ vocab THEN concepts := array_append(concepts,vocab); END IF;
             EXIT WHEN cardinality(concepts)=12;
         END LOOP;
+        -- A single broad alias in a longer question is too weak to reorder
+        -- vector results. Keep short keyword queries and multi-concept evidence.
+        IF cardinality(concepts)=1 AND numnode(strict_query)>=5 THEN
+            concepts := ARRAY[]::tsquery[];
+        END IF;
     END IF;
     -- Reparse individual lexemes with a plain parser. Never interpolate tsquery syntax.
     IF p_query !~ '["“”0-9]' AND p_query !~ '\m(AND|OR|NOT)\M'
        AND numnode(strict_query) BETWEEN 5 AND 95 THEN
         SELECT array_agg(w) INTO words
         FROM unnest(tsvector_to_array(to_tsvector('simple',p_query))) w
-        WHERE length(w)>1 AND w <> ALL(string_to_array(
-          'a ad al alla alle allo agli ai da dal dalla dalle dei del della delle dello di e ed che chi come con cosa è era ho hai ha hanno avevo ci si ' ||
-          'gli il in la le lo ma mi nel nella nelle nello nei per perché posso quali quale quando quanto sono su sul sulla un una uno vengono ' ||
-          'an and are as at be but by did do does for from had has have how in is it of on or our that the their they this to was we were what when where which who why will with you your',' '));
+        WHERE length(w)>1 AND w <> ALL(ignored);
         IF cardinality(words)>=2 THEN
-            FOREACH word IN ARRAY words LOOP
-                IF relaxed_query IS NULL THEN relaxed_query:=plainto_tsquery('simple',word);
-                ELSE relaxed_query:=relaxed_query || plainto_tsquery('simple',word); END IF;
+            SELECT array_agg(plainto_tsquery('simple',w)) INTO word_queries FROM unnest(words) w;
+            FOREACH term IN ARRAY word_queries LOOP
+                subject_query := CASE WHEN subject_query IS NULL THEN term ELSE subject_query && term END;
+                relaxed_query := CASE WHEN relaxed_query IS NULL THEN term ELSE relaxed_query || term END;
             END LOOP;
+            -- Only ordinary lexical questions get the additional fallback.
+            -- Leave identifiers, dated claims, unknown languages and E5 alone.
+            IF qvec IS NULL AND at_day IS NULL AND fact_kind IS NULL THEN
+                stem_config := CASE
+                    WHEN p_query ~* '^\s*(how|what|when|where|why|which|who|whose|if|can|could|should|do|does|is|are)\M'
+                        THEN 'pg_catalog.english'::regconfig
+                    WHEN p_query ~* '^\s*(come|cosa|che|chi|quale|quali|quando|quanto|dove|perché|perche|posso|devo|se)\M'
+                        THEN 'pg_catalog.italian'::regconfig
+                END;
+                IF stem_config IS NOT NULL THEN
+                    SELECT array_agg(w) INTO stems
+                    FROM unnest(tsvector_to_array(to_tsvector(stem_config,p_query))) w
+                    WHERE length(w)>1 AND w <> ALL(ignored);
+                    IF cardinality(stems)>=2 THEN
+                        -- Only alphabetic prefixes from the parser enter tsquery syntax.
+                        SELECT string_agg(left(w,4) || ':*', ' | ')::tsquery,
+                               array_agg((left(w,4) || ':*')::tsquery)
+                        INTO prefix_query,prefixes
+                        FROM unnest(stems) w WHERE w ~ '^[a-z]{3,48}$';
+                    END IF;
+                END IF;
+            END IF;
         END IF;
     END IF;
     -- Keep only keys and scalar scores in the materialized CTEs and sorts.
     -- The page text is needed for evidence and output, never for a cross-page tie.
     WITH eligible AS NOT MATERIALIZED (
-        SELECT c.chunk_id,c.page_id,c.path,c.title,c.anchor,c.context,c.content_hash,
+        SELECT c.chunk_id,c.page_id,c.path,c.title,c.anchor,c.context,c.content_hash,c.terms AS indexed_terms,
                CASE WHEN rerank THEN to_tsvector('simple',c.title) END AS title_terms,
                coalesce(f.body,c.excerpt) AS excerpt,
                CASE WHEN f.body IS NULL THEN c.terms ELSE
@@ -334,9 +386,13 @@ BEGIN
                  (SELECT count(*) FROM unnest(concepts) v WHERE e.title_terms @@ v)
                ELSE 0 END AS headline_hits,
             CASE WHEN relaxed_query IS NOT NULL AND e.terms @@ relaxed_query THEN
-              (SELECT count(*) FROM unnest(words) w WHERE e.terms @@ plainto_tsquery('simple',w))
+              (SELECT count(*) FROM unnest(word_queries) q WHERE e.terms @@ q)
             ELSE 0 END AS coverage
         FROM eligible e
+        -- Ordinary lexical searches can use the existing GIN index before
+        -- joining documents. Dated requests still match only selected facts.
+        WHERE qvec IS NOT NULL OR at_day IS NOT NULL OR fact_kind IS NOT NULL
+           OR e.indexed_terms @@ strict_query OR e.indexed_terms @@ relaxed_query
     ), strategy AS (
         SELECT NOT EXISTS (SELECT FROM matches WHERE exact) AND relaxed_query IS NOT NULL AS relaxed
     ), candidates AS MATERIALIZED (
@@ -349,8 +405,29 @@ BEGIN
                    WHERE v.profile=active.profile AND v.content_hash=m.content_hash)
                END AS distance
         FROM matches m CROSS JOIN strategy
+    ), stem_pool AS MATERIALIZED (
+        -- Reuse the same visibility filters. Only re-tokenize a bounded shortlist
+        -- when neither exact nor relaxed lexical retrieval produced a candidate.
+        SELECT e.chunk_id,e.page_id,e.title,e.excerpt
+        FROM eligible e
+        WHERE prefix_query IS NOT NULL AND e.indexed_terms @@ prefix_query
+          AND NOT EXISTS (SELECT FROM candidates WHERE lex IS NOT NULL)
+          -- Skip expensive tokenization on a single common prefix. If a
+          -- stem has no safe prefix, leave the check to full normalization.
+          AND (cardinality(prefixes)<cardinality(stems) OR EXISTS (
+              SELECT FROM unnest(prefixes) p WHERE e.indexed_terms @@ p OFFSET 1))
+        ORDER BY ts_rank_cd(e.indexed_terms,prefix_query) DESC,e.chunk_id LIMIT 40
+    ), normalized AS (
+        SELECT p.chunk_id,p.page_id,
+            (SELECT count(*) FROM unnest(tsvector_to_array(
+                to_tsvector(stem_config,p.title || ' ' || p.excerpt))) w
+             WHERE w=ANY(stems)) AS overlap_count
+        FROM stem_pool p
     ), evidence AS (
         SELECT * FROM candidates WHERE lex IS NOT NULL OR distance IS NOT NULL
+        UNION ALL
+        SELECT chunk_id,page_id,NULL::jsonb,0,0,false,overlap_count,NULL::float8
+        FROM normalized WHERE overlap_count >= greatest(2,ceil(cardinality(stems)*0.4))
     ), ranks AS (
         SELECT c.*, row_number() OVER (ORDER BY lex DESC NULLS LAST,chunk_id,fact->>'text') AS lr,
                row_number() OVER (ORDER BY distance,chunk_id,fact->>'text') AS vr
@@ -373,7 +450,16 @@ BEGIN
         ORDER BY score DESC,chunk_id,fact->>'text' LIMIT pool
     ), shortlist AS MATERIALIZED (
         SELECT f.*,c.path,c.title,c.anchor,c.context,
-               coalesce(f.fact->>'text',c.excerpt) AS excerpt,d.parsed->>'type' AS kind
+               coalesce(f.fact->>'text',c.excerpt) AS excerpt,d.parsed->>'type' AS kind,
+               -- Look only at the bounded finalists. A title alone cannot
+               -- establish that a dated claim is about the requested subject.
+               CASE WHEN prefer_current AND f.lex IS NOT NULL AND subject_query IS NOT NULL
+                         AND d.parsed->'facts'->0 IS NOT NULL THEN (
+                   SELECT CASE WHEN count(*)=1 THEN (jsonb_agg(item)->0) END
+                   FROM jsonb_array_elements(d.parsed->'facts') item
+                   WHERE item->>'anchor'=c.anchor AND strpos(c.excerpt,item->>'text')>0
+                     AND to_tsvector('simple',item->>'text') @@ subject_query
+               ) END AS claim
         FROM finalist f JOIN brain_index.chunks c ON c.generation=active.id AND c.chunk_id=f.chunk_id
         JOIN brain_index.documents d ON d.path=c.path
     ), diverse AS (
@@ -383,20 +469,30 @@ BEGIN
                                       ORDER BY score DESC,chunk_id,excerpt) AS copy_no,
                max(hits) OVER () AS best_hits, max(score) OVER () AS best_score
         FROM shortlist s
+    ), adjusted AS (
+        -- Prefer a current claim only over a subject match of the same kind
+        -- and scope whose validity ends precisely when the current one starts.
+        SELECT s.*, CASE WHEN claim->>'start'<=today_utc
+                         AND (claim->>'end' IS NULL OR claim->>'end'>today_utc)
+            THEN greatest(score, (SELECT max(old.score) FROM shortlist old
+                    WHERE old.context=s.context AND old.claim->>'kind'=s.claim->>'kind'
+                      AND old.claim->>'end'=s.claim->>'start') + 1e-10)
+            ELSE score END AS final_score
+        FROM diverse s
     ), winners AS (
-        SELECT * FROM diverse
+        SELECT * FROM adjusted
         WHERE NOT rerank OR NOT grouped OR
           (copy_no=1 AND (exact OR vr<=2 OR best_hits<2 OR hits>=greatest(1,best_hits-2)
                           OR score>=0.62*best_score))
-        ORDER BY score DESC,chunk_id,excerpt LIMIT p_limit
+        ORDER BY final_score DESC,chunk_id,excerpt LIMIT p_limit
     )
     SELECT jsonb_build_object('wiki_sha',active.wiki_sha,
         'relaxed',(SELECT relaxed FROM strategy),
         'metadata_ready',active.chunker='okf-heading-v4-1100',
         'results',coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
             'path',path,'title',title,'anchor',anchor,'excerpt',excerpt,'context',context,
-            'type',kind,'wiki_sha',active.wiki_sha,'score',score,'fact',fact-'text'-'anchor'
-        )) ORDER BY score DESC,chunk_id,excerpt),'[]'::jsonb)) INTO answer FROM winners;
+            'type',kind,'wiki_sha',active.wiki_sha,'score',final_score,'fact',fact-'text'-'anchor'
+        )) ORDER BY final_score DESC,chunk_id,excerpt),'[]'::jsonb)) INTO answer FROM winners;
     RETURN answer;
 END
 $recall$;

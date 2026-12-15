@@ -105,3 +105,22 @@ BEGIN
     ASSERT brain_context('wiki/c.md',repeat('a',40),'policy',10)->'related'='[]'::jsonb;
 END
 $topics$;
+
+-- One ambiguous translated term must not displace a better vector.
+INSERT INTO documents VALUES
+ ('wiki/tower.md','i1','{"id":"tower","title":"Antenna","type":"concept"}'),
+ ('wiki/shelf.md','i2','{"id":"shelf","title":"Storage","type":"concept"}');
+INSERT INTO vectors VALUES ('e5','far',array_fill(-1.0,ARRAY[384])::vector);
+INSERT INTO chunks(generation,chunk_id,page_id,path,anchor,title,excerpt,context,profile,content_hash)
+VALUES ('g','tower','tower','wiki/tower.md','station','Antenna','Spare antenna at the station','polar','e5','h'),
+       ('g','shelf','shelf','wiki/shelf.md','archive','Storage','Cold storage for samples','polar','e5','far');
+DO $ambiguous$
+DECLARE v text := array_fill(1.0,ARRAY[384])::vector::text;
+BEGIN
+    ASSERT brain_recall('¿Dónde se guarda la antena de repuesto?',v,5,'polar','policy','e5','{}')
+      #>>'{results,0,path}'='wiki/tower.md';
+    -- A short keyword still benefits from the existing cross-language alias.
+    ASSERT brain_recall('guarda',v,5,'polar','policy','e5','{}')
+      #>>'{results,0,path}'='wiki/shelf.md';
+END
+$ambiguous$;

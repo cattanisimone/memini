@@ -957,6 +957,9 @@ def check_architecture_map(page, views):
             drawer.get_by_role("region", name="Related operations").locator(f'[data-arg="{key}"]').click()
         expect(drawer).to_contain_text(text)
         expect(drawer.locator(f'a[href="{url}"]')).to_be_visible()
+        if key == "rank":
+            for detail in ("word stems on up to 40 passages", "cannot override E5", "current interval"):
+                expect(drawer).to_contain_text(detail)
         if key == "benchmark":
             expect(drawer).to_contain_text("80.0%")
             expect(drawer).to_contain_text("Offline E5")

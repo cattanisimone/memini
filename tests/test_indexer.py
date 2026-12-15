@@ -255,6 +255,11 @@ class IndexDatabaseTest(unittest.TestCase):
         for lang in quality["LANGUAGES"]:
             self.assertEqual(report["groups"]["hybrid"][lang]["n"], 25)
             self.assertGreaterEqual(report["groups"]["hybrid"][lang]["five"], 20)
+        # Top-five recall alone concealed three losses at rank one.
+        self.assertGreaterEqual(report["groups"]["hybrid"]["all"]["first"], 93)
+        self.assertGreaterEqual(report["groups"]["hybrid"]["all"]["five"], 99)
+        self.assertGreaterEqual(report["groups"]["lexical"]["en"]["first"], 22)
+        self.assertEqual(report["regressed"], 0)
         print("Aurora retrieval", json.dumps(report["groups"], sort_keys=True))
 
     def test_typed_links_survive_indexing_in_both_directions(self):
@@ -277,6 +282,83 @@ class IndexDatabaseTest(unittest.TestCase):
 
     def test_recall_and_context_policy_contract(self):
         self.db.execute((Path(__file__).parent / "recall.sql").read_text(encoding="utf-8"))
+
+    def recall(self, query, filters=None, *, hybrid=False, context=None, limit=5):
+        vector = vector_text([1.0] + [0.0]*383) if hybrid else None
+        return self.db.execute("SELECT public.brain_recall(%s,%s,%s,%s,%s,%s,%s::jsonb)",
+                               (query, vector, limit, context, EMPTY_HASH,
+                                self.encoder.profile if hybrid else None,
+                                json.dumps(filters or {}))).fetchone()[0]
+
+    def test_natural_questions_recover_without_widening_negative_controls(self):
+        fixtures = Path(__file__).parent / "fixtures"
+        cases = json.loads((fixtures / "bilingual_search.json").read_text(encoding="utf-8"))
+        suite = json.loads((fixtures / "lexical_questions.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(suite["questions"]), {case["id"] for case in cases})
+        self.assertEqual((len(cases), len(suite["negative"])), (30, 12))
+        pages = {f"wiki/{case['id']}.md": f"# {case['title']}\n{case['body']}" for case in cases}
+        revision = reconcile(self.db, Wiki(pages), self.encoder)["wiki_sha"]
+        hits = set()
+        for pid, query in suite["questions"].items():
+            data = self.recall(query)
+            paths = [r["path"] for r in data["results"]]
+            self.assertEqual([r[1] for r in self.search(query, limit=5)], paths, query)
+            self.assertEqual(data["wiki_sha"], revision)
+            if paths and paths[0] == f"wiki/{pid}.md":
+                hits.add(pid)
+        self.assertTrue({"orchard", "library", "gallery", "laundry", "archive"} <= hits)
+        self.assertGreaterEqual(len(hits), 27, set(suite["questions"]) - hits)
+        for query in suite["negative"]:
+            self.assertEqual(self.recall(query)["results"], [], query)
+            self.assertEqual(self.search(query), [], query)
+
+    def test_stemming_honors_scope_precision_and_existing_matches(self):
+        query = "Where can I extend the loan of a book?"
+        book = "A library member may renew borrowed books before their loan expires."
+        docs = {"wiki/loan.md": "---\nid: loans\ncontext: work\ntype: concept\n---\n# Library\n" + book}
+        reconcile(self.db, Wiki(docs), self.encoder)
+        result = self.recall(query, context="work")
+        self.assertTrue(result["relaxed"])
+        self.assertEqual([r["path"] for r in result["results"]], ["wiki/loan.md"])
+        self.assertEqual(self.search(query, context="work")[0][0], "loans")
+        self.assertFalse(self.search(query, context="other"))
+        self.assertFalse(self.recall(query, context="other")["results"])
+        for filters in [{"project":"another"}, {"type":"todo"}, {"valid_at":"2026-03-01"}, {"kind":"decision"}]:
+            self.assertFalse(self.recall(query, filters)["results"])
+        for precise in [f'"{query}"', query + " 42", query + " AND shelf"]:
+            self.assertFalse(self.recall(precise)["results"])
+            self.assertFalse(self.search(precise))
+        docs["wiki/other.md"] = "# Desk\nExtend the loan of a book with your membership card."
+        reconcile(self.db, Wiki(docs), self.encoder)
+        self.assertEqual([r["path"] for r in self.recall(query)["results"]], ["wiki/other.md"])
+
+    def test_current_claim_precedes_expired_match_without_hiding_history(self):
+        def entry(title, interval, claim, ctx="work", kind="decision"):
+            return (f"---\ncontext: {ctx}\n---\n# {title}\n- [{kind}] @valid[{interval}) {claim} [^field]\n\n"
+                    "[^field]: <https://example.invalid/radio>")
+        old = entry("Aurora radio schedule", "2020-01-01,2021-03-01", "Aurora radio schedule starts at sunset")
+        def compare(start="2021-03-01", ctx="work", kind="decision", claim="Radio schedule for Aurora starts at dawn"):
+            new = entry("Updated field instructions", start + ",", claim, ctx, kind)
+            reconcile(self.db, Wiki({"wiki/old.md":old, "wiki/new.md":new}), self.encoder)
+        compare()
+        query = "Aurora radio schedule"
+        for hybrid in (False, True):
+            question = "What is the Aurora radio schedule?"
+            self.assertEqual(self.recall(question, hybrid=hybrid)["results"][0]["path"], "wiki/new.md")
+            rows = self.recall(query, hybrid=hybrid)["results"]
+            self.assertEqual([r["path"] for r in rows], ["wiki/new.md", "wiki/old.md"])
+            self.assertGreater(rows[0]["score"], rows[1]["score"])
+            self.assertEqual(self.recall(query, hybrid=hybrid, limit=1)["results"], rows[:1])
+        historical = self.recall("What was the Aurora radio schedule?")
+        self.assertEqual(historical["results"][0]["path"], "wiki/old.md")
+        for day, path in [("2021-02-28","wiki/old.md"), ("2021-03-01","wiki/new.md")]:
+            rows = self.recall(query, {"kind":"decision", "valid_at":day})["results"]
+            self.assertEqual([r["path"] for r in rows], [path])
+        self.assertEqual(self.recall(query, {"group_by":"passage"})["results"][0]["path"], "wiki/old.md")
+        for options in ({"ctx":"other"}, {"kind":"preference"}, {"start":"2021-03-02"},
+                        {"start":"2999-01-01"}, {"claim":"Dawn shift starts early"}):
+            compare(**options)
+            self.assertEqual(self.recall(query)["results"][0]["path"], "wiki/old.md", options)
 
     def test_question_recovery_and_navigation_on_thirty_titles(self):
         """Lexical regression for questions containing title terms. No translation assumed."""

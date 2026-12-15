@@ -37,3 +37,21 @@ python scripts/retrieval_quality.py \
 | `improved` and `regressed` | Paired rank changes relative to the baseline hybrid ranking |
 
 The latest 12 reports keep counters, revision, suite and ranker identifiers. Place the report next to the backlog file for [Monitoring → Quality](../docs/monitoring.md#cloud-and-quality). Compare runs with matching reference sets and check missing questions before interpreting a gain. A fixture score measures ranking on this corpus. Check the actual client, authorization, fallback and citations separately.
+
+### Question recovery
+
+[@svdepasquale's report](https://github.com/cattanisimone/memini/issues/1) reproduced the empty lexical result on a question about pruning apple trees. His [vault-engine measurements](https://github.com/cattanisimone/memini/issues/2) inspired the rank-one and change-of-answer checks. These are independent tests with fictional data. The [30 questions and 12 negative controls](../tests/fixtures/lexical_questions.json) are new translations and probes, distinct from the reporter's private evaluation set.
+
+Run `python -m pytest -q -rs tests/test_indexer.py -k 'natural_questions or stemming or current_claim or recall_and_context'` against a disposable PostgreSQL database with pgvector via `BRAIN_TEST_DATABASE_URL`. The focused checks use fixed vectors and do not call a model. A skipped database test provides no evidence.
+
+| Local evaluation | Before | After |
+| --- | ---: | ---: |
+| Expected page first for same-language questions, lexical | 17/30 | 27/30 |
+| Empty result on nearby questions with no answer | 12/12 | 12/12 |
+| Current decision ahead of its expired predecessor in the radio schedule case | No | Yes |
+
+Only a miss on both literal and relaxed terms triggers stemming. Existing project, type, context, navigation and forgetting boundaries apply. Prefixes narrow the pool and at most 40 passages receive full normalization. A candidate needs at least two distinct stems and 40% of the remaining query stems. The mountain clothing, invoice and podcast paraphrases still need semantic retrieval. A lone rare word admitted too many unrelated results in the exploratory checks.
+
+For changed answers we compare distinct pages with cited, contiguous effective intervals. The preference is bounded to grouped finalists that match the subject inside the claim. It cannot infer a missing date, fix contradictory evidence or identify every historical question. Explicit date filters remain authoritative.
+
+On the separate Aurora fixture, pinned multilingual E5 returned the target first for 93/100 questions, up from 90/100. Top-five hits remained 99/100. The previous losses concerned the beacon twice and the spare antenna once. A single translated concept could outweigh the vector result. The test now compares each query to the paired baseline as well as checking aggregate thresholds. These are development fixtures and do not estimate accuracy on a personal Wiki.

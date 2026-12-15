@@ -21,6 +21,8 @@ Back up the database and keep the last working gateway. Apply [schema.sql](../sr
 
 For typed links, upgrade the schema, Indexer and MCP gateway before enabling the updated Dreamer. The rebuild reads any existing `semantic_links` into the index. Check one observation and its survey in both directions with `context` at the same revision. A typed link includes `relation` with `links_to` on the observation and `linked_from` on the survey. Older readers can omit the type. The same `brain:read` scope applies and there is no new RPC or secret.
 
+For the question recovery update alone, use the same schema owner and a single transaction to reapply `src/secondbrain/sql/schema.sql`. Verify the existing grants and try the [same-language checks](../benchmarks/README.md#question-recovery) in a disposable database. An installation already using the current chunk format and typed links needs no re-embedding or new service for this update.
+
 ## Reference topology
 
 This example runs scheduled jobs on a Mac. GitHub stores the private repositories. Supabase serves MCP requests, the search index and the optional E5 query encoder. Queries can still use the last published generation while the Mac sleeps. New content waits for the workers. Additional collectors and their schedules illustrate a possible installation.
