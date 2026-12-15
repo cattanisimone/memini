@@ -351,7 +351,13 @@ def check_browser():
                 refs = [{"id": "src-test", "repo": "sample/raw", "path": "mcp/synthetic.json",
                          "rev": RAW, "anchor": "L2-L4", "family": "mcp",
                          "url": f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4"}]
+                refs.append({**refs[0], "id": "extra", "path": "mcp/indirect.json",
+                             "url": refs[0]["url"].replace("synthetic", "indirect")})
+                support = {"direct": ["src-test"], "groups": [["src-test"]], "premises": [], "unknown": [],
+                           "claims": [{"kind": "decision", "start": "2025-03-01", "end": None,
+                                       "citations": ["src-test"], "supersedes": "old"}]}
                 route.fulfill(json={"revision":args["revision"][0],"id":args["id"][0],
+                                    "support": support if args["id"][0] == "test-page" else None,
                                     "sources": refs if args["id"][0] == "test-page" else [], "body":"## Overview\n\nFull synthetic Wiki body.\n\n<img src=x>"})
                 return
             if url.path == "/api/page-preview":
@@ -429,6 +435,11 @@ def check_browser():
         link = drawer.get_by_role("link", name=re.compile("synthetic.json"))
         expect(link).to_have_attribute("href", f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4")
         expect(link).to_have_attribute("rel", "noopener noreferrer")
+        expect(link).to_contain_text("[^src-test] group 1")
+        expect(drawer.get_by_text("decision · 2025-03-01 onward · replaces #old · [^src-test]")).to_be_visible()
+        expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_have_count(0)
+        drawer.get_by_text("Other page references (1)").click()
+        expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_be_visible()
         assert "synthetic.json" not in page.evaluate("JSON.stringify(graph)")
         expect(page.locator('img[src*="invalid.example"]')).to_have_count(0)
         expect(style).to_have_value("relational")
@@ -855,6 +866,7 @@ def check_architecture_map(page, views):
 
     drawer = page.get_by_role("region", name="Component details")
     for key, phrase in [("dream", "validates typed links"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
+                        ("wiki", "groups directly cited passages"),
                         ("index", "mutual neighbors for placement"), ("mcp", "type and direction of a Wiki link")]:
         page.locator(f'.arch-node[data-arg="{key}"]').press("Enter")
         expect(drawer).to_contain_text(phrase)
