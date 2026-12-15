@@ -15,7 +15,7 @@ import tarfile
 from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
 
-from . import telemetry
+from . import dreamer_notes, telemetry
 from .dreamer_inputs import (
     collect_evidence, collect_requests, context_pages, evidence_units, raw_paths, scheduled_batch_size,
 )
@@ -102,18 +102,18 @@ def wiki_snapshot(wiki, sha, files, blobs):
 
 def run_once(raw, wiki, *, model=call_model, projects=None, dry_run=False, writers=(),
              batch_size=4, chunk_chars=5500, page_limit=6, body_limit=16000,
-             review_when_idle=True, validation_feedback=(), wiki_blobs=None, semantic=None):
+             review_when_idle=True, validation_feedback=(), wiki_blobs=None, review_path=None, semantic=None):
     with telemetry.run(dry_run=dry_run) as monitor, telemetry.span("dreamer.attempt"):
         result = _pass(raw, wiki, model=model, projects=projects, dry_run=dry_run, writers=writers,
                        batch_size=batch_size, chunk_chars=chunk_chars, page_limit=page_limit,
                        body_limit=body_limit, review_when_idle=review_when_idle,
-                       validation_feedback=validation_feedback, wiki_blobs=wiki_blobs, semantic=semantic)
+                       validation_feedback=validation_feedback, wiki_blobs=wiki_blobs, review_path=review_path, semantic=semantic)
         telemetry.annotate_summary(result, monitor)
         return result
 
 
 def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_chars, page_limit,
-          body_limit, review_when_idle, validation_feedback, wiki_blobs, semantic):
+          body_limit, review_when_idle, validation_feedback, wiki_blobs, review_path, semantic):
     if not ((batch_size is None or 1 <= batch_size <= 16) and 256 <= chunk_chars <= 16000
             and 2 <= page_limit <= 16 and 256 <= body_limit <= 24000):
         raise ValueError("invalid Dreamer batch or context bounds")
@@ -169,6 +169,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     forget_pass = forget != forget_before or bool(removed)
     rows = []
     consulted_projects = False
+    note_key, batches, reviewed = None, [], []
     if not forget_pass:
         with telemetry.span("dreamer.evidence"):
             rows = collect_evidence(raw, raw_sha, raw_files, state, entries, batch_size, chunk_chars)
@@ -178,11 +179,15 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 if semantic is not None and pages:
                     forget_hash = hashlib.sha256(wiki.read(FORGET, wiki_sha) if FORGET in wiki_files else b"").hexdigest()
                     candidate_lookup = lambda seeds: semantic.candidates(pages, wiki_files, forget_hash, rows, seeds)
+                if review_path and not rows and not validation_feedback:
+                    note_key = dreamer_notes.scope(raw, raw_sha, wiki, wiki_files, page_limit, body_limit, writers)
+                    batches = dreamer_notes.read(review_path, note_key)
                 wiki_rows, editable, sources = context_pages(
                     pages, wiki_sha, wiki, state, rows, page_limit, body_limit, blocked=bool(entries),
                     requested_paths=[item["path"] for item in validation_feedback
                                      if item["rule"] == "page_not_editable"],
-                    candidate_lookup=candidate_lookup)
+                    candidate_lookup=candidate_lookup,
+                    covered={page for batch in batches for page in batch["pages"]})
                 sources.update((row["source"]["id"], row["source"]) for row in rows)
         if rows or wiki_rows:
             payload = {"raw_commit": raw_sha, "wiki_commit": wiki_sha,
@@ -197,6 +202,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 result, consulted_projects = model_actions(model, payload, projects, sources, entries)
             with telemetry.span("dreamer.validate"):
                 apply_actions(result, pages, editable, sources, entries, links["paths"])
+                if note_key and not result["actions"] and not consulted_projects:
+                    reviewed = wiki_rows
                 erased_again = expand_forget(entries, pages)
                 if erased_again:
                     raise ValueError("model proposed content covered by an active forget request")
@@ -220,6 +227,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
             pin_inputs(raw, raw_sha, raw_files, writers)
             summary["wiki_sha"] = wiki.commit(
                 wiki_sha, changes, f"Dreamer: {summary['mode']} from raw {raw_sha[:12]}")
+    if review_path and not dry_run and (note_key or forget_pass or rows):
+        dreamer_notes.save(review_path, note_key, batches, reviewed)
     return summary
 
 
@@ -282,7 +291,7 @@ def local_lock():
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (folder / "dreamer.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
+        yield folder / "dreamer-notes.json"
 
 
 def open_project_scope():
@@ -308,10 +317,11 @@ def main(argv=None):
     writers = [w.strip() for w in os.getenv("BRAIN_FORGET_WRITERS", "").split(",") if w.strip()]
     semantic = SemanticCandidates.from_env()
     try:
-        with local_lock():
+        with local_lock() as review_path:
             wiki_cache = {}
             result = run_pending(raw, wiki, dry_run=args.dry_run, retries=args.retries,
                                  project_scope=open_project_scope, writers=writers, semantic=semantic,
+                                 review_path=review_path,
                                  wiki_cache=wiki_cache,
                                  batch_size=args.batch_size, page_limit=args.page_limit,
                                  body_limit=args.body_limit, chunk_chars=args.chunk_chars)
