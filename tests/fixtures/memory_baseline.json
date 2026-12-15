@@ -1,12 +1,12 @@
 {
   "checks": {
     "atlas": {
-      "internal-edges": false,
-      "pages-only": false,
+      "internal-edges": true,
+      "pages-only": true,
       "shared-source-isolated": true,
-      "stable-cites": false,
+      "stable-cites": true,
       "stable-links": true,
-      "stable-relevance": false,
+      "stable-relevance": true,
       "stable-uniform": true,
       "wiki-link": true
     },
@@ -146,6 +146,6 @@
     "rotation.pages_read": 12,
     "rotation.unique_pages": 6
   },
-  "revision": "4a63017e415c8455d8636c0d24e5e19cc8074d90",
+  "revision": "aef533a9a41e237b639dcc2c39e704beea3500c6",
   "suite": "e077219a47337819b3c4568d3e13d235430124b9d4e901555ee760f80cd7e11f"
 }

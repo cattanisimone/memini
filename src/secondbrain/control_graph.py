@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import posixpath
 import re
 import subprocess
 from collections import Counter
@@ -64,6 +63,32 @@ def source_kind(path):
     return "other"
 
 
+def external_sources(meta, repo, raw_repo):
+    """Only pins in this visible Wiki revision, with no external reads."""
+    sources = meta.get("sources") or []
+    result = []
+    seen = set()
+    for source in sources if isinstance(sources, list) else [sources]:
+        pin = citation_ref(source)
+        if not pin or pin in seen:
+            continue
+        slug, sha, path, anchor = pin
+        if slug == repo:
+            continue
+        if slug == raw_repo:
+            family = source_kind(path)
+        elif str(source.get("id", "")).startswith("project-"):
+            family = "project"
+        else:
+            continue
+        seen.add(pin)
+        url = f"https://github.com/{slug}/blob/{sha}/{quote(path)}"
+        result.append({"id": str(source.get("id", "")), "family": family, "repo": slug,
+                       "path": path, "rev": sha, "anchor": anchor,
+                       "url": url + ("#" + anchor if anchor else "")})
+    return result
+
+
 def build_graph(repo, raw_repo, revision, files, read, changes=None):
     changes = changes or {}
     ledger = Forget.parse(read(LEDGER_PATH) if LEDGER_PATH in files else None)
@@ -79,6 +104,12 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None):
             meta['sources'] = [meta['sources']]
         page["id"] = page_id(path, meta)
         page["sources"] = sorted(set(page["sources"]) | references(meta))
+        # Legacy pins may omit the separate path field. Resolve it for
+        # withdrawal checks before selecting visible pages and their dependants.
+        for source in meta.get("sources") or ():
+            pin = citation_ref(source)
+            if pin and pin[0] == raw_repo:
+                page["sources"].extend(raw_path_aliases(pin[2]))
         pages[path], metadata[path], bodies[path] = page, meta, body
     visible = visible_pages(pages, ledger)
     path_by_id = {page["id"]: path for path, page in visible.items()}
@@ -173,36 +204,13 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None):
             pin = citation_ref(source)
             if not pin:
                 continue
-            slug, sha, source_path, anchor = pin
-            if slug == repo:
-                destination = resolve(source_path)
+            if pin[0] == repo:
+                destination = resolve(pin[2])
                 if destination:
                     add(key, destination, "cites")
-                continue
-            raw = slug == raw_repo
-            if not raw and not str(source.get("id", "")).startswith("project-"):
-                continue
-            blocked = ledger.evidence | ledger.paths | ledger.pages
-            if (source_path in blocked or references({"sources": [source]}) & blocked):
-                continue
-            ref = f"{slug}@{sha}:{source_path}#{anchor}"
-            source_id = node_id("source:" + ref)
-            family = source_kind(source_path) if raw else "project"
-            origins = {"chatgpt": "ChatGPT export", "claude": "Claude export",
-                       "mcp": "MCP capture", "project": "Project repository",
-                       "supermemory": "Supermemory import", "other": "Raw store"}
-            url = f"https://github.com/{slug}/blob/{sha}/{quote(source_path)}"
-            if anchor:
-                url += "#" + anchor
-            nodes[source_id] = {"id": source_id, "kind": "ev" if raw else "file",
-                                "title": posixpath.basename(source_path), "src": family,
-                                "path": source_path, "repo": slug, "rev": sha, "anchor": anchor,
-                                "age": None, "when": "Unknown", "eid": source.get("id", ""),
-                                "doc": source_path, "origin": origins[family], "url": url}
-            add(key, source_id, "cites")
     counts = Counter(a for a, _, relation in edges if relation == "cites")
     all_nodes = sorted(nodes.values(), key=lambda n: (
-        n["kind"] not in {"page", "hub"}, -counts[n["id"]], n["title"].casefold(), n["id"]))
+        -counts[n["id"]], n["title"].casefold(), n["id"]))
     return {"revision": revision, "nodes": all_nodes, "edges": sorted(edges), "policy": ledger.hash,
             "classification_coverage": {**coverage, "without_tags": coverage["eligible"] - coverage["tagged"],
                                         "dimensions": dict(sorted(dimensions.items()))}}
@@ -335,12 +343,13 @@ class WikiReader:
             raise ValueError("Page unavailable")
         content = self.checkout.read(node["path"], revision)
         if full:
-            _, body = markdown(content)
+            meta, body = markdown(content)
+            sources = external_sources(meta, self.checkout.repo, self.raw_repo)
             body = re.sub(r"<!--[\s\S]*?-->", "", body).strip()
         else:
             excerpt = page_excerpt(content)
         if self.verified_head() != revision or self.checkout.head() != revision:
             raise ValueError("Wiki revision changed while reading page")
         if full:
-            return {"revision": revision, "id": identifier, "body": body}
+            return {"revision": revision, "id": identifier, "body": body, "sources": sources}
         return {"revision": revision, "id": identifier, "excerpt": excerpt}

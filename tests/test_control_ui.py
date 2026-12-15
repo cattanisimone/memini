@@ -41,9 +41,8 @@ def test_graph_resolves_typed_edges_and_filters_forgotten_sources():
     assert by_path["wiki/target.md"]["age"] is None
     get_id = lambda path: by_path[path]["id"]
     first, target = get_id("wiki/first.md"), get_id("wiki/target.md")
-    evidence = get_id("mcp/a/b/capture.json")
-    assert set(result["edges"]) == {(first, target, "links"), (first, target, "depends_on"),
-                                     (target, evidence, "cites")}
+    assert "mcp/a/b/capture.json" not in str(result)
+    assert set(result["edges"]) == {(first, target, "links"), (first, target, "depends_on")}
 
     documents[".brain/forget.json"] = b'{"version":1,"entries":[{"id":"f","evidence_ids":["src-capture"]}]}'
     result = build_graph(WIKI, RAW, SHA, documents, documents.__getitem__)
@@ -541,3 +540,64 @@ def test_retrieval_reports_are_sanitized_and_reconciled(tmp_path):
     assert retrieval_reports(path) == []
     path.write_text("invalid")
     assert retrieval_reports(path) == []
+
+
+def atlas_reader(sources, ledger=None):
+    from secondbrain.dreamer_policy import render
+    docs = {"wiki/a.md": render({"id": "a", "sources": sources}, "# A\n\nExample.[^a]"),
+            "wiki/b.md": render({"id": "b"}, "# B")}
+    if ledger:
+        docs[".brain/forget.json"] = json.dumps({"version": 1, "entries": [{"id": "f", **ledger}]}).encode()
+
+    class Store:
+        repo = WIKI
+        sha = SHA
+
+        def head(self): return self.sha
+        def files(self, _): return {path: str(i + 2) * 40 for i, path in enumerate(docs)}
+        def last_changes(self, *_): return {}
+        def read_blobs(self, ids):
+            return {blob: docs[path] for path, blob in self.files(SHA).items() if blob in ids}
+        def read(self, path, revision):
+            assert path == "wiki/a.md" and revision == SHA
+            return docs[path]
+
+    store = Store()
+    return WikiReader(store, RAW, store.head)
+
+
+PIN = f"https://github.com/{RAW}/blob/{'2' * 40}/mcp/a/b/capture.json#L2-L4"
+EXTERNAL = [{"id": "a", "resource": PIN},
+            {"id": "project-doc", "resource": PIN.replace(RAW, "sample/project")}]
+
+
+def test_atlas_external_citations_do_not_change_any_graph_field():
+    wiki = [{"id": "b", "resource": f"https://github.com/{WIKI}/blob/{SHA}/wiki/b.md"}]
+    plain = atlas_reader(wiki).graph()
+    assert [kind for _, _, kind in plain["edges"]] == ["cites"]
+    assert plain == atlas_reader(wiki + EXTERNAL).graph()
+
+
+def test_atlas_inspector_pins_only_valid_external_revisions():
+    invalid = [PIN.replace("2" * 40, "main"), PIN.replace("github.com", "example.org"),
+               PIN.replace(RAW, "elsewhere/unknown"), PIN.replace("capture.json", "%2E%2E/file"),
+               PIN + "-oops", PIN.replace("json#", "json?download#")]
+    reader = atlas_reader(EXTERNAL + EXTERNAL + [{"id": "bad", "resource": p} for p in invalid])
+    page = next(n for n in reader.graph()["nodes"] if n["pid"] == "a")
+    assert "sources" not in reader.page_preview(SHA, page["id"])
+    body = reader.page_preview(SHA, page["id"], full=True)
+    assert [s["url"] for s in body["sources"]] == [s["resource"] for s in EXTERNAL]
+    assert [s["id"] for s in body["sources"]] == ["a", "project-doc"]
+    with pytest.raises(ValueError):
+        reader.page_preview("3" * 40, page["id"], full=True)
+    reader.checkout.sha = "3" * 40
+    with pytest.raises(ValueError):
+        reader.page_preview(SHA, page["id"], full=True)
+
+
+@pytest.mark.parametrize("target", ["a", "mcp/a/b/capture.json", PIN])
+def test_atlas_inspector_rejects_withdrawn_evidence(target):
+    page = next(n for n in atlas_reader(EXTERNAL).graph()["nodes"] if n["pid"] == "a")
+    reader = atlas_reader(EXTERNAL, {"evidence_ids": [target]})
+    with pytest.raises(ValueError, match="unavailable"):
+        reader.page_preview(SHA, page["id"], full=True)
