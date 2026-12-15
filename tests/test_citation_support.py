@@ -90,3 +90,12 @@ def test_repeated_pin_keeps_both_labels_without_duplicate_link():
     pin, = data["sources"]
     assert pin["keys"] == ["a", "b"]
     assert data["support"]["groups"] == [["a", "b"]]
+
+
+def test_missing_origin_keeps_a_valid_pin_but_no_vote():
+    pin = {"id": "missing", "resource": PIN}
+    support = inspect([pin], "- [decision] @valid[2025-03-01,) Wait.[^missing][^bad]\n"
+                      f"[^missing]: <{PIN}>")["support"]
+    assert support["unknown"] == ["missing", "bad"]
+    assert support["unresolved"] == ["bad"]
+    assert support["groups"] == []

@@ -52,12 +52,26 @@ Each `claim_id` is a body line selector such as `L7` scoped to that returned
 page ID. Reuse it only with that revision. If `truncated` is true, use fetch
 to inspect the complete body and count lines starting at one after the
 frontmatter. Use `explain({id, claim_id, include_history: true})` to see
-one explicit predecessor on this page. A missing or ambiguous predecessor
-returns null. This does not read previous commits.
+one explicit predecessor on this page. A unique dated claim in the named
+section must have a strictly earlier start and must not point back to the
+current section. An unusable pointer yields `previous: null` and leaves
+the citation intact. No previous commit is read.
+
+Use `explain({id, valid_at: "2025-02-01"})` for an effective day. The
+filter runs before the 24-claim limit. The start is inclusive and the end
+exclusive. Open intervals stay open even when a newer line links back.
+Overlaps remain visible. A known inactive `claim_id` returns an empty list.
+An unknown selector returns a lookup error. The optional predecessor can
+refer to an earlier line outside the selected day. Omit `valid_at` to see
+the timeline on clients with older schemas. No extra reads or setup apply.
 
 For each line, `direct_refs` lists matching external GitHub pins and
 `premises` lists pinned Wiki references. The stored definition and source
-key must agree. Check `unresolved` before using the evidence. A cited line
+key must agree. Missing, continued or duplicate definitions only affect
+their own key. External evidence requires the configured Raw repository
+or an explicit `project-` key. Check `unresolved` before using the evidence.
+The Inspector distinguishes a usable pin of unknown origin from an
+unresolved citation. Ambiguous links stay under other page references. A cited line
 does not prove truth, independence or external accessibility. A client
 with a cached tool list can still fetch the pinned page and check citations
 manually. No new OAuth grant is required.

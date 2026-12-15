@@ -1,16 +1,18 @@
 """Ephemeral support for one policy-filtered Wiki page. No repository reads."""
 import re
 from collections import defaultdict
+from urllib.parse import unquote
 
-from .dreamer_publish import FOOTNOTE
+from .dreamer_publish import FOOTNOTE, dated_fact
 from .wiki_index import CODE, FENCE, sections
 
 
 def _references(body):
     """Exclude definitions, comments and examples from the direct citation set."""
-    direct, definitions = {}, defaultdict(set)
+    direct, definitions = {}, {}
     fence = ""
-    for line in body.splitlines():
+    lines = body.splitlines()
+    for i, line in enumerate(lines):
         marker = FENCE.match(line)
         if marker:
             mark, rest = marker.groups()
@@ -21,12 +23,35 @@ def _references(body):
             continue
         if fence or line.startswith(("    ", "\t")):
             continue
-        definition = re.fullmatch(r" {0,3}\[\^([\w.:-]+)\]:\s*(.*)", line)
+        definition = re.fullmatch(r" {0,3}\[\^([a-zA-Z0-9._:-]+)\]:\s*(.*)", line)
         if definition:
-            definitions[definition[1]].add(definition[2].strip().removeprefix("<").removesuffix(">"))
+            key, target = definition.groups()
+            continued = i + 1 < len(lines) and lines[i + 1].startswith(("    ", "\t"))
+            definitions[key] = None if key in definitions or continued else target.strip()
             continue
         direct.update(dict.fromkeys(FOOTNOTE.findall(CODE.sub("", line))))
     return list(direct), definitions
+
+
+def _support_pin(item, parse_pin):
+    """Match explain's exact Git URL syntax without changing withdrawal lookups."""
+    pin = parse_pin(item)
+    if not pin:
+        return None
+    resource = item["resource"]
+    if (len(resource) > 2048 or not resource.startswith(f"https://github.com/{pin[0]}/blob/")
+            or resource.partition("#")[0].endswith("/") or resource.endswith("#")
+            or not pin[3].isascii() or re.search(r"\s|\?|%(?![0-9a-fA-F]{2})", resource)):
+        return None
+    try:
+        unquote(resource, errors="strict")
+    except UnicodeDecodeError:
+        return None
+    if "-L" in pin[3]:
+        start, end = pin[3][1:].split("-L")
+        if (len(start), start) > (len(end), end):
+            return None
+    return pin
 
 
 def _tokens(item, conversations):
@@ -62,27 +87,64 @@ def _tokens(item, conversations):
 
 def page_support(body, sources, repo, raw_repo, parse_pin):
     """Separate page-wide dependencies from directly cited passages and dated claims."""
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+    # Keep line boundaries so comments never join tokens across Markdown lines.
+    body = re.sub(r"<!--.*?(?:-->|\Z)", lambda m: re.sub(r"[^\n]+", " ", m[0]), body, flags=re.DOTALL)
     direct, definitions = _references(body)
-    items = defaultdict(list)
+    facts, claims = [], []
+    sections(body, facts=facts)
+    required = set()
+    for fact in facts:
+        prose = dated_fact(CODE.sub("", fact["text"]))
+        if prose is None:
+            continue
+        keys = list(dict.fromkeys(prose["citations"]))
+        required.update(keys)
+        claims.append({**{k: v for k, v in fact.items() if k != "text"}, "citations": keys})
+
+    # Resolve one unambiguous earlier line. Keep the claim and its sources
+    # even when the declared history is unusable.
+    by_anchor = defaultdict(list)
+    for claim in claims:
+        by_anchor[claim["anchor"]].append((claim["start"], claim["supersedes"]))
+    for claim in claims:
+        prior = claim["supersedes"]
+        if not prior:
+            continue
+        targets = by_anchor[prior]
+        if (len(targets) != 1 or targets[0][0] >= claim["start"]
+                or targets[0][1] == claim["anchor"]):
+            claim.update(supersedes=None, history_unresolved=True)
+
+    items = {}
     for source in sources if isinstance(sources, list) else [sources]:
         if isinstance(source, dict) and isinstance(source.get("id"), str):
-            if source not in items[source["id"]]:
-                items[source["id"]].append(source)
+            key = source["id"]
+            items[key] = None if key in items else source
 
-    raw, premises, unknown = {}, [], set()
+    raw, premises, projects, unresolved = {}, [], [], set()
     for key in direct:
-        item = items[key][0] if len(items[key]) == 1 else None
-        pin = parse_pin(item)
-        if not pin or (definitions[key] and definitions[key] != {item["resource"]}):
-            unknown.add(key)
-        elif pin[0] == repo and pin[2].startswith("wiki/"):
-            premises.append(key)
+        item = items.get(key)
+        pin = _support_pin(item, parse_pin)
+        # Ordinary legacy prose can carry metadata-only references. Dated
+        # statements always need one unambiguous inline definition as well.
+        if not pin or ((key in required or key in definitions) and
+                       definitions.get(key) not in (item["resource"], f'<{item["resource"]}>')):
+            unresolved.add(key)
+        elif pin[0] == repo:
+            if (pin[2].startswith("wiki/") and pin[2].endswith(".md")
+                    and not any(part.startswith(".") for part in pin[2].split("/"))):
+                premises.append(key)
+            else:
+                unresolved.add(key)
         elif pin[0] == raw_repo:
             raw[key] = item
+        elif key.startswith("project-"):
+            projects.append(key)
         else:
-            unknown.add(key)
+            unresolved.add(key)
 
+    # A valid pin can have an unknown episode. Keep these questions separate.
+    unknown = set(unresolved)
     # A parent must be an unambiguous original among the cited passages.
     conversations = set()
     for item in raw.values():
@@ -112,14 +174,6 @@ def page_support(body, sources, repo, raw_repo, parse_pin):
     for key in parent:
         groups[root(key)].append(key)
 
-    facts = []
-    _, parts = sections(body, facts=facts)
-    anchors = {p["anchor"] for p in parts}
-    claims = []
-    for fact in facts:
-        if fact["supersedes"] and fact["supersedes"] not in anchors - {fact["anchor"]}:
-            continue
-        if all(key in direct and definitions[key] for key in fact["citations"]):
-            claims.append({k: v for k, v in fact.items() if k != "text"})
     return {"direct": direct, "claims": claims, "groups": list(groups.values()),
-            "unknown": [key for key in direct if key in unknown], "premises": premises}
+            "unknown": [key for key in direct if key in unknown], "premises": premises,
+            "unresolved": [key for key in direct if key in unresolved], "projects": projects}

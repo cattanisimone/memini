@@ -1,0 +1,570 @@
+{
+  "pins": {
+    "raw": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/mcp/example/capture.json#L2-L4",
+    "project": "https://github.com/example/project/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/src/sample.py#L4",
+    "wiki": "https://github.com/owner/wiki/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/wiki/parent.md",
+    "escaped-space": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a%20b.json#L1-L2",
+    "literal-space": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a b.json",
+    "descending-lines": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a.json#L12-L9",
+    "numeric-line-order": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a.json#L9-L12",
+    "empty-fragment": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a.json#",
+    "empty-query": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a.json?",
+    "trailing-slash": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a.json/",
+    "bad-escape": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/%zz.json",
+    "invalid-utf-8": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/%FF.json",
+    "escaped-traversal": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/%2e%2e/a.json",
+    "anchor-without-lines": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a.json#section",
+    "valid-unicode": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/caff%C3%A8.json",
+    "directory": "https://github.com/owner/raw/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/folder/a.json/#L1"
+  },
+  "cases": [
+    {
+      "name": "ordinary",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "duplicate",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>\n[^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "unrelated duplicate",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>\n[^z]: <{wiki}>\n[^z]: <{project}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "missing definition",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "indent two",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n  [^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "project",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^project-x]\n[^project-x]: <{project}>",
+      "sources": [
+        [
+          "project-x",
+          "project"
+        ]
+      ],
+      "expected": {
+        "project-x": "external"
+      }
+    },
+    {
+      "name": "wiki premise",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: {wiki}",
+      "sources": [
+        [
+          "s",
+          "wiki"
+        ]
+      ],
+      "expected": {
+        "s": "premise"
+      }
+    },
+    {
+      "name": "duplicate source ID",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ],
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "conflicting targets",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>\n[^s]: {wiki}",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "definition mismatch",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{wiki}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "continuation",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>\n    second line",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "independent continuation",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>\n[^z]: <{project}>\n    second line",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "dangling angle bracket",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "empty repeated key",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>\n[^s]:",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "mixed validity",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s] [^s] [^p] [^z]\n[^s]: <{raw}>\n[^p]: {wiki}\n[^z]: <{raw}>\n[^z]: <{wiki}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ],
+        [
+          "p",
+          "wiki"
+        ],
+        [
+          "z",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external",
+        "p": "premise",
+        "z": "unresolved"
+      }
+    },
+    {
+      "name": "inline example",
+      "body": "- [preference] @valid[2025-03-01,) Wait. `[^fake]` [^s]\n[^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "only example",
+      "body": "- [decision] @valid[2025-03-01,) Wait. `[^s]`\n[^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": null
+    },
+    {
+      "name": "fenced definition",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n~~~\n[^s]: <{raw}>\n~~~",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "commented definition",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n<!--\n[^s]: <{raw}>\n-->",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "unclosed comment",
+      "body": "<!--\n- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": null
+    },
+    {
+      "name": "closing marker",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>\n<!-- dreamer:end -->",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "unknown repository",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{project}>",
+      "sources": [
+        [
+          "s",
+          "project"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "missing metadata",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{raw}>",
+      "sources": [],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "unicode boundary",
+      "body": "- [decision] @valid[2025-03-01,) Wait. {trees}[^s]\n[^s]: <{raw}>",
+      "sources": [
+        [
+          "s",
+          "raw"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "escaped space",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{escaped-space}>",
+      "sources": [
+        [
+          "s",
+          "escaped-space"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "literal space",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{literal-space}>",
+      "sources": [
+        [
+          "s",
+          "literal-space"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "descending lines",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{descending-lines}>",
+      "sources": [
+        [
+          "s",
+          "descending-lines"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "numeric line order",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{numeric-line-order}>",
+      "sources": [
+        [
+          "s",
+          "numeric-line-order"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "empty fragment",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{empty-fragment}>",
+      "sources": [
+        [
+          "s",
+          "empty-fragment"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "empty query",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{empty-query}>",
+      "sources": [
+        [
+          "s",
+          "empty-query"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "trailing slash",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{trailing-slash}>",
+      "sources": [
+        [
+          "s",
+          "trailing-slash"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "bad escape",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{bad-escape}>",
+      "sources": [
+        [
+          "s",
+          "bad-escape"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "invalid UTF-8",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{invalid-utf-8}>",
+      "sources": [
+        [
+          "s",
+          "invalid-utf-8"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "escaped traversal",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{escaped-traversal}>",
+      "sources": [
+        [
+          "s",
+          "escaped-traversal"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "anchor without lines",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{anchor-without-lines}>",
+      "sources": [
+        [
+          "s",
+          "anchor-without-lines"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    },
+    {
+      "name": "valid unicode",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{valid-unicode}>",
+      "sources": [
+        [
+          "s",
+          "valid-unicode"
+        ]
+      ],
+      "expected": {
+        "s": "external"
+      }
+    },
+    {
+      "name": "directory with line anchor",
+      "body": "- [decision] @valid[2025-03-01,) Wait. [^s]\n[^s]: <{directory}>",
+      "sources": [
+        [
+          "s",
+          "directory"
+        ]
+      ],
+      "expected": {
+        "s": "unresolved"
+      }
+    }
+  ],
+  "history": [
+    {
+      "name": "ordinary",
+      "body": "## Before\n- [decision] @valid[2025-01-01,) Example. [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": "before"
+    },
+    {
+      "name": "reverse display order",
+      "body": "## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]\n## Before\n- [decision] @valid[2025-01-01,) Example. [^s]",
+      "expected": "before"
+    },
+    {
+      "name": "older same section as another claim",
+      "body": "## Before\n- [decision] @valid[2025-01-01,) Example. [^s]\n- [decision] @valid[2025-01-02,) Example. [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "empty heading",
+      "body": "## Before\nInformal text [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "missing section",
+      "body": "## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "self",
+      "body": "## Now\n- [decision] @valid[2025-01-03,) @supersedes[#now] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "later start",
+      "body": "## Before\n- [decision] @valid[2025-01-04,) Example. [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "same day",
+      "body": "## Before\n- [decision] @valid[2025-01-03,) Example. [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "mutual references",
+      "body": "## Before\n- [decision] @valid[2025-01-01,) @supersedes[#now] Example. [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "fenced predecessor",
+      "body": "~~~\n## Before\n- [decision] @valid[2025-01-01,) Example. [^s]\n~~~\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before] Example. [^s]",
+      "expected": null
+    },
+    {
+      "name": "repeated heading",
+      "body": "## Before\n- [decision] @valid[2025-01-01,) Example. [^s]\n## Before\n- [decision] @valid[2025-01-01,) Example. [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#before-1] Example. [^s]",
+      "expected": "before-1"
+    },
+    {
+      "name": "non ASCII heading",
+      "body": "## Caffè\n- [decision] @valid[2025-01-01,) Example. [^s]\n## Now\n- [decision] @valid[2025-01-03,) @supersedes[#caffè] Example. [^s]",
+      "expected": "caffè"
+    }
+  ]
+}
