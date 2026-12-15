@@ -258,7 +258,7 @@ def review_pairs(pages, sweep):
 
 
 def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit, blocked=False,
-                  requested_paths=(), candidate_lookup=None):
+                  requested_paths=(), candidate_lookup=None, covered=()):
     """Combine topical matches and a rotating sweep, including no-ingest runs."""
     from .dreamer_policy import NAV, TODO_INDEX
 
@@ -323,7 +323,27 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
             vacancies -= 1
             if not vacancies:
                 break
-    selected += sorted(set(paths) - set(selected), key=rank)[:max_pages - len(selected)]
+    remaining = sorted(set(paths) - set(selected), key=rank)
+    if covered and not evidence_rows and not requested_paths:
+        # Keep reserved slots, the first two available hits and the tier
+        # boundary. Only diversify hits 3–6. Never promote a filler over a hit.
+        hits = [path for path in remaining if path in semantic_rank]
+        shortlist = set(hits[2:6])
+        upcoming = set(rotated[len(sweep):4 * len(sweep)])
+
+        def idle_priority(path):
+            if path in semantic_rank:
+                if path in shortlist:
+                    return (1, digest(path) in covered)
+                return (0 if path in hits[:2] else 2,)
+            if path in pairs:
+                return (3,)
+            # With no vector match, prefer a fresh filler that will not
+            # immediately appear in the next mandatory sweep.
+            return (4, digest(path) in covered, path in upcoming)
+
+        remaining.sort(key=idle_priority)
+    selected += remaining[:max_pages - len(selected)]
     rows, editable, sources = [], set(), {}
     for path in selected:
         meta, body = pages[path]

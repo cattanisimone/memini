@@ -58,6 +58,10 @@ Dreamer compares the current evidence with a rotating sample of Wiki pages. In a
 
 During idle review, Dreamer can bring together pages with matching titles in the same context or shared terms that suggest a project. It also prioritizes missing classifications within the page budget and preserves owner overrides. These are review suggestions. A merge still needs evidence of identity and must preserve citations, authored content and redirects. A dated observation and a recurring survey can remain distinct.
 
+**Idle review coverage.** The scheduled CLI can rotate optional candidates after an idle pass that returned no edits and used no project lookups. The mandatory sweep, correction retries, reconciliation and reserved classification slots retain priority. The two highest remaining semantic matches stay first. Only positions 3–6 within those hits can rotate. Other available slots prefer fresh pages outside the next three sweeps. Evidence ingestion keeps the original ordering.
+
+The local `dreamer-notes.json` in the worker state directory stores only a scope digest, times and hashed paths of fully editable pages. Entries expire after three recorded windows or seven days. Changes to Raw, regular Wiki pages, the forget policy or review limits invalidate them. A completed forget pass clears the file. No-op refers to a successful response without edits. It does not certify the page or suppress future review. A failed or dry run records nothing. Removing the file or losing access to it restores the original order. There is no new external call, credential, service, Wiki record or search input.
+
 To link the fictional Aurora observation to the survey, Dreamer can propose this action.
 
 ```json
