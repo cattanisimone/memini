@@ -457,3 +457,7 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
                     managed = body.split(MANAGED_START, 1)[1].split(MANAGED_END, 1)[0].strip()
                     meta = {**meta, "dreamer_body_sha256": digest(managed)}
         pages[path] = meta, body
+    # Only explicit, validated source keys on changed pages. Exclude inherited
+    # dependencies, the rest of the batch and writes superseded in this pass.
+    return {item["id"] for path, evidence in cited_pages.items()
+            if path in pages and pages[path] != initial.get(path) for item in evidence}

@@ -17,7 +17,8 @@ from pathlib import Path
 
 from . import dreamer_notes, telemetry
 from .dreamer_inputs import (
-    collect_evidence, collect_requests, context_pages, evidence_units, raw_paths, scheduled_batch_size,
+    collect_evidence, collect_requests, context_pages, evidence_units, raw_paths, record_handling,
+    scheduled_batch_size,
 )
 from .dreamer_model import call_model
 from .dreamer_policy import FORGET, REDIRECTS, STATE, expand_forget, markdown, packed, render, classification_catalog
@@ -136,12 +137,16 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
         # Preserve a content fingerprint even when the owner forgets an episode
         # before it has generated a page. An exact payload replay then stays suppressed.
         new_requests = entries[len(forget_before["entries"]):]
+        outcome_keys = {}
         if new_requests:
             for path in raw_paths(raw_files):
                 _, units = evidence_units(raw, raw_sha, raw_files, path)
                 for _, _, source in units:
                     keys = {*raw_path_aliases(path), *source["evidence_ids"], *source["origin_ids"],
                             source["fingerprint"]}
+                    record = state.get("processed", {}).get(path, {})
+                    if "handling" in record and record["version"].split(":")[0] == raw_files[path]:
+                        outcome_keys[path] = keys
                     for request in new_requests:
                         if keys.intersection(request["evidence_ids"]):
                             request["evidence_ids"] = sorted({
@@ -167,6 +172,13 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     # Erasure is a separate, deterministic and autonomous publication. It takes
     # precedence even when a model provider is offline or returns malformed JSON.
     forget_pass = forget != forget_before or bool(removed)
+    if forget_pass:
+        # Page withdrawals may also suppress repeated payloads under other IDs.
+        # Reuse the pinned scan above. Drop uncheckable labels, retain offsets.
+        denied = {key for entry in entries for key in entry["evidence_ids"]}
+        for path, record in state.get("processed", {}).items():
+            if "handling" in record and (path not in outcome_keys or outcome_keys[path] & denied):
+                del record["handling"]
     rows = []
     consulted_projects = False
     note_key, batches, reviewed = None, [], []
@@ -201,7 +213,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
             with telemetry.span("dreamer.model"):
                 result, consulted_projects = model_actions(model, payload, projects, sources, entries)
             with telemetry.span("dreamer.validate"):
-                apply_actions(result, pages, editable, sources, entries, links["paths"])
+                referenced = apply_actions(result, pages, editable, sources, entries, links["paths"])
+                record_handling(rows, state_before, state, referenced)
                 if note_key and not result["actions"] and not consulted_projects:
                     reviewed = wiki_rows
                 erased_again = expand_forget(entries, pages)
