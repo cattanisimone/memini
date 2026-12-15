@@ -1925,7 +1925,7 @@ function archPeers(id){
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
   mac:['Mac worker','LaunchAgents · current user','Live launchd snapshot including child processes.'],
-  ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. Independent checks and duplicate screening precede publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
+  ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. On long pages, it prioritizes current cited decisions and preferences. Generation gets up to 1,400 characters per page. Review gets 3,500 and looks for evidence against the proposal. Independent checks and duplicate screening precede publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
   mirror:['Wiki mirror','Local · filtered','Ideator reads a fresh local copy of the Wiki. It excludes forgotten, closed and archived pages before generating candidates.'],
   review:['Control room','Owner review','The owner can read, comment, defer, dismiss or accept ideas. The local review bridge sends the decision to the Ideas API over the private owner route.'],
   api:['Ideas API','Shared MCP Edge','Part of the MCP gateway. Ideator publishes through the worker route. The Control room and seven MCP tools share the review history. Acceptance writes an opportunity to Raw without starting implementation.'],
