@@ -6,7 +6,7 @@ const legacyVersions = ["2025-11-25","2025-06-18","2025-03-26"];
 const currentVersion = "2026-07-28";
 export const versions = [currentVersion, ...legacyVersions];
 const metaPrefix = "io.modelcontextprotocol/";
-const serverInfo = {name:"second-brain", version:"1.0.7"};
+const serverInfo = {name:"second-brain", version:"1.0.8"};
 const publicMethods = new Set(["server/discover","tools/list","notifications/initialized"]);
 
 function decodedName(header) {
@@ -39,9 +39,9 @@ const tools = [
   {name:"changes",description:"List net Wiki changes since a full commit SHA. On reset_required restart from current search.",
     inputSchema:{type:"object",properties:{after:{type:"string"}},required:["after"],additionalProperties:false},
     annotations:{readOnlyHint:true,openWorldHint:false}},
-  {name:"explain",description:"Trace dated decisions and preferences on a pinned Wiki page. Omit claim_id to list up to 24 claims. Return direct pins, Wiki premises and unresolved keys. Optional history follows one explicit replacement on that page.",
+  {name:"explain",description:"Trace dated decisions and preferences on a pinned Wiki page. Optional valid_at uses an inclusive start and exclusive end. Omit claim_id to list up to 24 matching claims. Return direct pins, Wiki premises and unresolved keys. Optional history follows one explicit replacement on that page.",
     inputSchema:{type:"object",properties:{id:{type:"string"},claim_id:{type:"string",pattern:"^L[1-9][0-9]{0,6}$"},
-      include_history:{type:"boolean"}},required:["id"],additionalProperties:false},
+      include_history:{type:"boolean"},valid_at:{type:"string",format:"date"}},required:["id"],additionalProperties:false},
     outputSchema:{type:"object",properties:{id:{type:"string"},claims:{type:"array",items:{type:"object"}},
       truncated:{type:"boolean"}},required:["id","claims","truncated"]},
     annotations:{readOnlyHint:true,openWorldHint:false}},

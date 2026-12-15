@@ -1,6 +1,6 @@
 import { Problem, digest, hexSHA, json, limitedText, object, parseForget, requireInput, wikiPath } from "./util.mjs";
 
-import {explainPage, projectPage, searchOptions} from "./retrieval.mjs";
+import {explainPage, projectPage, searchOptions, validDay} from "./retrieval.mjs";
 
 const sizeLimit = 1024 * 1024;
 const githubPage = (repo,path,sha) =>
@@ -76,7 +76,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
         const meta=frontmatter(text,parseYaml);
         if (blocked(active.entries,path,meta,text)) throw new Problem(404,"Page not found.");
         if (explanation) {
-          const result=explainPage(text,meta,wiki.repo,explanation);
+          const result=explainPage(text,meta,wiki.repo,explanation,raw?.repo);
           await stillCurrent(active);
           return {id:sha+":"+path,...result};
         }
@@ -101,10 +101,11 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
   }
 
   async function explain(args) {
-    const {id,claim_id,include_history}=args;
+    const {id,claim_id,include_history,valid_at}=args;
     requireInput(typeof id==="string" && id[40]===":" && hexSHA(id.slice(0,40)) && wikiPath(id.slice(41)) &&
       (claim_id===undefined || (typeof claim_id==="string" && /^L[1-9]\d{0,6}$/.test(claim_id))) &&
-      (include_history===undefined || typeof include_history==="boolean"),"Expected a pinned Wiki ID and optional claim selector.");
+      (valid_at===undefined || validDay(valid_at)) &&
+      (include_history===undefined || typeof include_history==="boolean"),"Expected a pinned Wiki ID, optional claim selector and optional ISO day.");
     return fetchPage({id},args);
   }
 

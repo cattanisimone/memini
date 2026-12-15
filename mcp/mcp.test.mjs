@@ -1,5 +1,6 @@
 // Run with 'deno test mcp/mcp.test.mjs' or 'node --test mcp/mcp.test.mjs'.
 import test from "node:test";
+import contract from "../tests/fixtures/citation_contract.json" with {type:"json"};
 import assert from "node:assert/strict";
 import {makeHandler} from "./handler.mjs";
 import {brainTools} from "./service.mjs";
@@ -29,7 +30,7 @@ function service({files={},calls=[],embed=async()=>null,searchDB=async()=>[],
   forgetWriters=[],parseYaml=()=>({}),getHead=async()=>head}={}) {
   return brainTools({wiki:{repo:"owner/wiki",head:getHead,read:async(path,sha)=>{
     calls.push([path,sha]); const value=files[path]; return value===undefined?null:enc(value);
-  }},raw:{capture:async(...a)=>a},embed,searchDB,parseYaml,forgetWriters});
+  }},raw:{repo:"owner/raw",capture:async(...a)=>a},embed,searchDB,parseYaml,forgetWriters});
 }
 const message=(method,params={})=>({id:1,jsonrpc:"2.0",method,params});
 
@@ -579,4 +580,129 @@ test("explain preserves a final definition beside a managed boundary comment",as
   assert.equal(claim.state,"cited");
   assert.equal(claim.claim_id,"L2");
   assert.deepEqual(claim.direct_refs,[{key:"s",resource}]);
+});
+
+for(const example of contract.cases) {
+  test("citation contract / "+example.name, async()=>{
+    const pins={...contract.pins,trees:"🌳".repeat(410)};
+    const body=example.body.replace(/[{]([\w-]+)[}]/g,(_,name)=>pins[name]);
+    const sources=example.sources.map(([id,key])=>({id,resource:pins[key],evidence_id:"sample"}));
+    const calls=[];
+    const svc=service({files:{"wiki/contract.md":"---\nid: contract\n---\n"+body},
+      parseYaml:()=>({sources}),calls});
+    const result=await svc.explain({id:head+":wiki/contract.md"});
+    assert.deepEqual(calls.map(([path])=>path),[".brain/forget.json","wiki/contract.md"]);
+    assert.equal(result.claims.length,example.expected===null ? 0 : 1);
+    if(!result.claims.length) return;
+    const claim=result.claims[0], found={};
+    for (const {key,resource} of claim.direct_refs) {
+      assert.equal(resource,sources.find(s=>s.id===key).resource);
+      found[key]="external";
+    }
+    for (const {key} of claim.premises) found[key]="premise";
+    for (const key of claim.unresolved) found[key]="unresolved";
+    assert.equal(claim.unresolved.length+claim.direct_refs.length+claim.premises.length,
+      Object.keys(example.expected).length);
+    assert.deepEqual(found,example.expected);
+    assert.equal(claim.state,claim.unresolved.length?"unresolved":"cited");
+  });
+}
+
+for(const example of contract.history) {
+  test("claim history / "+example.name, async()=>{
+    const calls=[],body=example.body+"\n[^s]: <"+contract.pins.raw+">";
+    const {svc,id}=explanationFixture({body,calls});
+    const {claims}=await svc.explain({id,include_history:true});
+    const current=claims.find(c=>c.anchor==="now");
+    const previous=example.expected && claims.find(c=>c.anchor===example.expected).claim_id;
+    assert.equal(current.previous,previous);
+    assert.deepEqual(calls.map(([path])=>path),[".brain/forget.json","wiki/choices.md"]);
+  });
+}
+
+for(const [day,expected] of [
+  ["2024-12-31",[]],["2025-01-01",["L2"]],["2025-01-31",["L2"]],
+  ["2025-02-01",["L4"]],["2028-02-29",["L4"]]
+]) {
+  test("as-of / "+day,async()=>{
+    const calls=[];
+    const {svc,id}=explanationFixture({calls});
+    const result=await svc.explain({id,valid_at:day,include_history:true});
+    assert.deepEqual(result.claims.map(c=>c.claim_id),expected);
+    if(expected[0]==="L4") assert.equal(result.claims[0].previous,"L2");
+    assert.equal(result.truncated,false);
+    assert.deepEqual(calls.map(([path])=>path),[".brain/forget.json","wiki/choices.md"]);
+  });
+}
+
+test("as-of / reject invalid days before reading",async()=>{
+  const calls=[];
+  const {svc,id}=explanationFixture({calls});
+  for(const valid_at of [false,null,20250101,"2025-02-29","2025-01-01T00:00Z","0000-01-01",""]) {
+    await assert.rejects(svc.explain({id,valid_at}),e=>e.status===400);
+  }
+  assert.deepEqual(calls,[]);
+});
+
+test("as-of / distinguish a known inactive selector from an unknown one",async()=>{
+  const {svc,id}=explanationFixture();
+  const valid_at="2025-02-01";
+  assert.deepEqual((await svc.explain({id,valid_at,claim_id:"L2"})).claims,[]);
+  await assert.rejects(svc.explain({id,valid_at,claim_id:"L99"}),e=>e.status===404);
+});
+
+test("as-of / preserve both overlapping intervals without inferring an end",async()=>{
+  const {resource}=explanationFixture();
+  const body=["## A","- [decision] @valid[2025-01-01,) Wait. [^s]",
+    "## B","- [decision] @valid[2025-02-01,) @supersedes[#a] Begin. [^s]","[^s]: <"+resource+">"].join("\n");
+  const {svc,id}=explanationFixture({body});
+  const result=await svc.explain({id,valid_at:"2025-02-14"});
+  assert.deepEqual(result.claims.map(c=>c.claim_id),["L2","L4"]);
+});
+
+test("as-of / filter before the 24 row cap and retain unresolved evidence",async()=>{
+  const body=[...Array(24).fill("- [decision] @valid[2024-01-01,2025-01-01) Closed. [^s]"),
+    "- [decision] @valid[2025-01-01,) Current. [^missing]"].join("\n");
+  const {svc,id}=explanationFixture({body});
+  const all=await svc.explain({id});
+  assert.equal(all.truncated,true);
+  const result=await svc.explain({id,valid_at:"2025-01-02"});
+  assert.equal(result.truncated,false);
+  assert.deepEqual(result.claims.map(c=>c.claim_id),["L25"]);
+  assert.deepEqual(result.claims[0].unresolved,["missing"]);
+});
+
+test("as-of / unfiltered calls retain the complete timeline",async()=>{
+  const {svc,id}=explanationFixture();
+  assert.deepEqual((await svc.explain({id})).claims.map(c=>c.claim_id),["L2","L4"]);
+});
+
+test("as-of / discover and invoke with the ordinary read grant",async()=>{
+  const {svc,id}=explanationFixture();
+  const handler=makeHandler({...config,service:svc});
+  const list=await (await handler(rpc(message("tools/list")))).json();
+  const spec=list.result.tools.find(t=>t.name==="explain");
+  assert.deepEqual(spec.inputSchema.properties.valid_at,{type:"string",format:"date"});
+  assert.deepEqual(spec.inputSchema.required,["id"]);
+  const call=message("tools/call",{name:"explain",arguments:{id,valid_at:"2025-02-01"}});
+  const ok=await (await handler(rpc(call))).json();
+  assert.deepEqual(ok.result.structuredContent.claims.map(c=>c.claim_id),["L4"]);
+});
+
+test("dated response size / retrieve the current line without a second page read",async()=>{
+  const {resource}=explanationFixture();
+  const body=[...Array(24).fill("- [decision] @valid[2024-01-01,2025-01-01) Closed. [^s]"),
+    "- [decision] @valid[2025-01-01,) Current. [^s]","[^s]: <"+resource+">"].join("\n");
+  // Compare two cold readers so neither benefits from a cached policy.
+  const before=[],after=[];
+  const {svc,id}=explanationFixture({body,calls:before});
+  const filtered=explanationFixture({body,calls:after});
+  const all=await svc.explain({id});
+  const selected=await filtered.svc.explain({id,valid_at:"2025-01-02"});
+  assert.deepEqual(after,before);
+  assert.deepEqual(before.map(([path])=>path),[".brain/forget.json","wiki/choices.md"]);
+  assert.equal(all.claims.length,24);
+  assert.equal(all.truncated,true);
+  assert.deepEqual(selected.claims.map(c=>[c.claim_id,c.state]),[["L25","cited"]]);
+  assert.ok(enc(JSON.stringify(selected)).length<enc(JSON.stringify(all)).length/10);
 });

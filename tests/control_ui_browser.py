@@ -356,9 +356,16 @@ def check_browser():
                          "url": f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4"}]
                 refs.append({**refs[0], "id": "extra", "path": "mcp/indirect.json",
                              "url": refs[0]["url"].replace("synthetic", "indirect")})
-                support = {"direct": ["src-test"], "groups": [["src-test"]], "premises": [], "unknown": [],
+                for key in ("lineage", "ambiguous"):
+                    refs.append({**refs[0], "id": key, "path": f"mcp/{key}.json",
+                                 "url": refs[0]["url"].replace("synthetic", key)})
+                support = {"direct": ["src-test", "lineage", "ambiguous"], "groups": [["src-test"]],
+                           "premises": [], "unknown": ["lineage", "ambiguous"], "unresolved": ["ambiguous"],
                            "claims": [{"kind": "decision", "start": "2025-03-01", "end": None,
-                                       "citations": ["src-test"], "supersedes": "old"}]}
+                                       "citations": ["src-test"], "supersedes": "old"},
+                                      {"kind": "preference", "start": "2025-03-02", "end": None,
+                                       "citations": ["lineage", "ambiguous"], "supersedes": None,
+                                       "history_unresolved": True}]}
                 route.fulfill(json={"revision":args["revision"][0],"id":args["id"][0],
                                     "support": support if args["id"][0] == "test-page" else None,
                                     "sources": refs if args["id"][0] == "test-page" else [], "body":"## Overview\n\nFull synthetic Wiki body.\n\n<img src=x>"})
@@ -441,7 +448,12 @@ def check_browser():
         expect(link).to_contain_text("[^src-test] group 1")
         expect(drawer.get_by_text("decision · 2025-03-01 onward · replaces #old · [^src-test]")).to_be_visible()
         expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_have_count(0)
-        drawer.get_by_text("Other page references (1)").click()
+        expect(drawer.get_by_text("1 unresolved · 1 unknown origin")).to_be_visible()
+        expect(drawer.get_by_text("predecessor unresolved · [^lineage] origin unknown [^ambiguous] unresolved")).to_be_visible()
+        expect(drawer.get_by_role("link", name=re.compile("lineage.json"))).to_contain_text("origin unknown")
+        expect(drawer.get_by_role("link", name=re.compile("ambiguous.json"))).to_have_count(0)
+        drawer.get_by_text("Other page references (2)").click()
+        expect(drawer.get_by_role("link", name=re.compile("ambiguous.json"))).to_be_visible()
         expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_be_visible()
         assert "synthetic.json" not in page.evaluate("JSON.stringify(graph)")
         expect(page.locator('img[src*="invalid.example"]')).to_have_count(0)
@@ -903,6 +915,7 @@ def check_architecture_map(page, views):
     for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                         ("wiki", "groups directly cited passages"),
+                        ("wiki", "separates unresolved citations from unknown origins"),
                         ("index", "mutual neighbors for placement"), ("mcp", "type and direction of a Wiki link")]:
         page.locator(f'.arch-node[data-arg="{key}"]').press("Enter")
         expect(drawer).to_contain_text(phrase)
@@ -911,6 +924,7 @@ def check_architecture_map(page, views):
     gateway.press("Enter")
     expect(drawer).to_contain_text("offers 13 tools")
     expect(drawer).to_contain_text("Explain reads dated Wiki claims")
+    expect(drawer).to_contain_text("filters by effective date before the 24-claim limit")
     page.keyboard.press("Escape")
     expect(gateway).to_be_focused()
     gateway.press("Enter")

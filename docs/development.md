@@ -84,3 +84,23 @@ The meaning of the statement still requires review.
 result to the version of the proposal. Changing any of up to three
 supporting excerpts changes the trace. Keep these pseudonymous references
 private. The helper is optional and enables no collection or publication.
+
+## Paired citation and effective date checks
+
+[Honcho by Plastic Labs](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/models.py#L1160-L1177) inspired the distinction between evidence and premises. This implementation checks pinned Wiki citations locally. The date filter, source validation and history checks use the existing Wiki format. See [design influences](../README.md#design-influences).
+
+The same [synthetic cases](../tests/fixtures/citation_contract.json) ran against `87c854d` and the revised readers. The initial 24 citation cases were followed by 13 URL edge cases. Tests were applied before each change. Scores are counts of expected behaviors on deliberately difficult cases.
+
+| Check | Before | After |
+| --- | ---: | ---: |
+| Inspector, citation and pin classification | 18/37 | 37/37 |
+| MCP explain, citation and pin classification | 29/37 | 37/37 |
+| Inspector, explicit predecessor or uncertainty | 4/12 | 12/12 |
+| MCP explain, explicit predecessor or uncertainty | 9/12 | 12/12 |
+| MCP effective date, boundaries, overlaps, limits and discovery | 2/11 | 11/11 |
+
+An unrelated duplicate definition no longer invalidates a good pin. A valid citation with an unknown episode remains visible and ungrouped. History resolution requires one earlier claim in the named section. The Inspector preserves the current statement even if the pointer fails. A shared start day provides no within-day ordering.
+
+The previous server did not advertise `explain.valid_at`. The two passing controls were an unfiltered timeline and an overlap that already included both choices. With 24 expired lines followed by one active line, the default response stops before the active line. The selected day retrieves that line in one request. The UTF-8 structured result shrinks from 7,500 bytes to 396 bytes in this fixture, excluding protocol framing. The two cold readers each make two Wiki head checks and two file reads in this fixture, including the policy file. Redirects can add reads as before. No Raw reads, additional model calls, index requests, stores, new grants or scheduled tasks are needed. Real traffic and answer quality can differ.
+
+Run `python -m pytest -q tests/test_citation_contract.py tests/test_citation_support.py`, `node --test mcp/*.test.mjs`, `python tests/control_ui_browser.py` and `python tests/memory_replay.py`. The existing replay retained 104/104 checks. For a paired run, keep the same test files and JSON fixture on both revisions.

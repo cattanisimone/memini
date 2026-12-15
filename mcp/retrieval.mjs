@@ -5,8 +5,7 @@ export function searchOptions(filters) {
   requireInput((context===null || limitedText(context,256)) && Number.isInteger(limit) &&
     limit>=1 && limit<=50 && ["hybrid","lexical"].includes(mode),"Invalid context, limit or mode.");
   for (const [k,v] of Object.entries(options)) {
-    const ok=k==="valid_at" ? typeof v==="string" && /^\d{4}-\d\d-\d\d$/.test(v) && !v.startsWith("0000") &&
-        Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v :
+    const ok=k==="valid_at" ? validDay(v) :
       k==="include_indexes" ? typeof v==="boolean" :
       k==="group_by" ? ["page","passage"].includes(v) :
       k==="kind" ? ["decision","preference"].includes(v) :
@@ -17,14 +16,14 @@ export function searchOptions(filters) {
 }
 
 const footnote=/\[\^([a-zA-Z0-9._:-]+)\]/g;
-const definition=/^\[\^([a-zA-Z0-9._:-]+)\]:\s*(\S.*)$/;
+const definition=/^ {0,3}\[\^([a-zA-Z0-9._:-]+)\]:\s*(.*)$/;
 
 // Mirror wiki_index.sections, including repeated Unicode headings and fenced code.
 function scan(lines,section,visit) {
   let anchor="";
   let fence="",start=section===undefined || section===""?0:-1,end=lines.length,level=0;
   const ids=new Set(),defs=new Map(),refs=new Map();
-  let ambiguous=false;
+  const ambiguous=new Set();
   for (let i=0;i<lines.length;i++) {
     const line=lines[i],mark=line.match(/^ {0,3}(\x60{3,}|~{3,})(.*)$/);
     if (mark) {
@@ -46,7 +45,7 @@ function scan(lines,section,visit) {
     visit?.(line,i,anchor);
     const def=line.match(definition);
     if (def) {
-      if (defs.has(def[1]) || /^( {4}|\t)/.test(lines[i+1]||"")) ambiguous=true;
+      if (!def[2] || defs.has(def[1]) || /^( {4}|\t)/.test(lines[i+1]||"")) ambiguous.add(def[1]);
       defs.set(def[1],i);
     } else {
       for (const ref of line.replace(/(\x60+).*?\1/g,"").matchAll(footnote)) {
@@ -67,7 +66,7 @@ export function projectPage(text,meta,{view="full",section}) {
   const {start,end,defs,refs,ambiguous}=scan(lines,section);
   const missing=[...refs.keys()].some(id=>!defs.has(id));
   const hasSources=Array.isArray(meta.sources)?meta.sources.length>0:Boolean(meta.sources);
-  if (ambiguous || missing || (hasSources && !refs.size)) {
+  if (ambiguous.size || missing || (hasSources && !refs.size)) {
     return {text,view:"full",fallback_reason:"preserve_provenance",sources_omitted:false};
   }
   const compact=view==="compact";
@@ -83,38 +82,42 @@ export function projectPage(text,meta,{view="full",section}) {
 }
 
 const dated=/^- \[(decision|preference)\] @valid\[(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)?\)(?: @supersedes\[#([\p{L}\p{N}_-]+)\])? (.+)$/u;
-function day(value) {
-  return !value.startsWith("0000") && Number.isFinite(Date.parse(value)) &&
+export function validDay(value) {
+  return typeof value==="string" && /^\d{4}-\d\d-\d\d$/.test(value) &&
+    !value.startsWith("0000") && Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString().slice(0,10)===value;
 }
 
 // Return only a citation explicitly defined on the page and pinned to a Git blob.
 function pinnedSource(value) {
   const match=typeof value==="string" && value.length<=2048 &&
-    value.match(/^https:\/\/github\.com\/([a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+)\/blob\/[a-f0-9]{40}\/([^?#\s]+)(?:#L[1-9]\d*(?:-L[1-9]\d*)?)?$/);
+    value.match(/^https:\/\/github\.com\/([a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+)\/blob\/[a-f0-9]{40}\/([^?#\s]+)(?:#L([1-9]\d*)(?:-L([1-9]\d*))?)?$/);
   if (!match) return null;
+  const [,repo,encoded,start,end]=match;
+  if (end && (end.length<start.length || (end.length===start.length && end<start))) return null;
   try {
-    const path=decodeURIComponent(match[2]);
+    const path=decodeURIComponent(encoded);
     if (/[\\\x00-\x1f\x7f]/.test(path) || path.split("/").some(part=>!part || [".","..",".git"].includes(part))) return null;
-    return {repo:match[1],path};
+    return {repo,path};
   } catch { return null; }
 }
 
-export function explainPage(text,meta,repo,{claim_id,include_history}) {
+export function explainPage(text,meta,repo,{claim_id,include_history,valid_at},rawRepo) {
   const clean=text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/,"")
     .replace(/<!--[\s\S]*?(?:-->|$)/g,comment=>comment.replace(/[^\n]+/g," "));
   const lines=clean.split(/\r?\n/), candidates=[], byAnchor=new Map();
   const {defs,ambiguous}=scan(lines,undefined,(line,index,anchor)=>{
-    if (line.length>480 || !line.startsWith("- [")) return;
+    if (!line.startsWith("- [") || line.length>960 || Array.from(line).length>480) return;
     const match=line.match(dated);
     if (!match) return;
     const [,kind,start,end,prior,statement]=match;
     const prose=statement.replace(/(\x60+).*?\1/g,"");
     const keys=[...new Set(Array.from(prose.matchAll(footnote),m=>m[1]))];
-    if (!day(start) || (end && (!day(end) || end<=start)) || !keys.length || !prose.replace(footnote,"").trim()) return;
+    if (!validDay(start) || (end && (!validDay(end) || end<=start)) || !keys.length || !prose.replace(footnote,"").trim()) return;
     const id="L"+(index+1);
-    byAnchor.set(anchor,byAnchor.has(anchor)?null:id);
-    candidates.push({claim_id:id,kind,start,end:end||null,anchor,prior,statement,keys});
+    const candidate={claim_id:id,kind,start,end:end||null,anchor,prior,statement,keys};
+    byAnchor.set(anchor,byAnchor.has(anchor)?null:candidate);
+    candidates.push(candidate);
   });
   const sources=new Map();
   for (const source of Array.isArray(meta.sources)?meta.sources:[meta.sources]) {
@@ -123,27 +126,37 @@ export function explainPage(text,meta,repo,{claim_id,include_history}) {
     }
   }
   const claims=[];
-  let truncated=false;
+  let truncated=false,found=false;
   for (const candidate of candidates) {
     if (claim_id && candidate.claim_id!==claim_id) continue;
+    found=true;
+    // Keep the entire revision available to the history lookup. Only the
+    // returned rows are limited by the half-open interval and the page cap.
+    if (valid_at && (candidate.start>valid_at || (candidate.end && valid_at>=candidate.end))) continue;
     if (claims.length===24) { truncated=true; break; }
     const {prior,keys,...claim}=candidate;
     const direct_refs=[],premises=[],unresolved=[];
     for (const key of keys) {
       const resource=sources.get(key), pin=pinnedSource(resource);
       const target=defs.has(key)?lines[defs.get(key)].match(definition)[2].trim():"";
-      if (ambiguous || !pin || (target!==resource && target!=="<"+resource+">")) {
+      if (ambiguous.has(key) || !pin || (target!==resource && target!=="<"+resource+">")) {
         unresolved.push(key);
       } else if (pin.repo===repo) {
         if (wikiPath(pin.path)) premises.push({key,resource});
         else unresolved.push(key);
-      } else direct_refs.push({key,resource});
+      } else if (pin.repo===rawRepo || key.startsWith("project-")) {
+        direct_refs.push({key,resource});
+      } else unresolved.push(key);
     }
     const row={...claim,direct_refs,premises,unresolved,state:unresolved.length?"unresolved":"cited"};
-    if (include_history && prior) row.previous=prior===claim.anchor?null:byAnchor.get(prior)??null;
+    if (include_history && prior) {
+      const previous=byAnchor.get(prior);
+      row.previous=previous && previous.start<claim.start && previous.prior!==claim.anchor
+        ? previous.claim_id : null;
+    }
     if (JSON.stringify(row).length>16384) throw new Problem(413,"Citation list too large. Use fetch.");
     claims.push(row);
   }
-  if (claim_id && !claims.length) throw new Problem(404,"Claim not found at this revision.");
+  if (claim_id && !found) throw new Problem(404,"Claim not found at this revision.");
   return {claims,truncated};
 }
