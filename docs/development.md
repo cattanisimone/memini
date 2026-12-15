@@ -40,3 +40,32 @@ Run `python3 scripts/check_public.py` after staging changes. It scans the Git in
 The check catches common home paths, email addresses, token formats and PNG metadata. Inspect names, screenshots, embedded assets, logs, branch names and release descriptions separately. Review the rendered README with synthetic data. A clean scan cannot establish that all personal information is absent.
 
 For a first release from a private workspace, run `bash scripts/clean_snapshot.sh ../memini-preview` from a clean checkout. This creates a separate local repository with one neutral commit and the same tracked files. Check the result with `git -C ../memini-preview log --all --format=fuller`. It has no remote. The original workspace and its history remain private. Preserve all licenses, attribution and notices when preparing a release.
+
+## Compare changes to memory behavior
+
+Run the offline [memory replay](../tests/memory_cases.py) from the checkout with the worker and test dependencies installed.
+
+```sh
+python -m pytest -q -s tests/test_memory_replay.py
+python tests/memory_replay.py --output /tmp/reference.json
+# Apply one change to the worker or graph code, keeping the suite fixed.
+python tests/memory_replay.py --compare /tmp/reference.json --output /tmp/candidate.json
+```
+
+Use a fresh filename for each report. The CLI refuses to overwrite a file. The report records the local Git HEAD when available. Run from a clean checkout when attributing a result to a commit. No production settings, databases, model providers or credentials are required. The suite calls the worker functions with synthetic in-memory Git repositories and scripted model replies. The cases disable run telemetry and exercise these boundaries.
+
+| Area | Measured behavior |
+| --- | --- |
+| Ideator | Eight positions of a superseding decision in a page paired with a short note. Check the exact current rule including its citation, the reason and the second page independently in generation and review. Bound each page to 1,400 or 3,500 characters respectively. Reject duplicate titles and ungrounded sources. |
+| Intake and review | Exact repeat, independent writer, correction, explicit conversation reference, chunk spans, restart and six busy rotation windows. |
+| Publication and withdrawal | Invalid citation rejection, pinned reference after a later Raw commit, internal premise and an indexable passage without copied source data. Apply a withdrawal to both the current Wiki and historical data with the current ledger. Keep an unrelated page. |
+| Atlas | Compare the same three Wiki pages with and without a shared Raw citation. Check graph payload, explicit links, isolation and all four weighting modes separately. This exercises the server data and relational layout inputs. The browser test covers rendering. |
+| Validity | Preserve the predecessor anchor and a contiguous half-open date boundary in indexed facts. |
+
+### Interpret the comparison
+
+Each entry in the [reviewed reference](../tests/fixtures/memory_baseline.json) is a target with a stable name. True means the target was met on the recorded revision. False identifies a known gap. A false-to-true change is a gain. A true-to-false change fails pytest and the CLI even when another check improves by the same amount. The CLI also checks the committed floor when comparing with a different run. The ordinary pytest job appends the table and individual changes to the GitHub step summary when available.
+
+Record the intended metric, preserve other passing cases and compare the same inputs on both revisions. Page characters and call counts help spot extra work. They do not measure billed tokens, latency or the usefulness of generated ideas. The position sweep probes truncation by design. Its fractions are not estimates of traffic or model accuracy. Evaluate downstream usefulness separately with the same model, page pairs and budget, hiding the method from the reviewer.
+
+Keep the reference fixed during an experiment. After accepting a change, review the candidate JSON from its clean commit and promote the improved results in a separate diff. Preserve every passing target. The comparator rejects a changed case-module fingerprint, missing outcomes and metric-set changes. When cases change, run the new suite against the previous code first and start a new comparison series. Use the existing retrieval benchmark for database ranking and multilingual questions.

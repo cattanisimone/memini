@@ -1,0 +1,151 @@
+{
+  "checks": {
+    "atlas": {
+      "internal-edges": false,
+      "pages-only": false,
+      "shared-source-isolated": true,
+      "stable-cites": false,
+      "stable-links": true,
+      "stable-relevance": false,
+      "stable-uniform": true,
+      "wiki-link": true
+    },
+    "checkpoint": {
+      "bounded": true,
+      "drained": true,
+      "resume": true,
+      "spans": true
+    },
+    "dates": {
+      "boundary": true,
+      "successor": true
+    },
+    "forget": {
+      "chunks": true,
+      "direct": true,
+      "historical-index": true,
+      "historical-map": true,
+      "transitive": true,
+      "unrelated": true
+    },
+    "generation.budget": {
+      "appendix": true,
+      "early": true,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
+      "middle": true,
+      "review-cut": true,
+      "review-reason-cut": true
+    },
+    "generation.decision": {
+      "appendix": false,
+      "early": true,
+      "generation-cut": false,
+      "generation-reason-cut": true,
+      "later": false,
+      "middle": true,
+      "review-cut": false,
+      "review-reason-cut": false
+    },
+    "generation.peer": {
+      "appendix": true,
+      "early": true,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
+      "middle": true,
+      "review-cut": true,
+      "review-reason-cut": true
+    },
+    "generation.reason": {
+      "appendix": false,
+      "early": true,
+      "generation-cut": false,
+      "generation-reason-cut": false,
+      "later": false,
+      "middle": true,
+      "review-cut": false,
+      "review-reason-cut": false
+    },
+    "ideator.flow": {
+      "appendix": true,
+      "early": true,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
+      "middle": true,
+      "review-cut": true,
+      "review-reason-cut": true
+    },
+    "origins": {
+      "correction": true,
+      "distinct_writer": true,
+      "duplicate": true,
+      "explicit": true,
+      "same-file": true
+    },
+    "provenance": {
+      "immutable": true,
+      "index": true,
+      "no-copy": true,
+      "reject-unknown": true,
+      "wiki-premise": true
+    },
+    "review.budget": {
+      "appendix": true,
+      "early": true,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
+      "middle": true,
+      "review-cut": true,
+      "review-reason-cut": true
+    },
+    "review.decision": {
+      "appendix": false,
+      "early": true,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
+      "middle": true,
+      "review-cut": false,
+      "review-reason-cut": true
+    },
+    "review.peer": {
+      "appendix": true,
+      "early": true,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
+      "middle": true,
+      "review-cut": true,
+      "review-reason-cut": true
+    },
+    "review.reason": {
+      "appendix": false,
+      "early": true,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
+      "middle": true,
+      "review-cut": false,
+      "review-reason-cut": false
+    },
+    "rotation": {
+      "no-starvation": true,
+      "read-limit": true
+    }
+  },
+  "counts": {
+    "generation.calls": 8,
+    "generation.page_chars": 10266,
+    "intake.fragments": 10,
+    "review.calls": 8,
+    "review.page_chars": 17684,
+    "rotation.pages_read": 12,
+    "rotation.unique_pages": 6
+  },
+  "revision": "8a0930f2b7440f423d8b7007a55ab94217b5f4d0",
+  "suite": "e077219a47337819b3c4568d3e13d235430124b9d4e901555ee760f80cd7e11f"
+}
