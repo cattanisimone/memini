@@ -3,9 +3,11 @@ import hashlib
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import time
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -143,12 +145,27 @@ def _prose(body):
             yield line, end
 
 
-def _active_rules(path, lines, day):
+def _active_rules(path, lines, day, *, for_review=False):
+    """Keep ambiguous alternatives visible, but do not certify them as actionable."""
     facts = parse_page(path, ("\n" + "\n".join(lines)).encode())["facts"]
     started = [f for f in facts if f["start"] <= day]
-    replaced = {f["supersedes"] for f in started if f["supersedes"]}
-    return {f["text"]: f for f in started if f["anchor"] not in replaced
-              and (not f["end"] or day < f["end"])}
+    groups = defaultdict(list)
+    for fact in started:
+        groups[fact["anchor"], fact["kind"]].append(fact)
+
+    excluded = set()
+    for current in started:
+        if not current["supersedes"]:
+            continue
+        group = groups[current["supersedes"], current["kind"]]
+        previous = [f for f in group if f["start"] < current["start"]
+                    and (not f["end"] or current["start"] < f["end"])]
+        if len(previous) == 1 and previous[0]["supersedes"] != current["anchor"]:
+            excluded.add(previous[0]["text"])
+        elif for_review:
+            excluded.update(f["text"] for f in group)
+    return {f["text"]: f for f in started if f["text"] not in excluded
+            and (not f["end"] or day < f["end"])}
 
 
 def _supported(path, body, excerpt, quote, day):
@@ -159,7 +176,7 @@ def _supported(path, body, excerpt, quote, day):
     if quote not in excerpt or len(set(normalized_words(quote))) < 3:
         return False
     lines = [line for line, _ in _prose(body)]
-    active = _active_rules(path, lines, day) if "@valid[" in body else {}
+    active = _active_rules(path, lines, day, for_review=True) if "@valid[" in body else {}
     stale = False
     for line in lines:
         if line.startswith("#"):
@@ -295,6 +312,37 @@ def _excerpt(path, body, limit, day, focus):
     return "\n\n".join(lines[i] for i in sorted(selected.values()))
 
 
+def _prompt_excerpt(path, page, limit, day, focus):
+    """Drop verified generated URLs from a prefix after selecting and validating evidence."""
+    meta, body = page
+    excerpt = _excerpt(path, body, limit, day, focus)
+    sources = meta.get("sources")
+    if not isinstance(sources, list) or not sources or "[^" not in excerpt or not body.startswith(excerpt):
+        return excerpt
+
+    # Compare against complete original lines, including a URL cut by the budget.
+    ids = Counter(s["id"] for s in sources if isinstance(s, dict) and isinstance(s.get("id"), str))
+    generated = {
+        f"[^{s['id']}]: <{s['resource']}>": s["id"] for s in sources
+        if isinstance(s, dict) and isinstance(s.get("id"), str) and ids[s["id"]] == 1
+        and isinstance(s.get("resource"), str)
+        and re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/blob/[0-9a-f]{40}/[^\s<>]+", s["resource"])
+    }
+    definitions = Counter(re.findall(r"^ {0,3}\[\^([a-zA-Z0-9._:-]+)\]:", body, re.MULTILINE))
+    continuation = re.compile(r"(?:[ \t]*\r?\n)+(?: {4}|\t)")
+    parts = []
+    cursor = 0
+    for line, end in _prose(body):
+        start = end - len(line)
+        if start >= len(excerpt):
+            break
+        key = generated.get(line)
+        if key and definitions[key] == 1 and not continuation.match(body, end):
+            parts.append(excerpt[cursor:start])
+            cursor = end
+    return "".join(parts) + excerpt[cursor:]
+
+
 def _context(pages, pairs, day, proposals=()):
     focus = {}
     for pair in pairs:
@@ -306,7 +354,7 @@ def _context(pages, pairs, day, proposals=()):
         for path in idea["sources"]:
             focus[path].update(terms)
     limit = 3500 if proposals else 1400
-    return {p: _excerpt(p, pages[p][1], limit, day, words) for p, words in focus.items()}
+    return {p: _prompt_excerpt(p, pages[p], limit, day, words) for p, words in focus.items()}
 
 
 def generate(pairs,pages,history,invoke=call_model):
