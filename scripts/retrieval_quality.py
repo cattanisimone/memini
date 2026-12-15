@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import time
@@ -18,6 +19,79 @@ SELECT result->>'wiki_sha', result->>'metadata_ready',
        ARRAY(SELECT item->>'path' FROM jsonb_array_elements(result->'results') item)
 FROM (SELECT brain_index.rank_passages(%s,%s,5,NULL,%s,%s,%s::jsonb,%s) result OFFSET 0) ranked
 """
+
+
+# Score a single excerpt at a time inside the snapshot. Only ranks and flags cross the wire.
+PASSAGES = """
+WITH ranked AS MATERIALIZED (
+  SELECT brain_index.cited_results(brain_index.rank_passages(%s,%s,3,NULL,%s,%s,'{}'::jsonb,true),'{}') AS result
+), hits AS (
+  SELECT ord, NOT EXISTS (
+      SELECT FROM unnest(%s::text[]) marker
+      WHERE strpos(lower(item->>'excerpt'), lower(marker))=0
+  ) AS marked,
+  (item ? 'direct_refs' AND NOT EXISTS (
+     SELECT FROM jsonb_array_elements(item->'direct_refs') ref
+     WHERE NOT starts_with(ref->>'resource',%s)
+  )) AS cited
+  FROM ranked, jsonb_array_elements(result->'results') WITH ORDINALITY AS r(item,ord)
+  WHERE item->>'path'=%s
+)
+SELECT result->>'wiki_sha', result->>'metadata_ready', result->>'relaxed',
+       (SELECT min(ord) FROM hits), (SELECT min(ord) FROM hits WHERE marked),
+       (SELECT min(ord) FROM hits WHERE marked AND cited)
+FROM ranked
+"""
+
+
+def load_questions(raw):
+    suite = json.loads(raw)
+    cases = suite["cases"]
+    if not re.fullmatch(r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+", suite["raw_repo"]) or not 1 <= len(cases) <= 40:
+        raise ValueError("invalid passage suite")
+    seen = set()
+    for c in cases:
+        markers = c["markers"]
+        if not c["short"].strip() or len(c["short"]) > 160:
+            raise ValueError("invalid short query")
+        if (not c["query"].strip() or len(c["query"]) > 500 or c["query"] in seen or
+                not c["path"].startswith("wiki/") or not c["path"].endswith(".md") or
+                type(c["simple"]) is not bool or not isinstance(markers, list) or
+                len(markers) > 8 or any(not t.strip() or len(t) > 160 for t in markers) or
+                (c["simple"] and not markers)):
+            raise ValueError("invalid passage case")
+        seen.add(c["query"])
+    return suite
+
+
+def needs_vector(query):
+    return not re.search('[0-9"“”]', query)
+
+
+def score_passages(cur, questions, available, vectors, profile, policy, sha, field='query'):
+    cases = questions["cases"]
+    out = dict(n=len(cases), marked=0, simple=0, missing=0,
+               page=[0, 0], markers=[0, 0], cited=[0, 0], strict=[0, 0])
+    prefix = "https://github.com/" + questions["raw_repo"] + "/blob/"
+    for case in cases:
+        q, path, markers = case[field], case["path"], case["markers"]
+        out["marked"] += bool(markers)
+        out["simple"] += case["simple"]
+        if path not in available:
+            out["missing"] += 1
+            continue
+        vector = vectors[q] if needs_vector(q) else None
+        cur.execute(PASSAGES, (q, vector, policy, profile if vector else None, markers, prefix, path))
+        revision, ready, relaxed, page, marked, cited = cur.fetchone()
+        if revision != sha or ready != "true":
+            raise ValueError("inconsistent passage sample")
+        for i, k in enumerate((1, 3)):
+            out["page"][i] += bool(page and page <= k)
+            out["markers"][i] += bool(markers and marked and marked <= k)
+            linked = bool(markers and cited and cited <= k)
+            out["cited"][i] += linked
+            out["strict"][i] += linked and case["simple"] and vector is not None and relaxed == "false"
+    return out
 
 
 def position(paths, accepted):
@@ -59,7 +133,7 @@ def evaluate(suite, available, lookup):
             "negative": [negatives, len(suite["negative"])], "temporal": [boundaries, len(suite["temporal"]) * 2]}
 
 
-def sample(conn, suite, vectors, profile):
+def sample(conn, suite, vectors, profile, questions=None):
     # One immutable generation for every variant. Never hold the snapshot during inference.
     started = time.monotonic()
     with conn.transaction(), conn.cursor() as cur:
@@ -77,6 +151,8 @@ def sample(conn, suite, vectors, profile):
                        FROM (SELECT jsonb_array_length(parsed->'facts') n FROM brain_index.documents) d""")
         pages, dated, facts = map(int, cur.fetchone())
         refs = {p for t in suite["topics"] for p in t["expected"]} | {t["path"] for t in suite["temporal"]}
+        if questions:
+            refs.update(c["path"] for c in questions["cases"])
         cur.execute("""SELECT DISTINCT path FROM brain_index.chunks c JOIN brain_index.state s
                        ON s.generation=c.generation WHERE s.singleton AND path=ANY(%s::text[])""", (sorted(refs),))
         available = {r[0] for r in cur}
@@ -90,6 +166,10 @@ def sample(conn, suite, vectors, profile):
             return paths
 
         result = evaluate(suite, available, lookup)
+        if questions:
+            result["passages"] = score_passages(cur, questions, available, vectors, profile, policy, sha)
+            short = score_passages(cur, questions, available, vectors, profile, policy, sha, "short")
+            result["passages"]["short"] = {k: short[k] for k in ("page", "markers", "cited", "strict")}
         return dict(result, sha=sha, ranker=ranker, pages=pages, dated=dated, facts=facts,
                     at=int(time.time()), elapsed=round(time.monotonic() - started))
 
@@ -114,17 +194,27 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", type=Path, required=True, help="Local questions and expected paths")
+    parser.add_argument("--questions", type=Path, help="Optional local passage cases")
     parser.add_argument("--config", type=Path, default=Path.home() / ".config/memini/indexer.json")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
     raw = args.suite.read_bytes()
+    extra = args.questions.read_bytes() if args.questions else None
     suite = json.loads(raw)
     encoder = Encoder()
     vectors = {q: vector_text(encoder.query(q)) for t in suite["topics"] for q in t["questions"].values()}
+    questions = load_questions(extra) if extra is not None else None
+    if questions:
+        for case in questions["cases"]:
+            for q in (case["query"], case["short"]):
+                if q not in vectors and needs_vector(q):
+                    vectors[q] = vector_text(encoder.query(q))
     settings = private_settings(args.config)
     with psycopg.connect(settings["BRAIN_DATABASE_URL"], autocommit=True, prepare_threshold=None,
                          connect_timeout=15) as conn:
-        result = sample(conn, suite, vectors, encoder.profile)
+        result = sample(conn, suite, vectors, encoder.profile, questions)
+    if questions:
+        result["passages"]["suite"] = hashlib.sha256(extra).hexdigest()[:12]
     result["suite"] = hashlib.sha256(raw).hexdigest()[:12]
     save(result, args.output)
     print("Quality summary", json.dumps(result, separators=(",", ":")))

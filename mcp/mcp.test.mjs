@@ -780,3 +780,30 @@ test("One current and distinctive topic can be offered from a normal search with
     {filters:{limit:1},rows:[hit]},{filters:{group_by:"passage"}},{filters:{include_indexes:true}}
   ])assert.deepEqual(await check(options),[]);
 });
+
+test("Only complete pins on the first three current strict results can save a fetch",async()=>{
+  const key="src-"+"a".repeat(20),resource="https://github.com/owner/raw/blob/"+old+"/notes/a.md#L1-L3";
+  const hit={path:"wiki/relay.md",wiki_sha:head,type:"concept",title:"Aurora relay",
+    excerpt:"The Aurora relay moved uphill. [^"+key+"]",direct_refs:[{key,resource,extra:"omit"}]};
+  async function check({row={},data={},query="Aurora relay",filters={},advance=false,fallback=false}={}){
+    let lookups=0,heads=0;
+    const calls=[];
+    const svc=service({calls,getHead:async()=>++heads>1&&advance?old:head,
+      embed:async()=>fallback?null:{embedding:[1],profile:"e5"},
+      searchDB:async()=>{lookups++;return {wiki_sha:head,relaxed:false,metadata_ready:true,
+        results:Array.from({length:4},(_,i)=>({...hit,path:"wiki/relay"+i+".md",...row})),...data}}});
+    const result=await svc.search({query,filters});
+    assert.equal(lookups,1);
+    assert.ok(calls.every(([path])=>path===".brain/forget.json"));
+    assert.equal(result.results[3].direct_refs,undefined);
+    return result.results[0].direct_refs;
+  }
+  assert.deepEqual(await check(),[{key,resource}]);
+  for(const args of [{advance:true},{fallback:true},{data:{relaxed:true}},{data:{metadata_ready:false}},
+    {filters:{mode:"lexical"}},{filters:{group_by:"passage"}},{filters:{include_indexes:true}},
+    {query:"relay 2026"},{row:{fact:{}}},{row:{type:"todo"}},{row:{direct_refs:[]}},
+    {row:{excerpt:hit.excerpt+" [^other]"}},{row:{direct_refs:[{key,resource},{key,resource}]}},
+    ...["main", "other", "path"].map(v=>({row:{direct_refs:[{key,resource:v==="main"?resource.replace(old,"main"):
+      v==="other"?resource.replace("owner/raw","owner/other"):resource.replace("notes","%2e%2e")} ]}}))
+  ])assert.equal(await check(args),undefined);
+});

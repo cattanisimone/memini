@@ -1,0 +1,52 @@
+{
+  "raw_repo": "owner/raw",
+  "cases": [
+    {
+      "query": "la boa, perché proprio all’alba?",
+      "path": "wiki/aurora/buoy.md",
+      "markers": [
+        "weather station",
+        "sunset radio slot"
+      ],
+      "simple": true,
+      "short": "boa alba"
+    },
+    {
+      "query": "who has the sunset slot again?",
+      "path": "wiki/aurora/radio.md",
+      "markers": [
+        "weather station",
+        "wind alerts"
+      ],
+      "simple": true,
+      "short": "sunset slot"
+    },
+    {
+      "query": "spare batteries, where were those?",
+      "path": "wiki/aurora/battery.md",
+      "markers": [
+        "insulated case",
+        "below the workbench"
+      ],
+      "simple": true,
+      "short": "spare batteries"
+    },
+    {
+      "query": "can we cross today?",
+      "path": "wiki/aurora/ice.md",
+      "markers": [],
+      "simple": false,
+      "short": "ice crossing"
+    },
+    {
+      "query": "how did we check ice thickness?",
+      "path": "wiki/aurora/ice.md",
+      "markers": [
+        "manual auger",
+        "before departure"
+      ],
+      "simple": false,
+      "short": "ice thickness"
+    }
+  ]
+}

@@ -65,3 +65,9 @@ Call MCP `capture` with these arguments in a disposable instance.
 Supabase Free and Grafana Cloud Free are practical starting points for light personal use within their quotas. Check [Supabase pricing](https://supabase.com/pricing) and [Grafana pricing](https://grafana.com/pricing/) before deployment. Model subscriptions, optional extra usage, electricity, networking, DNS, authentication and backups have separate terms. The [Apache license](../LICENSE) covers the code. It does not include service accounts or inference.
 
 For another host, keep the same [gateway contract](../mcp/README.md), provide a compatible Deno runtime, an OAuth issuer, PostgREST and pgvector, and replace the scheduling and secret-management steps. This is a porting plan. The supplied host automation targets macOS.
+
+## Refreshing passage citations
+
+The Indexer records pairs of offsets in the existing source list as pages change. Existing rows without pairs remain searchable. The optional writer command `python -m secondbrain.indexer --refresh-pins /path/to/local/wiki` reads an existing checkout and the configured database. It checks up to 2,000 single-part rows of at most 8 KiB each, reads files up to 64 KiB, and updates only matching Git blobs and identical source lists under the writer lock. No new service, table, vector build, Git download or Wiki write is needed. A busy writer or an outdated checkout can leave pages without pairs. Let normal refresh handle these. No full rebuild is required.
+
+The search payload can grow by up to six short source links across the first three results. The recommended simple query asks for three results. Actual token usage depends on the client. A rollback to a client that always opens the pinned source is safe. The additive metadata can remain.

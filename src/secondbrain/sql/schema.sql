@@ -505,6 +505,40 @@ BEGIN
 END
 $grant$;
 
+-- Add citations only to complete passages after the ranker has applied all filters.
+-- The evaluation role can use this same projection on its read-only snapshot.
+CREATE OR REPLACE FUNCTION brain_index.cited_results(ranked jsonb, filters jsonb)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER
+SET search_path = pg_catalog, pg_temp
+AS $citations$
+    SELECT CASE WHEN ranked->>'metadata_ready'='true'
+        AND coalesce(filters->>'group_by','page')='page'
+        AND NOT coalesce((filters->>'include_indexes')::boolean,false)
+        AND filters->>'valid_at' IS NULL AND filters->>'kind' IS NULL
+    THEN jsonb_set(ranked,'{results}',coalesce((
+        SELECT jsonb_agg(CASE WHEN pos<=3 AND NOT item ? 'fact' THEN
+            item || coalesce((
+                SELECT jsonb_build_object('direct_refs', jsonb_agg(jsonb_build_object(
+                    'key',d.parsed->'sources'->((pin->>0)::integer),
+                    'resource',d.parsed->'sources'->((pin->>1)::integer)) ORDER BY pin))
+                FROM brain_index.documents d
+                CROSS JOIN LATERAL jsonb_array_elements(d.parsed->'answer_pins') AS p(pin)
+                WHERE d.path=item->>'path' AND d.parsed#>>'{parts,0,text}'=item->>'excerpt'
+                  AND jsonb_array_length(d.parsed->'parts')=1
+                HAVING count(*) BETWEEN 1 AND 2
+            ),'{}'::jsonb) ELSE item END ORDER BY pos)
+        FROM jsonb_array_elements(ranked->'results') WITH ORDINALITY AS r(item,pos)
+    ),'[]'::jsonb)) ELSE ranked END
+$citations$;
+REVOKE ALL ON FUNCTION brain_index.cited_results(jsonb,jsonb) FROM PUBLIC;
+DO $grant$
+BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname='brain_indexer') THEN
+        GRANT EXECUTE ON FUNCTION brain_index.cited_results(jsonb,jsonb) TO brain_indexer;
+    END IF;
+END
+$grant$;
+
 CREATE OR REPLACE FUNCTION public.brain_recall(
     p_query text, p_embedding text, p_limit integer, p_context text,
     p_forget_hash text, p_profile text, p_filters jsonb
@@ -512,7 +546,7 @@ CREATE OR REPLACE FUNCTION public.brain_recall(
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, extensions, public, pg_temp
 AS $wrapper$
-    SELECT brain_index.rank_passages($1,$2,$3,$4,$5,$6,$7,true)
+    SELECT brain_index.cited_results(brain_index.rank_passages($1,$2,$3,$4,$5,$6,$7,true),$7)
 $wrapper$;
 
 

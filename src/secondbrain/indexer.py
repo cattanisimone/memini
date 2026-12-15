@@ -224,16 +224,59 @@ def write_batch(cur, target, encoder, batch: list) -> int:
     return len(payloads)
 
 
+def refresh_passage_pins(connection, mirror: Path):
+    """Optional one-time metadata upgrade from an existing, read-only local Wiki."""
+    from .gitstore import git_blob_id
+
+    root = mirror.resolve(strict=True)
+    with connection.transaction(), connection.cursor() as cur:
+        cur.execute("""SELECT path, blob_sha FROM brain_index.documents
+                       WHERE NOT parsed ? 'answer_pins' AND jsonb_array_length(parsed->'parts')=1
+                       AND pg_column_size(parsed) <= 8192 ORDER BY path LIMIT 2000""")
+        candidates = cur.fetchall()
+    updates = []
+    for path, sha in candidates:
+        try:
+            file = (root / path).resolve(strict=True)
+            if not file.is_relative_to(root) or not file.is_file():
+                continue
+            with file.open("rb") as handle:
+                raw = handle.read(65537)
+            if len(raw) > 65536 or git_blob_id(raw) != sha:
+                continue
+            page = parse_page(path, raw)
+        except (ValueError, OSError, RuntimeError):
+            continue
+        if page.get("answer_pins"):
+            updates.append((json.dumps(page["answer_pins"]), path, sha, json.dumps(page["sources"])))
+    if not updates:
+        return 0
+    with connection.transaction(), connection.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_xact_lock(%s::bigint)", (LOCK_ID,))
+        if not cur.fetchone()[0]:
+            return 0
+        # A generation may have advanced during file reads. Never change its content or vectors.
+        cur.executemany("""UPDATE brain_index.documents SET parsed=jsonb_set(parsed,'{answer_pins}',%s::jsonb)
+                           WHERE path=%s AND blob_sha=%s AND parsed->'sources'=%s::jsonb
+                           AND NOT parsed ? 'answer_pins'""", updates)
+        return cur.rowcount
+
+
 def main() -> None:
     import psycopg
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--init-db", action="store_true", help="Install the database schema and exit")
     parser.add_argument("--rebuild", action="store_true", help="Reparse every wiki document at HEAD")
+    parser.add_argument("--refresh-pins", type=Path, help="Reuse exact blobs from an existing local Wiki checkout")
     args = parser.parse_args()
     dsn = os.getenv("BRAIN_DATABASE_URL") or os.getenv("DATABASE_URL")
     if not dsn:
         parser.error("Set BRAIN_DATABASE_URL or DATABASE_URL")
+    if args.refresh_pins:
+        with psycopg.connect(dsn, autocommit=True) as db:
+            print("Updated passage citations", refresh_passage_pins(db, args.refresh_pins))
+        return
     if args.init_db:
         with psycopg.connect(dsn, autocommit=True) as db:
             install_schema(db)

@@ -217,6 +217,48 @@ def sections(body: str, generated_definitions: Collection[str] = (), *, facts=No
     return first_title, output
 
 
+def passage_pins(body, items, sources, parts):
+    """Bind cited text to immutable resources by position in the existing source list."""
+    if len(parts) != 1 or body.count(MANAGED_START) != 1 or body.count(MANAGED_END) != 1:
+        return []
+    before, _, managed = body.partition(MANAGED_START)
+    managed, _, after = managed.partition(MANAGED_END)
+    text = parts[0]["text"]
+    if (before.strip() or after.strip() or not text or
+            re.search(r"@valid\[|@supersedes\[|<!--|\x60|~~~|\\", managed)):
+        return []
+    keys = sorted(set(FOOTNOTE.findall(text)))
+    if not 1 <= len(keys) <= 2 or len(items) != len(keys):
+        return []
+    # The entire body must be the returned passage followed only by its definitions.
+    definitions, pins = [], []
+    for key in keys:
+        match = [i for i in items if isinstance(i, dict) and i.get("id") == key]
+        if len(match) != 1 or not re.fullmatch(r"src-[0-9a-f]{20}", key):
+            return []
+        item = match[0]
+        resource = item.get("resource")
+        if not isinstance(resource, str) or len(resource) > 400:
+            return []
+        url = re.fullmatch(r"https://github\.com/[\w-]+/[\w.-]+/blob/([0-9a-f]{40})/([^?#\s<>]+)"
+                           r"(?:#L([1-9]\d*)(?:-L([1-9]\d*))?)?", resource, re.ASCII)
+        if (not url or item.get("sha") != url[1] or item.get("path") != url[2] or
+                (url[4] and int(url[4]) < int(url[3])) or
+                any(t in ("", ".", "..", ".git") for t in url[2].split("/"))):
+            return []
+        definitions.append(f"[^{key}]: <{resource}>")
+        pins.append([sources.index(key), sources.index(resource)])
+    content = managed.strip()
+    if not content.startswith(text) or FOOTNOTE.sub("", text).find("[^") != -1:
+        return []
+    tail = content[len(text):]
+    if not tail.startswith("\n") or sorted(tail.strip().splitlines()) != sorted(definitions):
+        return []
+    if re.search(r"(?m)^\s*\[\^.+?\]:", text):
+        return []
+    return pins
+
+
 def parse_page(path: str, raw: bytes) -> dict:
     try:
         meta, body = split_frontmatter(raw.decode("utf-8"))
@@ -241,7 +283,13 @@ def parse_page(path: str, raw: bytes) -> dict:
             raise ValueError("context must be a non-empty string")
         sources = string_ids(meta.get("sources"), "sources", ("evidence_id", "id", "path", "url", "fingerprint", "resource", "page_id"))
         dependencies = string_ids(meta.get("depends_on"), "depends_on", ("page_id", "id", "path"))
-        return {"id": page_id, "title": title, "context": context, "sources": sorted(sources),
+        ordered = sorted(sources)
+        pins = []
+        if (not facts and not path.endswith("/index.md") and meta.get("type") in ("project", "concept", "person", "event", "entity", "note")
+                and meta.get("status", "active") in ("active", "current")):
+            pins = passage_pins(body, source_items, ordered, parts)
+        return {"id": page_id, "title": title, "context": context, "sources": ordered,
+                **({"answer_pins": pins} if pins else {}),
                 "type": meta.get("type") if isinstance(meta.get("type"), str) else None,
                 "projects": page_classification(meta).get("project", []),
                 "relations": page_relations(meta),

@@ -102,6 +102,25 @@ function pinnedSource(value) {
   } catch { return null; }
 }
 
+// These links cover a single complete indexed body. The caller must still check
+// whether a specific statement answers the question and cites the relevant key.
+export function passageRefs(row,rawRepo) {
+  const refs=row.direct_refs, text=row.excerpt;
+  if (!rawRepo || !Array.isArray(refs) || !refs.length || refs.length>2 || row.fact ||
+      row.path.endsWith("/index.md") || ["index","profile","todo"].includes(row.type) ||
+      typeof text!=="string" || /@valid\[|@supersedes\[|<!--|\x60|~~~|\\/.test(text)) return;
+  const keys=new Set(Array.from(text.matchAll(footnote),m=>m[1]));
+  if(keys.size!==refs.length||text.replace(footnote,"").includes("[^"))return;
+  const checked=[];
+  for(const entry of refs){
+    const {key,resource}=entry??{};
+    if(typeof key!=="string"||!/^src-[a-f0-9]{20}$/.test(key)||!keys.delete(key)||
+       pinnedSource(resource)?.repo!==rawRepo||resource.length>400)return;
+    checked.push({key,resource});
+  }
+  return checked;
+}
+
 export function explainPage(text,meta,repo,{claim_id,include_history,valid_at},rawRepo) {
   const clean=text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/,"")
     .replace(/<!--[\s\S]*?(?:-->|$)/g,comment=>comment.replace(/[^\n]+/g," "));

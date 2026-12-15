@@ -152,6 +152,8 @@ Memini is a personal project shared for technical review. See the [development n
 
 [svdepasquale’s notes on vault-engine](https://github.com/cattanisimone/memini/issues/2) prompted two checks. [Idea review](docs/ideas.md#review-by-purpose) now distinguishes an invitation to reflect from a practical recommendation. A [topic hint](mcp/README.md#retrieval-contract) can reuse an existing search. Neither feature runs vault-engine or adds a model call.
 
+Silvio De Pasquale’s [first two observations about vault-engine](https://github.com/cattanisimone/memini/issues/2) motivated the [passage benchmark](benchmarks/README.md#passage-coverage). It compares conversational questions with short searches and checks whether one excerpt contains the expected evidence. Our [search contract](mcp/README.md#cited-passages) lets clients answer simple questions from a complete cited passage. Both use the existing index and require no vault-engine code or service.
+
 ## License
 
 Memini is licensed under the [Apache License 2.0](LICENSE). You can use, modify and distribute the software, including commercially, subject to the license terms. Third-party dependencies and external services retain their own terms.

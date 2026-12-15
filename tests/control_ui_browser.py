@@ -58,6 +58,9 @@ GRAPH = {
 HOUR_NOW = int(time.time() // 3600) * 3600
 STATUS = {
     "quality": [{"sha": "a"*40, "suite": "b"*12, "ranker": "c"*12, "elapsed": 125, "at": HOUR_NOW, "missing": 0, "improved": 20,
+                 "passages": {"n": 6, "marked": 5, "simple": 2, "missing": 1, "suite": "d"*12,
+                              "short": {"page": [4,5], "markers": [3,4], "cited": [2,3], "strict": [1,2]},
+                              "page": [3,5], "markers": [2,4], "cited": [1,3], "strict": [0,1]},
                  "regressed": 8, "negative": [4,4], "temporal": [8,8], "dated": 17, "facts": 19,
                  "pages": 1151, "groups": {
                      mode: {k: {"n": 25*m, "first": 10*m, "five": hits*m, "mrr": 0.54}
@@ -722,6 +725,8 @@ def check_browser():
         expect(page.locator(".quality .dm-kpi")).to_contain_text("20 of 25 questions")
         expect(page.locator(".quality")).to_contain_text("8 / 8")
         expect(page.locator(".quality")).to_contain_text("cccccccc")
+        expect(page.get_by_role("heading",name="Passage coverage")).to_be_visible()
+        expect(page.get_by_role("row", name="Markers and direct citations 5 1 3 2 3")).to_be_visible()
         expect(page.locator(".quality")).to_contain_text("2m 5s")
         page.get_by_label("Language",exact=True).select_option("all")
         navigation.get_by_role("link",name="Cloud",exact=True).click()
@@ -989,6 +994,10 @@ def check_architecture_map(page, views):
         if key == "benchmark":
             expect(drawer).to_contain_text("80.0%")
             expect(drawer).to_contain_text("Offline E5")
+            expect(drawer).to_contain_text("all markers in one excerpt")
+        if key == "index":
+            expect(drawer).to_contain_text("bounded metadata refresh")
+            expect(drawer).to_contain_text("direct citations for complete passages")
         if key == "ideator":
             expect(drawer).to_contain_text("current cited decisions and preferences")
             expect(drawer).to_contain_text("1,400 characters per page")

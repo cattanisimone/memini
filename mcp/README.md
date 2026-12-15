@@ -154,3 +154,11 @@ The dependency-free protocol tests also run with `deno test mcp/mcp.test.mjs`. T
 New summaries and details include `purpose` independently of `category`. The publishing worker sends `premises`, `value`, `novelty` and either `perspective` for `exploratory` or `feasibility` for `practical`. A question uses `first_step`. The gateway requires the matching checks and records failed proposals as filtered. Historical records can lack purpose and still use `priority`. Keep the same seven Ideas tools, grants, revision checks and event keys.
 
 With BRAIN_IDEAS_REPO configured, one OAuth permission, `brain:ideas`, covers listing, reading, commenting, accepting, dismissing, deferring and marking notification delivery. Configure the API permission, assign it to the owner and allow it for the intended user-delegated application. Refresh tool discovery and reauthorize the client. A Wiki-only token cannot read ideas. See [Ideas operations](../docs/ideas.md).
+
+## Cited passages
+
+Use one short query with `filters.limit=3` for simple recall. Keep the terms that determine scope. The API default and all existing IDs stay compatible. `brain:read` is sufficient. No new tool, permission, model call or Raw read is involved.
+
+A result among the first three can carry `direct_refs`, an array of up to two `{key,resource}` pairs. Each key occurs in the complete single passage of a managed page. The source record, definition and immutable Raw URL must agree. PostgreSQL attaches links after ranking. The gateway checks the current Wiki revision, policy, Raw repository, metadata and strict hybrid page mode. Dated facts, indexes, lexical fallback, relaxed matches and older rows without this metadata continue to use normal verification.
+
+Only skip `fetch` for an unambiguous low-risk fact stated in full by the cited text. Match the statement’s footnote to its key, link the pinned Wiki and source, and preserve qualifications. Links do not verify the original evidence. Use the pinned compact fetch for missing context or doubt. Open the full source for indirect citations or audits. Always verify current status, preferences, decisions, actions, sensitive topics, consequential advice and conflicts. A topic hint remains a navigation aid.

@@ -532,6 +532,16 @@ def test_retrieval_reports_are_sanitized_and_reconciled(tmp_path):
     path.write_text(json.dumps([sample]))
     clean = retrieval_reports(path)
     assert clean[0]["facts"] == 2 and "private" not in json.dumps(clean)
+    sample["passages"] = dict(n=6, marked=5, simple=2, missing=1, suite="b"*12, query="private",
+                              short=dict(page=[4,5], markers=[3,4], cited=[2,3], strict=[1,2], text="private"),
+                              page=[3, 5], markers=[2, 4], cited=[1, 3], strict=[0, 1])
+    path.write_text(json.dumps([sample]))
+    clean = retrieval_reports(path)
+    assert clean[0]["passages"]["strict"] == [0, 1] and "private" not in json.dumps(clean)
+    sample["passages"]["strict"] = [2, 2]
+    path.write_text(json.dumps([sample]))
+    assert retrieval_reports(path) == []
+    del sample["passages"]
     sample.update(ranker="f"*12, elapsed=125)
     path.write_text(json.dumps([sample]))
     assert retrieval_reports(path)[0]["elapsed"] == 125

@@ -262,6 +262,19 @@ class IndexDatabaseTest(unittest.TestCase):
         self.assertEqual(report["regressed"], 0)
         print("Aurora retrieval", json.dumps(report["groups"], sort_keys=True))
 
+
+        questions = quality["load_questions"](quality["SUITE"].with_name("questions.json").read_bytes())
+        for field in ("query", "short"):
+            v = {c[field]: vector_text(encoder.query(c[field])) for c in questions["cases"]}
+            with self.db.cursor() as cur:
+                score = quality["score_passages"](cur, questions, set(pages), v, encoder.profile,
+                                                  EMPTY_HASH, Wiki(pages).head(), field)
+            self.assertEqual(score["missing"], 0)
+            self.assertEqual(score["marked"], 4)
+            self.assertGreaterEqual(score["markers"][1], 3)
+            self.assertEqual(score["strict"], [0, 0])  # Plain field notes have no immutable Raw pins.
+            print("Aurora passages", field, json.dumps(score))
+
     def test_typed_links_survive_indexing_in_both_directions(self):
         install_schema(self.db)  # Upgrading an existing installation must be safe.
 
@@ -279,6 +292,73 @@ class IndexDatabaseTest(unittest.TestCase):
             link, = result["related"]
             self.assertEqual((link["path"], link["reason"], link["relation"]),
                              (f"wiki/{target}.md", reason, "instance_of"))
+
+    def test_complete_passage_refs_and_local_metadata_upgrade(self):
+        import tempfile
+        from secondbrain.gitstore import git_blob_id
+        from secondbrain.indexer import refresh_passage_pins
+
+        path = "wiki/relay.md"
+        key = "src-" + "a" * 20
+        sha = "b" * 40
+        resource = f"https://github.com/owner/raw/blob/{sha}/notes/a.md#L1-L2"
+        ref = f"[^{key}]"
+        body = f"""---
+type: concept
+sources:
+- id: {key}
+  resource: {resource}
+  path: notes/a.md
+  sha: {sha}
+---
+<!-- dreamer:begin -->
+# Aurora relay
+
+The relay moved uphill. {ref}
+
+{ref}: <{resource}>
+<!-- dreamer:end -->
+"""
+        for invalid in [body.replace("concept", "todo"), body.replace("uphill", "@valid[2026-01-01,)"),
+                        body.replace("uphill", "\x60uphill\x60"), body.replace("uphill", "x"*1500),
+                        body.replace(sha, "main", 1), body.replace("uphill", "[^unknown]"),
+                        body.replace("<!-- dreamer:end -->", f"{ref}: <{resource}>\n<!-- dreamer:end -->"),
+                        body.replace("The relay", "## History\nThe relay"), body+"A manual correction."]:
+            self.assertNotIn("answer_pins", parse_page(path, invalid.encode()))
+        self.git = Wiki({path: body})
+        reconcile(self.db, self.git, self.encoder)
+        expected = [{"key": key, "resource": resource}]
+        def refs(filters=None):
+            return self.recall("Aurora relay", filters)["results"][0].get("direct_refs")
+        self.assertEqual(refs(), expected)
+        from importlib.util import module_from_spec, spec_from_file_location
+        spec = spec_from_file_location("quality", Path(__file__).resolve().parents[1] / "scripts/retrieval_quality.py")
+        quality = module_from_spec(spec)
+        spec.loader.exec_module(quality)
+        result = self.db.execute(quality.PASSAGES, ("Aurora relay", None, EMPTY_HASH, None,
+                                 ["moved", "UPHILL"], "https://github.com/owner/raw/blob/", path)).fetchone()
+        self.assertEqual(result[1:], ("true", "false", 1, 1, 1))
+        for markers, prefix, expected_ranks in [(["moved", "absent"], "owner/raw", (1, None, None)),
+                                          (["moved"], "owner/other", (1, 1, None))]:
+            result = self.db.execute(quality.PASSAGES, ("Aurora relay", None, EMPTY_HASH, None,
+                                     markers, f"https://github.com/{prefix}/blob/", path)).fetchone()
+            self.assertEqual(result[3:], expected_ranks)
+        self.assertIsNone(refs({"group_by": "passage"}))
+        self.assertIsNone(refs({"include_indexes": True}))
+        old = self.db.execute("SELECT generation FROM brain_index.state").fetchone()
+        self.db.execute("UPDATE brain_index.documents SET parsed=parsed-'answer_pins', blob_sha=%s",
+                        (git_blob_id(body.encode()),))
+        with tempfile.TemporaryDirectory() as root:
+            file = Path(root) / path
+            file.parent.mkdir()
+            file.write_text(body+"changed")
+            self.assertEqual(refresh_passage_pins(self.db, Path(root)), 0)
+            self.assertIsNone(refs())
+            file.write_text(body)
+            self.assertEqual(refresh_passage_pins(self.db, Path(root)), 1)
+            self.assertEqual(refresh_passage_pins(self.db, Path(root)), 0)
+        self.assertEqual(refs(), expected)
+        self.assertEqual(self.db.execute("SELECT generation FROM brain_index.state").fetchone(), old)
 
     def test_recall_and_context_policy_contract(self):
         self.db.execute((Path(__file__).parent / "recall.sql").read_text(encoding="utf-8"))

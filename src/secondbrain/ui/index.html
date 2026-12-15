@@ -1643,6 +1643,13 @@ function qualityView(){
     const g=group(key);return `<tr><td>${name}</td><td>${g.n}</td><td>${bar(g,'first')}</td><td>${bar(g,'five')}</td><td>${mrr(g)}</td></tr>`;
    }).join(''))}
    <p>Hit rates measure whether a reference page ranks first or in the top five. MRR averages the reciprocal of its first rank, with zero for misses. These scores cover ranking only.</p></section>`;
+ const p=r.passages;
+ const passages=p?`<section class="dm-panel"><h2>Passage coverage</h2>
+   ${dTable(['Measure','Cases','Question @1','Question @3','Keywords @1','Keywords @3'],[
+     ['Reference page','page',p.n],['All markers in one excerpt','markers',p.marked],
+     ['Markers and direct citations','cited',p.marked],['Simple question with a strict cited match','strict',p.simple]
+   ].map(([label,key,n])=>`<tr><td>${label}</td><td>${n}</td><td>${p[key][0]}</td><td>${p[key][1]}</td><td>${p.short[key][0]}</td><td>${p.short[key][1]}</td></tr>`).join(''))}
+   <p>Separate set with paired questions and keywords · ${p.missing} missing reference pages · Suite ${esc(p.suite)}. Matching words and citations cannot establish correctness or measure actual calls saved.</p></section>`:'';
  const breakdown=`<section class="dm-panel"><h2>Languages</h2>${dTable(['Language','Hit@1','Change','Hit@5','Change'],Object.entries(langs).map(([k,name])=>{
      const h=group('hybrid',k),b=group('baseline',k);
      return `<tr><td>${name}</td><td>${pct(h,'first')}</td><td>${delta(h,b,'first')}</td><td>${pct(h,'five')}</td><td>${delta(h,b,'five')}</td></tr>`;
@@ -1650,7 +1657,7 @@ function qualityView(){
  return `<div class="dm quality">${title}${warnings.length?`<p role="status" class="dm-warning">${esc(warnings.join(' · '))}</p>`:''}
    ${dKpis([['Hit@1',pct(live,'first'),rate(live,'first'),'accent'],['Hit@5',pct(live,'five'),rate(live,'five')],
      ['MRR@5',mrr(live),'Previous hybrid '+mrr(old)],['Hit@5 change',delta(live,old,'five'),'vs previous hybrid']])}
-   ${comparison}<div class="dm-pair">${breakdown}
+   ${comparison}${passages}<div class="dm-pair">${breakdown}
    <section class="dm-panel cloud-detail"><h2>Full suite checks</h2>
    <dl>${[['Unknown identifiers',r.negative.join(' / ')],['Date boundaries',r.temporal.join(' / ')],['Dated facts',r.facts],
      ['Pages with dates',r.dated+' / '+r.pages],['Improved ranks',r.improved],['Regressed ranks',r.regressed]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
@@ -2306,7 +2313,7 @@ const ARCH_NODES = {
   sampler:['Capacity sampler','Every 6 hours','Schedule on the worker every six hours if you use Supabase. It collects database size, Edge activity and measured Indexer and Atlas reads. Management credentials stay out of the samples.'],
   usage:['Usage history','Local counters','Local samples feed the storage trend and the measured traffic by component. Shared gateway traffic includes the Ideas API and Capture.'],
   cloud:['Cloud','Usage by component','The Control room reads local counters for capacity, Edge calls and traffic. Samples older than twelve hours are marked stale.'],
-  benchmark:['Benchmark','Offline E5','Schedule on the worker or run after ranking changes. Offline E5 and a read-only index snapshot compare lexical, baseline hybrid and current hybrid ranking on the configured suite in four languages. No live query encoder calls are needed.'],
+  benchmark:['Benchmark','Offline E5','Schedule on the worker or run after ranking changes. Separate passage checks compare full questions with keywords and count all markers in one excerpt and direct citations at ranks one and three. Offline E5 and a read-only index snapshot compare lexical, baseline hybrid and current hybrid ranking on the configured suite in four languages. No live query encoder calls are needed.'],
   reports:['Quality history','Local scores','Local aggregate reports preserve hit rates by language, suite and ranking version. The Control room reads the latest eligible samples.'],
   quality:['Quality','Hit@5 · MRR@5','Compare Hit@1, Hit@5 and reciprocal rank at five for English, Italian, Spanish and Portuguese. Results are tied to the measured index revision.'],
   ext: ['Extractor ChatGPT', 'Optional adapter', 'Runs on the Mac worker. Claude Code drives the signed-in Chrome session. ChatGPT publishes a best-effort batch and checkpoint to extractors/chatgpt/daily/ in Raw through its GitHub plugin.', ['extractor']],
@@ -2324,7 +2331,7 @@ const ARCH_NODES = {
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
   dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Idle reviews use short-lived local page hashes to vary optional choices. The rotating window and top two available matches keep priority. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
   wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. Capture outcomes stay outside pages and search. The Inspector groups directly cited passages, separates unresolved citations from unknown origins and shows dated decisions. Other page references stay folded. Pinned external links open in GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
-  index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
+  index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. The Indexer pairs citations with source records on complete pages. A local Wiki checkout can supply matching blobs for a bounded metadata refresh. Search can return direct citations for complete passages in the first three current strict hybrid results. Clients still check the statement and open the source for ambiguity or higher stakes. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
   mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 13 tools before optional project tools. Search, fetch, context and changes read memory. Explain reads dated Wiki claims and separates direct citations from premises without opening Raw. It checks one earlier claim on the page and optionally filters by effective date before the 24-claim limit. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Context can return the type and direction of a Wiki link. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. A topic hint can point to one distinctive match in existing results. It starts no background searches. The discovery probe checks OAuth metadata and reachability.', ['mcp']],

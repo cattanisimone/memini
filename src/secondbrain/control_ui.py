@@ -88,6 +88,23 @@ def retrieval_reports(path):
                 if not re.fullmatch("[0-9a-f]{12}", raw["ranker"]):
                     return []
                 row.update(ranker=raw["ranker"], elapsed=count(raw["elapsed"]))
+            if "passages" in raw:
+                data = raw["passages"]
+                section = {k: count(data[k]) for k in ("n", "marked", "simple", "missing")}
+                if not re.fullmatch("[0-9a-f]{12}", data["suite"]):
+                    return []
+                section["suite"] = data["suite"]
+                if not section["simple"] <= section["marked"] <= section["n"] <= 40:
+                    return []
+                section["short"] = {}
+                for source, target in ((data, section), (data["short"], section["short"])):
+                    ceiling = [section["n"] - section["missing"]] * 2
+                    for key, base in (("page", "n"), ("markers", "marked"), ("cited", "marked"), ("strict", "simple")):
+                        first, three = map(count, source[key])
+                        if first > three or first > ceiling[0] or three > min(section[base], ceiling[1]):
+                            return []
+                        target[key] = ceiling = [first, three]
+                row["passages"] = section
             for key in ("negative", "temporal"):
                 passed, total = map(count, raw[key])
                 if passed > total:

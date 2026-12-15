@@ -38,6 +38,17 @@ python scripts/retrieval_quality.py \
 
 The latest 12 reports keep counters, revision, suite and ranker identifiers. Place the report next to the backlog file for [Monitoring → Quality](../docs/monitoring.md#cloud-and-quality). Compare runs with matching reference sets and check missing questions before interpreting a gain. A fixture score measures ranking on this corpus. Check the actual client, authorization, fallback and citations separately.
 
+## Passage coverage
+
+[Silvio De Pasquale’s vault-engine measurements](https://github.com/cattanisimone/memini/issues/2) suggested measuring the actual text available before a fetch. [The separate cases](questions.json) pair a conversational question with a short query made from the question and its context. This is a development set. The author knows the reference pages. Keep the original ranking suite and its fingerprint independent.
+
+Each case names one expected path and literal markers. Empty markers score page retrieval only. A marked hit needs every substring, ignoring case, in **one excerpt of that page**. Cited hits also require indexed pins for the configured Raw repository. The strict row counts only cases labeled simple, with a vector and no query relaxation. Dates and quoted or numeric queries follow the gateway’s lexical rule. Missing paths remain in the denominator. Quality displays cumulative counts at ranks one and three against the same snapshot.
+
+These measures estimate text coverage. They cannot detect a negated claim, validate the truth of a source, confirm the live Wiki head or count actual client calls avoided. The gateway and reader still check the statement. Never use a marked hit alone to authorize an action. No prompts, excerpts or URLs go into the report. At most 40 pairs can run in the same read-only snapshot, with offline vectors and one rank query per wording. The client issues just one search during normal use.
+
+
+The included cases are fictional. Plain Aurora field notes lack immutable Raw citations, so the citation checks must abstain. A separate generated page in the database tests exercises the positive case. For your own index, pass `--questions /path/to/private/questions.json` alongside `--suite` to `scripts/retrieval_quality.py`. Set `raw_repo` to your own repository. Keep real questions, labels and reports outside the public checkout. Omitting the option preserves the original ranking run.
+
 ### Question recovery
 
 [@svdepasquale's report](https://github.com/cattanisimone/memini/issues/1) reproduced the empty lexical result on a question about pruning apple trees. His [vault-engine measurements](https://github.com/cattanisimone/memini/issues/2) inspired the rank-one and change-of-answer checks. These are independent tests with fictional data. The [30 questions and 12 negative controls](../tests/fixtures/lexical_questions.json) are new translations and probes, distinct from the reporter's private evaluation set.

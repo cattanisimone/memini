@@ -3,7 +3,11 @@ name: brain-memory
 description: Find prior decisions, project context and remembered facts in the owner's Memini. Use for explicit memory requests, todos and concrete follow-ups where an earlier decision, constraint or preference could change the answer, even without an explicit request to remember.
 ---
 
-Use the configured `brain` MCP server. Use a short `search` in the user’s language when earlier work could change the answer. Choose a relevant result and verify claims with `fetch` using its pinned ID. If the owner gives a wiki path, fetch it directly. Fetch `wiki/index.md` to browse the available topics. Search matches are candidates. Use the fetched page and its citations to confirm an answer. Link the page or its pinned source.
+Use the configured `brain` MCP server. When earlier work could change the answer, use one short `search` in the user’s language. For ordinary recall, set `filters.limit` to 3 when supported. Keep distinctive names and constraints from the conversation. Preserve dates, negation and identifiers. Never guess missing context. If the owner gives a Wiki path, fetch it directly. Fetch `wiki/index.md` to browse topics.
+
+For a simple, low-risk question about a recorded fact, you may answer from one excerpt only if the result has `direct_refs`, mode is hybrid, metadata is ready, relaxed is false and there is no fallback. The cited statement itself must explicitly answer the whole question with no ambiguity, conflicting evidence or missing qualifier. Match its footnote to the returned key, cite the pinned Wiki URL and relevant source, and attribute the statement to the record. A link alone does not establish truth or mean you opened Raw.
+
+Otherwise verify the best result with `fetch` using its pinned ID. Always verify for sensitive or consequential topics, dates, preferences, decisions, current status, recommendations, actions, conflicting evidence, requests for proof or incomplete passages. Check live state where needed. Never retry just to obtain citations. Do not combine fragments into a fact.
 
 ## Relevant reminders
 
