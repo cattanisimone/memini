@@ -69,3 +69,18 @@ Each entry in the [reviewed reference](../tests/fixtures/memory_baseline.json) i
 Record the intended metric, preserve other passing cases and compare the same inputs on both revisions. Page characters and call counts help spot extra work. They do not measure billed tokens, latency or the usefulness of generated ideas. The position sweep probes truncation by design. Its fractions are not estimates of traffic or model accuracy. Evaluate downstream usefulness separately with the same model, page pairs and budget, hiding the method from the reviewer.
 
 Keep the reference fixed during an experiment. After accepting a change, review the candidate JSON from its clean commit and promote the improved results in a separate diff. Preserve every passing target. The comparator rejects a changed case-module fingerprint, missing outcomes and metric-set changes. When cases change, run the new suite against the previous code first and start a new comparison series. Use the existing retrieval benchmark for database ranking and multilingual questions.
+
+### Optional attribution contract for message adapters
+
+Use `secondbrain.attribution.commitment_role` on the decisive approved
+excerpt. Supply the trusted author flag in `mine`, mark a personal action
+with `personal=True` and set `author_marked` only if a third-party proposal
+identifies this exact sender. Omit an unsupported commitment when the
+result is `None`. This checks authorship and a few common acknowledgements.
+The meaning of the statement still requires review.
+
+`evidence_trace(primary, context)` accepts local records containing
+`id`, `at`, `mine` and `text`. Use a stable, opaque local ID. Bind the
+result to the version of the proposal. Changing any of up to three
+supporting excerpts changes the trace. Keep these pseudonymous references
+private. The helper is optional and enables no collection or publication.
