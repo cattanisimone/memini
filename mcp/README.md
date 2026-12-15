@@ -78,6 +78,10 @@ manually. No new OAuth grant is required.
 
 ## Retrieval contract
 
+Grouped search checks standalone dated claims with one explicit `depends_on` entry and one dated fact on the page. A copy drops out of the shortlist when its premise has no indexed passage, or when the source explicitly replaces the same claim in the same context. Replacement requires matching kind, start, wording and citation keys, an unambiguous old section, and a same-kind `@supersedes` starting at the old interval's exclusive end. The check uses `valid_at` or the current UTC day. Earlier dates keep the copy while its source is indexed.
+
+Use `group_by="passage"` to audit individual passages, including unsupported copies. Unfiltered quoted, numeric and history queries keep their existing behavior. Mixed prose, multiple dependencies and paraphrases need manual verification. The check runs after page selection, so a filtered page may leave fewer hits. It never rewrites the Wiki or relaxes forgetting rules.
+
 Grouped search can replace a link list under `Pagine collegate` or `Related pages` with the next passage on the same page when it also matches the strict lexical query. The score belongs to the page. Quoted queries, explicit navigation terms, passage grouping and fact filters keep their original excerpts. Use `group_by="passage"` to inspect individual matches.
 
 In compact section reads, only unused single-line Git pins matching a unique source entry are candidates for removal. Inline citations, referenced definitions, manual notes, full reads and provenance fallback remain available. This adapts [Supermemory’s visible-context check](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/packages/tools/src/tools-shared.ts#L295-L320). The gateway still reads the pinned page once under `brain:read`. Tool names, scopes, schema, policy checks and client calls are unchanged.

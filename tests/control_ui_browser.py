@@ -991,7 +991,8 @@ def check_architecture_map(page, views):
         expect(drawer.locator(f'a[href="{url}"]')).to_be_visible()
         if key == "rank":
             for detail in ("word stems on up to 40 passages", "cannot override E5", "current interval",
-                           "second exact match on the same page"):
+                           "second exact match on the same page", "declared premise",
+                           "Passage mode keeps the audit trail"):
                 expect(drawer).to_contain_text(detail)
         if key == "benchmark":
             expect(drawer).to_contain_text("80.0%")
