@@ -153,6 +153,36 @@ def scheduled_batch_size(files, state):
     return 8 if captures >= 8 else 4
 
 
+def _capture(source):
+    parts = source["path"].split("/")
+    return (len(parts) == 4 and parts[0] == "mcp" and parts[3] == "capture.json"
+            and bool(parts[1] and parts[2]) and source["author"] == parts[1]
+            and source["evidence_id"] == "/".join(parts[:3]))
+
+
+def record_handling(rows, before, state, referenced):
+    """Fold only validated fragments into a version-specific historical outcome."""
+    for row in rows:
+        source = row["source"]
+        if not _capture(source):
+            continue
+        path = source["path"]
+        record = state["processed"][path]
+        current = "referenced" if source["id"] in referenced else "reviewed"
+        start = source["span"][0]
+        if start:
+            prior = record.get("handling")
+            if prior is None:
+                previous = before.get("processed", {}).get(path, {})
+                if previous.get("version") == record["version"] and previous.get("offset") == start:
+                    prior = previous.get("handling")
+            if prior not in ("reviewed", "referenced", "mixed"):
+                continue  # Older partial checkpoint. The prefix is unknown.
+            if prior != current:
+                current = "mixed"
+        record["handling"] = current
+
+
 def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
     done = state.setdefault("processed", {})
     seen = set(state.setdefault("seen_content", []))
@@ -168,6 +198,7 @@ def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
         if offset == -1:
             continue
         text, parts = evidence_units(raw, sha, files, path)
+        duplicate = False
         for start, stop, source in parts:
             if stop <= offset:
                 continue
@@ -176,6 +207,7 @@ def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
             # Collapse exact repeats within one actor/extractor, preserve attribution.
             corpus_key = digest(str(source["author"]) + "\n" + source["fingerprint"])
             if keys & excluded or corpus_key in seen:
+                duplicate = offset == 0 and keys.isdisjoint(excluded) and _capture(source)
                 offset = stop
                 continue
             offset = max(offset, start)
@@ -203,6 +235,8 @@ def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
             if len(rows) == limit:
                 break
         done[logical_path] = {"version": version, "offset": -1 if offset >= len(text) else offset}
+        if duplicate:
+            done[logical_path]["handling"] = "duplicate"
         if len(rows) == limit:
             break
     if rows:

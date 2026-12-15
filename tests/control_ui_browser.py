@@ -900,7 +900,8 @@ def check_architecture_map(page, views):
     views.get_by_role("button", name="Memory").click()
 
     drawer = page.get_by_role("region", name="Component details")
-    for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
+    for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),
+                      ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                         ("wiki", "groups directly cited passages"),
                         ("index", "mutual neighbors for placement"), ("mcp", "type and direction of a Wiki link")]:
         page.locator(f'.arch-node[data-arg="{key}"]').press("Enter")

@@ -58,6 +58,18 @@ Dreamer compares the current evidence with a rotating sample of Wiki pages. In a
 
 During idle review, Dreamer can bring together pages with matching titles in the same context or shared terms that suggest a project. It also prioritizes missing classifications within the page budget and preserves owner overrides. These are review suggestions. A merge still needs evidence of identity and must preserve citations, authored content and redirects. A dated observation and a recurring survey can remain distinct.
 
+**MCP capture outcomes.** For newly processed captures, the Dreamer can record an optional `handling` value on the existing versioned file cursor under `processed` in `.brain/dreamer-state.json`. Read it at the committed Wiki revision with its version and offset. A positive offset is partial. An offset of `-1` indicates that scanning reached the end. The value summarizes the fragments processed at that time.
+
+| Value | Meaning |
+| --- | --- |
+| `reviewed` | A validated pass received the fragment without using its source key directly on a changed Wiki page. |
+| `referenced` | Each reviewed fragment had its key accepted by the publisher on at least one changed page. Multiple references to the same fragment count once. |
+| `mixed` | Only some reviewed fragments were referenced. |
+| `duplicate` | The scanner skipped the whole capture because its author and normalized payload fingerprint were already seen. |
+| Absent | Unknown. This includes old or partially upgraded checkpoints, suppressed entries, control requests and invalid attribution. |
+
+Use this diagnostic only for processing history. A citation can change or be withdrawn later. Verifying current visibility, indexing and a successful search requires separate checks. The field stores no content, model output or page lists. The existing commit publishes the cursor together with edits. Conflicts, failed validation and dry runs publish neither. A withdrawal removes affected and unverifiable labels from the current state, including matching duplicates. No new job, read scope, API, model call or network request is required.
+
 **Idle review coverage.** The scheduled CLI can rotate optional candidates after an idle pass that returned no edits and used no project lookups. The mandatory sweep, correction retries, reconciliation and reserved classification slots retain priority. The two highest remaining semantic matches stay first. Only positions 3–6 within those hits can rotate. Other available slots prefer fresh pages outside the next three sweeps. Evidence ingestion keeps the original ordering.
 
 The local `dreamer-notes.json` in the worker state directory stores only a scope digest, times and hashed paths of fully editable pages. Entries expire after three recorded windows or seven days. Changes to Raw, regular Wiki pages, the forget policy or review limits invalidate them. A completed forget pass clears the file. No-op refers to a successful response without edits. It does not certify the page or suppress future review. A failed or dry run records nothing. Removing the file or losing access to it restores the original order. There is no new external call, credential, service, Wiki record or search input.
