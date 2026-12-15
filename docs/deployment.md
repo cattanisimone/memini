@@ -27,7 +27,7 @@ This example runs scheduled jobs on a Mac. GitHub stores the private repositorie
 
 [![Deployment view from Memini showing client authentication, local workers, private GitHub repositories and Supabase](screenshots/deployment.png)](screenshots/deployment.png)
 
-This view uses Auth0 as an example issuer. Replace it with a compatible OAuth provider if needed. The [components view](../README.md#architecture) follows the data through the same installation.
+This view uses Auth0 as an example issuer. Replace it with a compatible OAuth provider if needed. The [Memory and Ideas diagrams](../README.md#architecture) follow the data through the same installation.
 
 ## Bring up one layer at a time
 

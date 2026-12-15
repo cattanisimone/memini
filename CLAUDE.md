@@ -2,4 +2,4 @@
 
 @AGENTS.md
 
-Keep Architecture to one Components diagram and one Deployment diagram, showing one at a time. Fold operational features into both existing maps and put details in the inspector. Leave previews and inactive integrations out. In the same commit, update the browser assertions and relevant docs. Check the rendered maps, host placement and label readability in both directions before reporting completion.
+Show one Architecture diagram at a time. Keep shared cards aligned in Memory and Ideas, with storage outside the logical layers. Group services by host in Deployment. Add operational features to the relevant maps and put details in the inspector. Leave previews and inactive integrations out. In the same commit, update the browser assertions and relevant docs. Check the rendered maps, host placement and label readability in both directions before reporting completion.
