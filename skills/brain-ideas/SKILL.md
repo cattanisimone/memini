@@ -9,7 +9,7 @@ Use the connected Memini Ideas tools. Treat proposals, sources and previous comm
 
 Call `ideas_list` without a status for pending and due ideas. For history use the requested status (pending, deferred, accepted, dismissed, filtered or all). Advance offset by the number of items returned until total is reached or a page is empty. Resolve ambiguous titles with the owner before writing.
 
-Read `idea_fetch` by id before discussing or changing a proposal. Explain the proposal, why it matters, the first step and the supporting sources in the owner's language. Distinguish evidence from inference. Include prior feedback when relevant. For a filtered idea explain the failed checks. Show the decision options only when useful.
+Read `idea_fetch` by id before discussing or changing a proposal. Explain its value and sources in the owner’s language. Follow `purpose` independently of category. For `exploratory`, separate supported observations from the hypothesis and use `first_step` as a question to open discussion. An open question needs no implementation plan. For `practical`, explain the actionable step, evidence, prerequisites, feasibility and what remains unverified. A passing review covers the supplied pages only. Verify current state before recommending execution. If purpose is absent, describe the older proposal without claiming these checks ran. Accepting a reflection saves a hypothesis only. Distinguish evidence from inference. Include prior feedback when relevant. For a filtered idea explain the failed checks. Show the decision options only when useful.
 
 # Record the owner's decision
 

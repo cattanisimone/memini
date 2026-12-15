@@ -78,6 +78,8 @@ manually. No new OAuth grant is required.
 
 ## Retrieval contract
 
+An ordinary search can include `recall_hint: "topic"` on the first result. The gateway checks the current revision, ready metadata and strict hybrid page search with a requested limit of at least three. Two to six distinctive query terms must all occur in the title and excerpt, with no competing match in the returned set. This conservative heuristic can miss useful connections. It uses no numeric RRF cutoff. It does not change order, open a page or invoke another search. Clients can point to the link for navigation. Always verify facts with the pinned page. Ignore unsolicited suggestions for weak, stale, sensitive or conflicting evidence.
+
 A reader with `brain:read` can use `search`, `fetch`, `context`, `changes` and `explain`. Capture needs `brain:capture`. Enabling Ideas adds seven tools under `brain:ideas`. An optional project reader adds four more reads. Check both the gateway listing and your client's refreshed tools, then exercise the actions with an authorized token.
 
 ```js
@@ -100,7 +102,7 @@ Upgrade the schema before the gateway. Keep the original search RPC for older cl
 - `context({id,limit})` follows one hop at the indexed revision in the same context. Typed Wiki links retain `reason=links_to` or `linked_from` and add an optional `relation` of `part_of`, `instance_of` or `related_to`. The type describes the original direction, so a `linked_from` result with `instance_of` is an instance of the seed. Ordinary links and older deployments can omit this field. The tool arguments, read permission and maximum result count are unchanged. Only explicit dependencies propagate forgetting. Treat shared-topic matches as suggestions. Refresh on revision mismatch. `changes({after})` returns net Git file changes, never patches. Restart on reset_required, including divergent history, large comparisons or active forgetting.
 - After a lexical miss, recognized English and Italian question openers can trigger a bounded comparison of word stems. This runs within the existing database request and retains `relaxed=true`. The trigger excludes quoted, numeric, uppercase Boolean and fact-filtered queries. The older `brain_search` RPC now shares lexical recovery for empty plain questions. It retains its original successful matches, passage format and vector ordering.
 - A single multilingual concept in a longer query no longer gets a separate ranking bonus. Short keyword lookups and multiple matching concepts retain it. Grouped search can prefer a current dated claim when another finalist covers the same subject terms, has the same scope and kind, and ends on the day the current claim starts. Both pages remain eligible. This is a ranking hint. Use `valid_at` to enforce a specific effective date. Explicit fact filters and passage order bypass that preference.
-- Tool discovery, `brain:read`, arguments and response fields are unchanged. The fallback can use more database CPU for a miss. It adds no model call, Edge request, scheduled job, stored vector or index.
+- The lexical fallback retains the existing tools, `brain:read` and input arguments. The fallback can use more database CPU for a miss. It adds no model call, Edge request, scheduled job, stored vector or index.
 - `kind` (decision or preference) and `valid_at` (ISO calendar day) search cited single-line claims such as `- [decision] @valid[2025-01-01,2025-03-01) Monthly review [^source]`. The end is exclusive and may be empty. An optional `@supersedes[#section]` identifies a prior local anchor. This describes effective dates at the indexed revision. Unknown dates remain ordinary prose and a missed match is inconclusive.
 
 ## Operations
@@ -148,5 +150,7 @@ deno test --allow-net=127.0.0.1 mcp/auth.test.ts mcp/projects.test.mjs
 The dependency-free protocol tests also run with `deno test mcp/mcp.test.mjs`. They exercise authentication boundaries, protocol negotiation, capture retries, direct reads, current forgetting instructions and the query adapter without real memories or service credentials.
 
 ### Ideas access
+
+New summaries and details include `purpose` independently of `category`. The publishing worker sends `premises`, `value`, `novelty` and either `perspective` for `exploratory` or `feasibility` for `practical`. A question uses `first_step`. The gateway requires the matching checks and records failed proposals as filtered. Historical records can lack purpose and still use `priority`. Keep the same seven Ideas tools, grants, revision checks and event keys.
 
 With BRAIN_IDEAS_REPO configured, one OAuth permission, `brain:ideas`, covers listing, reading, commenting, accepting, dismissing, deferring and marking notification delivery. Configure the API permission, assign it to the owner and allow it for the intended user-delegated application. Refresh tool discovery and reauthorize the client. A Wiki-only token cannot read ideas. See [Ideas operations](../docs/ideas.md).

@@ -21,6 +21,21 @@ Search the current queue or use **J** and **K** to move between proposals. Inspe
 
 ![Dark mode with the four checks and a revisit date awaiting confirmation](screenshots/idea-checks.png)
 
+## Review by purpose
+
+An automation idea can be a question or a proposed change. Category describes the subject. Purpose determines the review.
+
+| Purpose | Example | What must pass |
+| --- | --- | --- |
+| Exploratory | Could the station learn from the way a library handles a waiting list? | The observations must hold up. The connection must offer a new perspective and end in a question. The hypothesis can remain unproven. |
+| Practical | Stagger two transmissions that compete for a radio. | Both sources must support the need. Review feasibility, prerequisites, timing and existing decisions. Missing confirmation about a live system blocks the recommendation. |
+
+The independent reviewer infers purpose without seeing the proposed label. A mismatch fails review. Both paths check premises, value and novelty. The fourth check is **perspective** or **feasibility**. For practical ideas the worker also matches a short quote from each review excerpt against eligible prose in its original page. A fenced example, comment, heading or expired rule cannot serve as that evidence. The worker discards the quotes before publication. Text matching confirms the words, while the reviewer judges their meaning. A passing result cannot certify the current state of a running system.
+
+The inbox shows purpose alongside category. Search for `exploratory` or `practical` to narrow the list. Older records keep their previous checks. Accepting a question saves a hypothesis for reflection. Neither action starts work. The original weekly and inbox limits apply across both purposes together.
+
+[Issue 2](https://github.com/cattanisimone/memini/issues/2) describes the cost of a broader reviewer in vault-engine. These checks reuse the two supplied pages and the same model turns. Test with `python -m pytest -q tests/test_ideator.py tests/test_memory_replay.py` and `node --test mcp/*.test.mjs`. Scripted reviewers check the acceptance logic. Measure usefulness separately from the owner’s subsequent reviews.
+
 ## How Ideator selects passages
 
 The worker reads only eligible pages from the filtered Wiki mirror. It selects text locally before each generation and review call. Limits are **1,400 characters per page** during generation and **3,500** during review. A short page stays intact. A longer page with no verifiable current decision or preference keeps the original prefix. In that fallback a dated sentence can still be historical or incomplete.
@@ -54,7 +69,7 @@ Use this shape for `ideator.json` and, only if using the browser bridge, `ideas-
 
 Run `python -m secondbrain.ideator --probe` first. It reads the archive and checks candidate selection without publishing a proposal. If it reports zero pairs, check that eligible pages and a matching searchable generation exist. A failed probe should be resolved before enabling a timer.
 
-Run `python -m secondbrain.ideator` to generate proposals using the subscription adapter. The current worker targets up to three unfiltered proposals per UTC ISO week and pauses at ten due items. It checks premises, value, novelty and priority. The two default LaunchAgents do not schedule it. Add a separate weekly job after the mirror refresh, using the same account and virtual environment.
+Run `python -m secondbrain.ideator` to generate proposals using the subscription adapter. The current worker targets up to three unfiltered proposals per UTC ISO week and pauses at ten due items. It checks premises, value, novelty and the purpose-specific criterion. The two default LaunchAgents do not schedule it. Add a separate weekly job after the mirror refresh, using the same account and virtual environment.
 
 For browser review, the [host bridge](../src/secondbrain/ideas_host.py) requires a recognized owner device on Tailscale. Bind the Control room to the assigned Tailscale IPv4 using `--host`, add the exact MagicDNS name with `--dns-name` if needed and restrict access to the intended devices. The bridge checks the origin and untagged owner identity. A loopback-only browser without that identity can be denied. Keep credentials server-side. MCP review can operate independently of this bridge.
 

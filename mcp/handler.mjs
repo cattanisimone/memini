@@ -20,13 +20,13 @@ const scopes = {...Object.fromEntries(ideaSpecs.map(t=>[t.name,"brain:ideas"])),
   ...Object.fromEntries(projectToolSpecs.map(t=>[t.name,"brain:read"]))};
 const citableFields = {id:{type:"string"},title:{type:"string"},url:{type:"string"}};
 const tools = [
-  {name:"search",description:"Search Wiki pages. Check mode and relaxed, verify candidates with fetch. valid_at only matches explicitly dated decisions or preferences.",
+  {name:"search",description:"Search Wiki pages when prior work matters. A topic recall_hint is a possible link only. Check mode and relaxed. Verify claims with fetch. valid_at only matches explicitly dated decisions or preferences.",
     inputSchema:{type:"object",properties:{query:{type:"string"},filters:{type:"object",properties:{
       context:{type:"string"},limit:{type:"integer",minimum:1,maximum:50},
       include_indexes:{type:"boolean"},group_by:{type:"string",enum:["page","passage"]},
       project:{type:"string"},type:{type:"string"},kind:{type:"string",enum:["decision","preference"]},
       valid_at:{type:"string",format:"date"},mode:{type:"string",enum:["hybrid","lexical"]}},additionalProperties:false}},required:["query"],additionalProperties:false},
-    outputSchema:{type:"object",properties:{results:{type:"array",items:{type:"object",properties:citableFields,
+    outputSchema:{type:"object",properties:{results:{type:"array",items:{type:"object",properties:{...citableFields,recall_hint:{type:"string",enum:["topic"]}},
       required:["id","title","url"]}}},required:["results"]},
     annotations:{readOnlyHint:true,openWorldHint:false}},
   {name:"fetch",description:"Read a wiki Markdown page from Git by path or search result ID. Use compact for direct citations, section for a search anchor. Omit both for audit.",

@@ -150,6 +150,8 @@ Memini is a personal project shared for technical review. See the [development n
 
 [@svdepasquale](https://github.com/svdepasquale)'s [lexical reproduction](https://github.com/cattanisimone/memini/issues/1) and [retrieval experiments](https://github.com/cattanisimone/memini/issues/2) prompted our [same-language questions, negative controls and changed-answer checks](benchmarks/README.md#question-recovery). We implemented these independently using PostgreSQL's built-in dictionaries and the existing index. They require no vault-engine installation.
 
+[svdepasquale’s notes on vault-engine](https://github.com/cattanisimone/memini/issues/2) prompted two checks. [Idea review](docs/ideas.md#review-by-purpose) now distinguishes an invitation to reflect from a practical recommendation. A [topic hint](mcp/README.md#retrieval-contract) can reuse an existing search. Neither feature runs vault-engine or adds a model call.
+
 ## License
 
 Memini is licensed under the [Apache License 2.0](LICENSE). You can use, modify and distribute the software, including commercially, subject to the license terms. Third-party dependencies and external services retain their own terms.

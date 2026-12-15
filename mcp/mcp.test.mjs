@@ -258,9 +258,9 @@ test("Ideas isolate generation, deduplicate, require current versions, and repai
   }};
   const api=ideaService({store,wiki:{head:()=>head,read:()=>forget},fetchPage:()=>({text:"ok"}),
     raw:{capture(actor,kind,key){if(interrupted)throw Error("offline");sent.add(key);}}});
-  const data={title:"Idea",proposal:"propose",category:"synergy",first_step:"try",value:"test",
+  const data={title:"Idea",purpose:"practical",proposal:"propose",category:"synergy",first_step:"try",value:"test",
     sources:["wiki/a.md","wiki/b.md"],revision:head,
-    checks:Object.fromEntries(["value","priority","premises","novelty"].map(k=>[k,{pass:true,reason:"checked"}]))};
+    checks:Object.fromEntries(["value","feasibility","premises","novelty"].map(k=>[k,{pass:true,reason:"checked"}]))};
   const {id}=await api.publish(data);
   assert.equal((await api.publish(data)).duplicate,true);
   const event={id,key:"one",version:0,feedback:"ok"};
@@ -705,4 +705,78 @@ test("dated response size / retrieve the current line without a second page read
   assert.equal(all.truncated,true);
   assert.deepEqual(selected.claims.map(c=>[c.claim_id,c.state]),[["L25","cited"]]);
   assert.ok(enc(JSON.stringify(selected)).length<enc(JSON.stringify(all)).length/10);
+});
+
+test("Ideas separate purpose from category, preserve old decisions and never promote hypotheses to tasks",async()=>{
+  const files={},notes=[],reads=[];
+  const store={head:()=>head,read:path=>files[path],commit(base,docs){
+    for(const [p,data] of Object.entries(docs))files[p]=enc(data);
+  }};
+  const api=ideaService({store,wiki:{head:()=>head,read:()=>null},fetchPage:({path})=>{
+    reads.push(path);return {text:"ok"};
+  },raw:{capture(actor,kind,key,payload){notes.push(payload.text)}}});
+  const gate={pass:true,reason:"checked"};
+  const common={premises:gate,value:gate,novelty:gate};
+  const data={title:"Reflect",purpose:"exploratory",proposal:"An analogy",category:"automation",
+    first_step:"What if we reversed the order?",value:"New perspective",revision:head,
+    sources:["wiki/a.md","wiki/b.md"],checks:{...common,perspective:gate}};
+  await assert.rejects(api.publish({...data,purpose:"unknown"}),/purpose/);
+  await assert.rejects(api.publish({...data,purpose:"practical"}),/Invalid proposal/);
+  await assert.rejects(api.publish({...data,first_step:"Run it."}),/reflection/);
+  const {id,status}=await api.publish(data);
+  assert.equal(status,"pending");
+  assert.deepEqual(reads,data.sources);
+  assert.equal((await api.tools.ideas_list({})).items[0].purpose,"exploratory");
+  assert.equal((await api.tools.idea_fetch({id})).purpose,"exploratory");
+  assert.equal(notes.length,0);
+  await api.tools.idea_accept({id,key:"reason",version:0},principal);
+  assert.match(notes[0],/Hypothesis only/);
+  assert.ok(notes[0].includes(data.first_step));
+  for (const [title,failed] of [["Prerequisites","feasibility"],["Evidence","premises"]]){
+    const result=await api.publish({...data,title,purpose:"practical",first_step:"Measure",
+      checks:{...common,feasibility:gate,[failed]:{pass:false,reason:"Missing"}}});
+    assert.equal(result.status,"filtered");
+    await assert.rejects(api.tools.idea_accept({id:result.id,key:"blocked",version:0},principal),/closed/);
+  }
+  assert.equal((await api.tools.ideas_list({})).total,0);
+  const legacy=await api.publish({...data,title:"Archive"});
+  const path="ideas/"+legacy.id+".json",item=JSON.parse(new TextDecoder().decode(files[path]));
+  delete item.purpose;
+  item.checks.priority=item.checks.perspective;delete item.checks.perspective;
+  files[path]=enc(JSON.stringify(item));
+  await api.tools.idea_accept({id:legacy.id,key:"old",version:0},principal);
+  assert.match(notes[1],/^Approved opportunity only/);
+  assert.equal((await api.tools.idea_fetch({id:legacy.id})).purpose,undefined);
+});
+
+test("One current and distinctive topic can be offered from a normal search without another call",async()=>{
+  const hit={path:"wiki/relay.md",wiki_sha:head,type:"concept",title:"Aurora relay",
+    excerpt:"The Aurora relay moved uphill.",context:"field",anchor:"radio",score:0.0001};
+  const other={...hit,title:"Dock",path:"wiki/dock.md",excerpt:"Aurora port authority."};
+  async function check({query="Aurora relay",rows=[hit,other],filters={},data={},embed=true,advance=false}={}){
+    let lookups=0,encodes=0,heads=0;
+    const files=[];
+    const svc=service({calls:files,getHead:async()=>++heads>1&&advance?old:head,
+      embed:async()=>{encodes++;return embed?{embedding:[1],profile:"e5"}:null},
+      searchDB:async()=>{lookups++;return {wiki_sha:head,relaxed:false,metadata_ready:true,results:rows,...data}}});
+    const result=await svc.search({query,filters});
+    assert.equal(lookups,1);
+    assert.ok(encodes<=1);
+    assert.ok(files.every(([path])=>path===".brain/forget.json"));
+    assert.deepEqual(result.results.map(r=>r.path),rows.map(r=>r.path));
+    return result.results.filter(r=>r.recall_hint==="topic").map(r=>r.path);
+  }
+  assert.deepEqual(await check(),[hit.path]);
+  assert.deepEqual(await check({rows:[hit,other,{...other,path:"wiki/boat.md"}],filters:{limit:3}}),[hit.path]);
+  const italian={...hit,title:"Orario traghetto",excerpt:"Orario del traghetto estivo."};
+  assert.deepEqual(await check({query:"Orario traghetto",rows:[italian]}),[hit.path]);
+  for (const options of [
+    {rows:[]},{query:"relay"},{query:"progetto Aurora"},{query:"Aurora relay 2026"},
+    {rows:[other,hit]},{rows:[{...hit,type:"profile"}]},{rows:[{...hit,score:999,excerpt:"No overlap"}]},
+    {rows:[hit,{...other,title:hit.title}]},{rows:[hit,{...other,excerpt:hit.excerpt}]},
+    {rows:[{...hit,excerpt:hit.excerpt+" @valid[2025-01-01,)"}]},
+    {rows:[{...hit,wiki_sha:old}],data:{wiki_sha:old}},{advance:true},{data:{relaxed:true}},
+    {data:{metadata_ready:false}},{embed:false},{filters:{mode:"lexical"}},
+    {filters:{limit:1},rows:[hit]},{filters:{group_by:"passage"}},{filters:{include_indexes:true}}
+  ])assert.deepEqual(await check(options),[]);
 });

@@ -2294,9 +2294,9 @@ const ARCH_NODES = {
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
   pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
   draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it.'],
-  gates:['Proposal checks','4 criteria','A separate review checks premises, value, novelty and priority. The Ideas API records rejected candidates as filtered. Only an explicit acceptance writes to Raw.'],
+  gates:['Proposal checks','4 criteria','A separate reviewer checks premises, value and novelty. Exploratory ideas need a fresh perspective and a question. Practical ideas need feasibility and matching evidence from both pages. The Ideas API records rejected candidates as filtered. Only an explicit acceptance writes to Raw.'],
   mac:['Mac worker','LaunchAgents · current user','Live launchd snapshot including child processes.'],
-  ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. On long pages, it prioritizes current cited decisions and preferences. Generation gets up to 1,400 characters per page. Review gets 3,500 and looks for evidence against the proposal. Independent checks and duplicate screening precede publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
+  ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. On long pages, it prioritizes current cited decisions and preferences. Generation gets up to 1,400 characters per page. Review gets 3,500 and looks for evidence against the proposal. Independent checks assess the purpose without seeing the proposed label. Duplicate screening precedes publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
   mirror:['Wiki mirror','Local · filtered','Ideator reads a fresh local copy of the Wiki. It excludes forgotten, closed and archived pages before generating candidates.'],
   review:['Control room','Owner review','The owner can read, comment, defer, dismiss or accept ideas. The local review bridge sends the decision to the Ideas API over the private owner route.'],
   api:['Ideas API','Shared MCP Edge','Part of the MCP gateway. Ideator publishes through the worker route. The Control room and seven MCP tools share the review history. Acceptance writes an opportunity to Raw without starting implementation.'],
@@ -2327,7 +2327,7 @@ const ARCH_NODES = {
   index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
-  mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 13 tools before optional project tools. Search, fetch, context and changes read memory. Explain reads dated Wiki claims and separates direct citations from premises without opening Raw. It checks one earlier claim on the page and optionally filters by effective date before the 24-claim limit. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Context can return the type and direction of a Wiki link. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
+  mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 13 tools before optional project tools. Search, fetch, context and changes read memory. Explain reads dated Wiki claims and separates direct citations from premises without opening Raw. It checks one earlier claim on the page and optionally filters by effective date before the 24-claim limit. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Context can return the type and direction of a Wiki link. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. A topic hint can point to one distinctive match in existing results. It starts no background searches. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
   encoder: ['Query encoder', 'Supabase · E5', 'An isolated Edge Function encodes short queries with multilingual-e5-small. The probe checks reachability. Verify real inference via the search mode. Longer or unsupported input falls back to lexical search.', ['encoder']]
 };
 const ARCH_WEB_ICON = '<rect x="1.5" y="2.5" width="13" height="10" rx="2"/><path d="M1.5 5.5h13m-9 4.5h5"/>';
@@ -2420,12 +2420,13 @@ function irIcon(name){
 }
 function irKind(r){
  const [label,color]=({synergy:['Synergy','blue'],automation:['Automation','jade'],opportunity:['Opportunity','lavender'],simplification:['Simplification','amber']})[r.category]||['Idea','slate'];
- return `<span class="ir-kind" style="--kind:var(--mineral-${color})">${irIcon(r.category)}${label}</span>`;
+ const purpose=r.purpose==='exploratory'?'Exploratory':r.purpose==='practical'?'Practical':'';
+ return `<span class="ir-kind" style="--kind:var(--mineral-${color})">${irIcon(r.category)}${label}${purpose?' · '+purpose:''}</span>`;
 }
 const irDate=s=>new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Rome'});
 const irText=s=>esc(s).replace(/`([^`\n]+)`/g,'<code>$1</code>');
 const irBucket=r=>r.status==='pending'||(r.status==='deferred'&&Date.parse(r.until)<=Date.now())?'inbox':r.status;
-const irRows=()=> (ir.items||[]).filter(r=>irBucket(r)===ir.tab&&[r.title,r.value,r.category,...(r.sources||[])].join(' ').toLowerCase().includes(ir.search.trim().toLowerCase()));
+const irRows=()=> (ir.items||[]).filter(r=>irBucket(r)===ir.tab&&[r.title,r.value,r.category,r.purpose,...(r.sources||[])].join(' ').toLowerCase().includes(ir.search.trim().toLowerCase()));
 function irBtn(label,action,arg='',icon='',style='',disabled=false){
  return `<button type="button" class="ir-btn ${style}" ${act(action,arg)} aria-label="${esc(label)}" title="${esc(label)}" ${ir.busy||disabled?'disabled':''}>${icon?irIcon(icon):''}${['up','down'].includes(icon)?'':esc(label)}</button>`;
 }
@@ -2510,7 +2511,7 @@ async function decideIdea(action){
  try{
   await callIdeas('idea_'+action,{...args,key:draft.key});
   ir.drafts.delete(args.id);ir.busy=false;ir.mode='';
-  ir.note={accept:'Accepted · Saved as an opportunity. No work started.',dismiss:'Moved to Dismissed.',defer:'Deferred until '+irDate(args.until)+'.',comment:'Comment added.'}[action];
+  ir.note={accept:ir.page.purpose==='exploratory'?'Saved for reflection. No work started.':'Accepted · Saved as an opportunity. No work started.',dismiss:'Moved to Dismissed.',defer:'Deferred until '+irDate(args.until)+'.',comment:'Comment added.'}[action];
   if(action==='comment')await irSelect(args.id,false);
   else{
    ir.open=false;ir.page=null;ir.id='';
@@ -2520,7 +2521,7 @@ async function decideIdea(action){
 }
 function irFooter(d){
  const draft=irDraft(),action=ir.mode;
- const info={accept:['Accept idea','Save this opportunity to Brain. No task will be created.'],dismiss:['Dismiss idea','Move this idea out of the inbox and keep the reason for future rounds.'],defer:['Defer idea','Return to the inbox on the selected date.']}[action];
+ const info={accept:['Accept idea',d.purpose==='exploratory'?'Save this hypothesis for reflection. No task will be created.':'Save this opportunity to Brain. No task will be created.'],dismiss:['Dismiss idea','Move this idea out of the inbox and keep the reason for future rounds.'],defer:['Defer idea','Return to the inbox on the selected date.']}[action];
  return `<footer class="ir-foot">
  ${info?`<div class="ir-meta">${info[1]}</div>`:''}
  <textarea id="idea-note" rows="1" aria-label="Feedback" placeholder="${action?'Add a reason (optional)':'Write a comment…'}" maxlength="2000" ${ir.busy?'disabled':''}>${esc(draft.text)}</textarea>
@@ -2536,7 +2537,7 @@ function irRead(d){
  ${d.status==='deferred'?`<div class="ir-meta">${irIcon('defer')} Revisit ${irDate(d.until)}</div>`:''}
  ${failed.length?`<div class="ir-step" style="border-color:var(--warn);background:var(--rail)"><div class="ir-label" style="color:var(--warn)">Why it was filtered</div>${failed.map(([,v])=>`<p>${irText(v.reason)}</p>`).join('')}</div>`:''}
  <p>${irText(d.proposal)}</p><div class="ir-label">Why it matters</div><p>${irText(d.value)}</p>
- <div class="ir-step"><div class="ir-label">${irIcon('step')} First step</div><p>${irText(d.first_step)}</p></div>
+ <div class="ir-step"><div class="ir-label">${irIcon('step')} ${d.purpose==='exploratory'?'Question to explore':'First step'}</div><p>${irText(d.first_step)}</p></div>
  <details data-section="sources" open><summary>Sources <span>${d.sources.length} pages · ${esc(d.revision.slice(0,8))}</span></summary>${d.sources.map(s=>`<span class="ir-src" title="${esc(s)}">${irIcon('source')}<span>${esc(s)}</span></span>`).join('')}</details>
  ${checks.length?`<details data-section="checks"><summary>Agent checks <span>${checks.length-failed.length} of ${checks.length} passed</span></summary>${checks.map(([k,v])=>`<div class="ir-line" style="color:var(--${v.pass?'ok':'warn'})">${irIcon(v.pass?'accept':'dismiss')}${esc(k)}</div><p>${irText(v.reason)}</p>`).join('')}</details>`:''}
  ${history.length?`<details data-section="activity" open><summary>Activity <span>${history.length}</span></summary>${history.map(e=>`<div class="ir-event">${esc(({comment:'Comment',accept:'Accepted',dismiss:'Dismissed',defer:'Deferred',mark_notified:'Notified'})[e.action]||e.action)} · ${irDate(e.at)}${e.until?' · until '+irDate(e.until):''}<p>${irText(e.feedback)}</p></div>`).join('')}</details>`:''}

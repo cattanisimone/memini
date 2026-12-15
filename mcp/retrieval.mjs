@@ -160,3 +160,22 @@ export function explainPage(text,meta,repo,{claim_id,include_history,valid_at},r
   if (claim_id && !found) throw new Problem(404,"Claim not found at this revision.");
   return {claims,truncated};
 }
+
+// A navigation cue within an existing authorized search. RRF is an ordering, not a confidence.
+const generic=new Set(("progetto progetti project projects ultima ultime ultimi ultimo latest update aggiornamento aggiornamenti "+
+  "decisione decisioni decision decisions idea idee ideas lavoro work stato status note notes come quando dove quale quali "+
+  "what when where which about this that please with from della delle degli alla allo sul sulla sulle per che con una the and "+
+  "precedente previous current nuova nuovo new team piano plan priorità priority memoria memory ricerca search").split(" "));
+function terms(text) {
+  return new Set((typeof text==="string"?text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu):null)
+    ?.filter(t=>t.length>=3&&!generic.has(t))??[]);
+}
+export function topicMatch(query,rows) {
+  const words=[...terms(query)];
+  if(words.length<2||words.length>6||!rows.length)return false;
+  const covers=text=>{const tokens=terms(text);return words.every(t=>tokens.has(t));};
+  const [first,...rest]=rows;
+  if(!covers(first.title)||!covers(first.excerpt)||first.path.endsWith("/index.md")||
+     ["index","profile","todo"].includes(first.type)||/@valid\[|@supersedes\[/.test(first.excerpt))return false;
+  return !rest.some(r=>covers([r.title,r.excerpt].join(" ")));
+}

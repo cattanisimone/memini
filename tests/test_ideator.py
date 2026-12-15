@@ -183,3 +183,68 @@ def test_a_repeated_citation_does_not_hide_the_condition_for_reconsideration():
                          CURRENT, REASON, DEFS])
     excerpt, _ = prompts(body)
     assert condition in excerpt and evidence in excerpt and CURRENT in excerpt
+
+def reviewed(purpose, *, inferred=None, support=None, step=None, body=None, failed=None):
+    pair = ("wiki/route.md", "wiki/science.md")
+    pages = {pair[0]: ({}, body or "## Legacy\n" + OLD + "\n## Route\n" + CURRENT + "\n" + DEFS),
+             pair[1]: ({}, "Samples must remain refrigerated.")}
+    proposal = dict(title="Cold chain", proposal="A new perspective", category="automation",
+                    purpose=purpose, first_step=step or ("What if we reverse it?" if purpose == "exploratory" else "Check cargo"),
+                    value="Learning", sources=list(pair))
+    calls = []
+
+    def invoke(payload):
+        calls.append(payload["stage"])
+        if payload["stage"] == "generation":
+            return {"actions": [proposal]}
+        assert "purpose" not in payload["candidates"][0]
+        checks = {k: {"pass": k != failed, "reason": "Independent assessment"} for k in GATES}
+        return {"actions": [{"index": 0, "purpose": inferred or purpose, "checks": checks, "support": support}]}
+
+    with patch("secondbrain.ideator.datetime", Clock):
+        result, = generate([pair], pages, [], invoke)
+    assert calls == ["generation", "review"]
+    assert result["purpose"] == purpose
+    assert "support" not in result
+    return result["checks"]
+
+
+def test_exploration_does_not_require_a_plan_but_still_checks_facts_and_intent():
+    checks = reviewed("exploratory")
+    assert set(checks) == {"premises", "novelty", "value", "perspective"}
+    assert all(c["pass"] for c in checks.values())
+    for key in GATES:
+        assert not all(c["pass"] for c in reviewed("exploratory", failed=key).values())
+    assert not reviewed("exploratory", step="Ship it")["perspective"]["pass"]
+    assert not reviewed("exploratory", inferred="practical")["perspective"]["pass"]
+
+
+def test_practical_evidence_and_feasibility_are_independent():
+    support = ["Use the ferry.", "Samples must remain refrigerated."]
+    checks = reviewed("practical", support=support)
+    assert set(checks) == {"premises", "novelty", "value", "feasibility"}
+    assert all(c["pass"] for c in checks.values())
+    assert not reviewed("practical", support=support, failed="priority")["feasibility"]["pass"]
+    assert not reviewed("practical", support=support, inferred="exploratory")["feasibility"]["pass"]
+
+
+@pytest.mark.parametrize("support", [None, [], [None, "Samples must remain refrigerated."],
+    ["Use the bridge.", "Samples must remain refrigerated."],
+    ["Use the ferry.", "A completely invented fact."],
+    ["Samples must remain refrigerated.", "Use the ferry."],
+    ["Use the ferry.", "Use the ferry."]])
+def test_practical_rejects_missing_invented_expired_or_misplaced_support(support):
+    assert not reviewed("practical", support=support)["premises"]["pass"]
+
+
+@pytest.mark.parametrize("body", [
+    "~~~\nUse the ferry.\n~~~", "<!-- Use the ferry. -->", "## Use the ferry.",
+    "[^a]: Use the ferry.", "Padding " * 500 + "\nUse the ferry.",
+    "- [decision] @valid[2026-02-02,) Use the ferry. [^b]\n" + DEFS,
+    "- [decision] @valid[2025-01-01,2026-02-01) Use the ferry. [^b]\n" + DEFS,
+    "- [decision] @valid[2025-01-01,) Use the ferry. [^undefined]",
+    "## Legacy\n" + OLD + "\nUse the ferry.\n## New\n" + CURRENT.replace("ferry", "train") + "\n" + DEFS,
+])
+def test_practical_uses_visible_current_prose_only(body):
+    assert not reviewed("practical", support=["Use the ferry.", "Samples must remain refrigerated."],
+                        body=body)["premises"]["pass"]

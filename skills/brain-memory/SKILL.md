@@ -1,9 +1,17 @@
 ---
 name: brain-memory
-description: Find prior decisions, project context and remembered facts in the owner's Memini. Use when an answer depends on earlier work, the owner asks what the brain knows, or they ask about their todos.
+description: Find prior decisions, project context and remembered facts in the owner's Memini. Use for explicit memory requests, todos and concrete follow-ups where an earlier decision, constraint or preference could change the answer, even without an explicit request to remember.
 ---
 
-Use the configured `brain` MCP server. Call `search` with a short question in the user's language. Choose the most relevant result and call `fetch` with its returned ID to read the cited wiki revision. If the owner gives a wiki path, fetch it directly. Fetch `wiki/index.md` to browse the available topics. Search matches are candidates. Use the fetched page and its citations to confirm an answer. Link the page or its pinned source.
+Use the configured `brain` MCP server. Use a short `search` in the user’s language when earlier work could change the answer. Choose a relevant result and verify claims with `fetch` using its pinned ID. If the owner gives a wiki path, fetch it directly. Fetch `wiki/index.md` to browse the available topics. Search matches are candidates. Use the fetched page and its citations to confirm an answer. Link the page or its pinned source.
+
+## Relevant reminders
+
+When the owner resumes a named project or revisits a specific choice, consider whether an earlier constraint would materially change the answer. Respect source restrictions and the audience. Reuse verified context first. If essential information is missing, use the normal lookup once with distinctive terms. Never run a second search just to find an aside. Skip this for casual conversation, generic questions, self-contained edits and unrelated topics.
+
+Surface at most one useful connection in the answer. A `recall_hint` of `topic` can suggest a pinned page to open. Use the existing link alone for navigation. A hint or a high rank cannot establish a fact. For a substantive reminder verify the evidence, scope, effective date and any contradiction. Skip unsolicited reminders on weak, relaxed, stale, conflicting or sensitive matches. If the optional field is absent, continue ordinary requested retrieval. Do not retry for a hint, send notifications, or write memory as part of recall.
+
+## Verification
 
 When asked about the evidence for a dated decision or preference, use `explain` if available with the pinned page ID. Check the effective dates, direct references, Wiki premises and unresolved keys. A claim ID is local to that page revision. Use `include_history` for its explicit predecessor on that page. If discovery lists `valid_at` on `explain`, pass the requested ISO day to filter before the limit. The end day is excluded. Keep overlapping claims visible and treat a null predecessor as unresolved. If the tool is missing, the result is truncated or the assertion is ordinary prose, verify the pinned Wiki text with fetch.
 

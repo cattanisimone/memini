@@ -331,14 +331,22 @@ def check_browser():
         idea_events = []
         proposal = dict(id="a"*32, title="Synthetic proposal", created_at=STAMP, value="Test",
                         sources=["wiki/a.md","wiki/b.md"], revision=REVISION, events=[], status="pending",
-                        checks={}, category="automation", proposal="Bridge", first_step="Try")
+                        checks={}, category="automation", proposal="Bridge", first_step="Try", purpose="practical")
+        reflection = dict(proposal, id="b"*32, purpose="exploratory", title="Synthetic reflection",
+                          first_step="What changes if we reverse the order?")
+        legacy = dict(proposal, id="c"*32, title="Earlier suggestion")
+        del legacy["purpose"]
+        ideas = [proposal, reflection, legacy]
         def route_request(route):
             url = urlsplit(route.request.url)
             if route.request.url == ORIGIN + "/api/ideas" and route.request.method == "POST":
                 data = route.request.post_data_json
                 if data["method"] == "idea_comment":
                     idea_events.append(data["args"]["feedback"])
-                route.fulfill(json={"items":[proposal],"total":1} if data["method"]=="ideas_list" else proposal)
+                if data["method"] == "ideas_list":
+                    route.fulfill(json={"items":ideas, "total":len(ideas)})
+                else:
+                    route.fulfill(json=next(r for r in ideas if r["id"] == data["args"]["id"]))
                 return
             if f"{url.scheme}://{url.netloc}" != ORIGIN or route.request.method != "GET":
                 unexpected_requests.append(route.request.url)
@@ -489,7 +497,22 @@ def check_browser():
         navigation = page.get_by_role("navigation", name="Views")
         expect(navigation.locator(".rail-label")).to_have_text(["Knowledge graph", "Ideas", "Architecture", "Monitoring"])
         navigation.get_by_role("link", name="Ideas").click()
-        page.locator(".idea-row").click()
+        rows = page.locator(".idea-row")
+        expect(rows).to_have_count(3)
+        expect(rows.nth(2).locator(".ir-kind")).to_have_text("Automation")
+        page.locator("#ir-search").fill("exploratory")
+        expect(rows).to_have_count(1)
+        rows.first.click()
+        expect(page.locator(".ir-bar")).to_contain_text("Exploratory")
+        expect(page.locator(".ir-step")).to_contain_text("Question to explore")
+        expect(page.locator(".ir-step")).not_to_contain_text("First step")
+        page.get_by_role("button", name="Accept", exact=True).click()
+        expect(page.locator(".ir-foot")).to_contain_text("for reflection")
+        page.get_by_role("button", name="Cancel", exact=True).click()
+        page.locator("#ir-search").fill("")
+        rows.filter(has_text="Synthetic proposal").click()
+        expect(page.locator(".ir-bar")).to_contain_text("Practical")
+        expect(page.locator(".ir-step")).to_contain_text("First step")
         page.locator("#idea-note").fill("Feedback")
         page.locator('[data-arg="comment"]').click()
         expect(page.locator("#idea-note")).to_have_value("")
@@ -924,6 +947,7 @@ def check_architecture_map(page, views):
     gateway.press("Enter")
     expect(drawer).to_contain_text("offers 13 tools")
     expect(drawer).to_contain_text("Explain reads dated Wiki claims")
+    expect(drawer).to_contain_text("no background searches")
     expect(drawer).to_contain_text("filters by effective date before the 24-claim limit")
     page.keyboard.press("Escape")
     expect(gateway).to_be_focused()
@@ -939,6 +963,8 @@ def check_architecture_map(page, views):
     expect(gateway).to_be_focused()
     page.locator('.arch-node[data-arg="gates"]').press("Enter")
     expect(drawer).to_contain_text("premises")
+    expect(drawer).to_contain_text("Exploratory ideas need a fresh perspective")
+    expect(drawer).to_contain_text("Practical ideas need feasibility")
     page.keyboard.press("Escape")
     for key, text, url in [
         ("api", "Shared MCP gateway totals", "#ideas"),

@@ -15,6 +15,10 @@ A good first installation for a personal knowledge base is a **hybrid deployment
 
 Both routes use separate **private** Git stores for original evidence (Raw) and cited pages (Wiki). Both can send selected content to model providers. Hosting the gateway yourself does not make inference offline. Each instance has one readership across its wiki. Use separate instances for different trust boundaries.
 
+## Updating Ideas and search clients
+
+Deploy the gateway and Ideator together before the next publishing run. Upgrade the gateway first when installing manually. The new worker and publisher agree on [purpose and four checks](ideas.md#review-by-purpose). Existing documents remain readable. Update client instructions to recognize the optional topic hint. The gateway requires no migration, reindex, schedule, credential or permission change. Automatic reminders use available results. A client can still perform its ordinary lookup when it needs previous context.
+
 ## Upgrading an existing index
 
 Back up the database and keep the last working gateway. Apply [schema.sql](../src/secondbrain/sql/schema.sql) as the migration owner on the existing database. Compose initialization scripts only run on a new volume. Keep the existing volume. Verify the [RPC grants](supabase.md#1-prepare-postgresql), then run `python -m secondbrain.indexer --rebuild` with the worker environment to populate the new metadata. Deploy the updated gateway and refresh tool discovery. Check `metadata_ready`, `wiki_sha` and the effective search mode on a real query before relying on project, context or date filters.

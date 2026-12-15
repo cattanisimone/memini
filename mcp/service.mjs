@@ -1,6 +1,6 @@
 import { Problem, digest, hexSHA, json, limitedText, object, parseForget, requireInput, wikiPath } from "./util.mjs";
 
-import {explainPage, projectPage, searchOptions, validDay} from "./retrieval.mjs";
+import {explainPage, projectPage, searchOptions, topicMatch, validDay} from "./retrieval.mjs";
 
 const sizeLimit = 1024 * 1024;
 const githubPage = (repo,path,sha) =>
@@ -42,7 +42,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     return cachedPolicy;
   }
   async function stillCurrent(expected) {
-    if (await wiki.head() === expected.sha) return;
+    if (await wiki.head() === expected.sha) return true;
     if ((await policy()).hash !== expected.hash) {
       throw new Problem(503,"The current forgetting policy changed. Retry.");
     }
@@ -162,11 +162,15 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     if (!Array.isArray(rows) || (!Array.isArray(data) && !hexSHA(data.wiki_sha)) ||
         rows.some(r=>!object(r)||!wikiPath(r.path)||!hexSHA(r.wiki_sha)||
           (data.wiki_sha && r.wiki_sha!==data.wiki_sha))) throw new Problem(503,"Invalid search response.");
-    await stillCurrent(active);
+    const current=await stillCurrent(active);
     const diagnostics={requested_mode:mode,mode:vector?.embedding && !reason?"hybrid":"lexical",
       fallback_reason:reason,relaxed:data.relaxed===true,metadata_ready:data.metadata_ready};
     report({...diagnostics,result_count:rows.length});
-    return {...diagnostics,wiki_sha:data.wiki_sha??rows[0]?.wiki_sha,results:rows.map(r=>({
+    const hint=current&&data.wiki_sha===active.sha&&diagnostics.mode==="hybrid"&&data.relaxed===false&&
+      data.metadata_ready===true&&!dated&&!precise&&options.group_by!=="passage"&&!options.include_indexes&&
+      limit>=3&&topicMatch(query,rows);
+    return {...diagnostics,wiki_sha:data.wiki_sha??rows[0]?.wiki_sha,results:rows.map((r,i)=>({
+      ...(hint&&i===0?{recall_hint:"topic"}:{}),
       id:r.wiki_sha+":"+r.path,title:r.title,url:githubPage(wiki.repo,r.path,r.wiki_sha),
       path:r.path,sha:r.wiki_sha,section:r.anchor,excerpt:r.excerpt,context:r.context,score:r.score,
       type:r.type,fact:r.fact,
