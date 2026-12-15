@@ -162,7 +162,7 @@ test("the project MCP surface requires brain:read and exposes no project mutatio
   const send=(scope,method,params={})=>handler(new Request("https://brain.example/mcp",{method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+scope},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}));
   const r=await (await send("brain:read","tools/list")).json();
-  assert.deepEqual(r.result.tools.map(t=>t.name),["search","fetch","project_list","project_tree","project_history","project_fetch"]);
+  assert.deepEqual(r.result.tools.map(t=>t.name),["search","fetch","explain","project_list","project_tree","project_history","project_fetch"]);
   assert.ok(r.result.tools.slice(-4).every(t=>t.annotations.readOnlyHint));
   const w=await (await send("brain:capture","tools/list")).json();
   assert.deepEqual(w.result.tools.map(t=>t.name),["capture"]);

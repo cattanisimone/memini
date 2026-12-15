@@ -38,9 +38,33 @@ BRAIN_EXPECT_IDEAS=1 python3 scripts/check_mcp.py https://gateway.example.invali
 
 The check compares public descriptors, connection challenges and protected resource metadata. To include authenticated discovery, supply a short-lived `brain:read` token in `BRAIN_SMOKE_TOKEN` through your private environment. Only use this with a trusted endpoint. The script does not read Wiki pages or submit decisions. For the client side, see the [ChatGPT example](../integrations/chatgpt-plugin/README.md).
 
+## Explain a dated Wiki claim
+
+Use `explain({id})` with the full revision and Wiki path returned by search.
+The read-only tool uses `brain:read` and the same access, redirects and
+withdrawal policy as fetch. One call reads one pinned Wiki page through Git
+plus the policy and any redirects. It uses no vector query, model, Raw
+file, project lookup or write. Normal Git request quotas apply.
+
+The response lists up to 24 explicitly dated decisions or preferences,
+including expired ones. An empty list means no recognized dated lines.
+Each `claim_id` is a body line selector such as `L7` scoped to that returned
+page ID. Reuse it only with that revision. If `truncated` is true, use fetch
+to inspect the complete body and count lines starting at one after the
+frontmatter. Use `explain({id, claim_id, include_history: true})` to see
+one explicit predecessor on this page. A missing or ambiguous predecessor
+returns null. This does not read previous commits.
+
+For each line, `direct_refs` lists matching external GitHub pins and
+`premises` lists pinned Wiki references. The stored definition and source
+key must agree. Check `unresolved` before using the evidence. A cited line
+does not prove truth, independence or external accessibility. A client
+with a cached tool list can still fetch the pinned page and check citations
+manually. No new OAuth grant is required.
+
 ## Retrieval contract
 
-A reader with `brain:read` can use `search`, `fetch`, `context` and `changes`. Capture needs `brain:capture`. Enabling Ideas adds seven tools under `brain:ideas`. An optional project reader adds four more reads. Check both the gateway listing and your client's refreshed tools, then exercise the actions with an authorized token.
+A reader with `brain:read` can use `search`, `fetch`, `context`, `changes` and `explain`. Capture needs `brain:capture`. Enabling Ideas adds seven tools under `brain:ideas`. An optional project reader adds four more reads. Check both the gateway listing and your client's refreshed tools, then exercise the actions with an authorized token.
 
 ```js
 // Pseudocode. Each method calls the named MCP tool and returns structured content.

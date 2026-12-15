@@ -45,7 +45,7 @@ test("discovery is public; initialize and tools honor bearer scopes and trusted 
   assert.deepEqual(metadata.authorization_servers,[principal.issuer]);
   assert.deepEqual(metadata.scopes_supported,["brain:read","brain:capture"]);
   const list=await (await handler(rpc(message("tools/list")))).json();
-  assert.deepEqual(list.result.tools.map(t=>t.name),["search","fetch"]);
+  assert.deepEqual(list.result.tools.map(t=>t.name),["search","fetch","explain"]);
   assert.equal((await handler(rpc(message("ping"),{headers:{Origin:"https://foreign.test"}}))).status,403);
   const init=await (await handler(rpc(message("initialize",{
     protocolVersion:"unknown",clientInfo:{name:"test",version:"0"},capabilities:{}
@@ -64,7 +64,7 @@ test("OAuth connection confirmation requires at least one usable tool grant",asy
   assert.equal(missing.status,401);
   assert.match(missing.headers.get("WWW-Authenticate"),/^Bearer resource_metadata="[^"]+", scope="brain:read brain:capture"$/);
   const both=await (await handler(rpc(message("tools/list"),{token:"writer"}))).json();
-  assert.deepEqual(both.result.tools.map(tool=>tool.name),["search","fetch","capture"]);
+  assert.deepEqual(both.result.tools.map(tool=>tool.name),["search","fetch","explain","capture"]);
   const invalid=await probe({Authorization:"Bearer invalid"});
   assert.equal(invalid.status,401);
   assert.match(invalid.headers.get("WWW-Authenticate"),/error="invalid_token"/);
@@ -226,7 +226,7 @@ test("per-request MCP supports direct calls, discovery, mirrored routing metadat
   assert.equal(discover.result.resultType,"complete");
   assert.ok(discover.result.supportedVersions.includes(version));
   assert.equal(discover.result._meta[prefix+"serverInfo"].name,"second-brain");
-  assert.equal((await (await send("tools/list")).json()).result.tools.length,2);
+  assert.equal((await (await send("tools/list")).json()).result.tools.length,3);
   const call={name:"fetch",arguments:{path:"wiki/index.md"}};
   const valid=await send("tools/call",call,{"Mcp-Name":"=?base64?ZmV0Y2g=?="});
   assert.equal(JSON.parse((await valid.json()).result.content[0].text).text,"example");
@@ -300,7 +300,7 @@ test("One Ideas grant covers the whole review surface, separately from Wiki and 
     assert.deepEqual(result._meta["mcp/www_authenticate"],[challenge]);
   }
   const visible=await list("writer");
-  assert.deepEqual(visible.map(t=>t.name).sort(),["search","fetch","capture",...Object.keys(tools)].sort());
+  assert.deepEqual(visible.map(t=>t.name).sort(),["search","fetch","explain","capture",...Object.keys(tools)].sort());
   assert.deepEqual(visible.filter(t=>Object.hasOwn(tools,t.name)),granted);
 });
 
@@ -458,4 +458,125 @@ test("context retains typed navigation and leaves ordinary links unchanged",asyn
   const r=await svc.context({id:head+":wiki/a.md"});
   assert.deepEqual(r.related.map(x=>x.relation),["instance_of","part_of",undefined,undefined]);
   assert.ok(!("relation" in r.related[3]));
+});
+
+function explanationFixture({body, extra=[], getHead, ledger, calls=[]}={}) {
+  const resource="https://github.com/owner/raw/blob/"+old+"/mcp/example/capture.json#L2-L4";
+  const premise="https://github.com/owner/wiki/blob/"+old+"/wiki/plan.md";
+  const sources=[{id:"s",resource},{id:"page",resource:premise},
+    ...Array.from({length:22},(_,i)=>({id:"indirect-"+i,resource:resource+"-extra-"+i})),...extra];
+  const text="---\nprivate: NOT-FOR-OUTPUT\n---\n"+(body??[
+    "## Winter","- [decision] @valid[2025-01-01,2025-02-01) Wait. [^page]",
+    "## Spring","- [preference] @valid[2025-02-01,) @supersedes[#winter] Go ahead. [^s]",
+    "Outside the claim. [^page]", "[^s]: <"+resource+">","[^page]: <"+premise+">"
+  ].join("\n"));
+  const svc=service({files:{"wiki/choices.md":text,...(ledger?{".brain/forget.json":ledger}:{})},
+    parseYaml:()=>({id:"choice",sources}),getHead,calls});
+  return {svc,id:head+":wiki/choices.md",resource,premise};
+}
+
+test("explain scopes direct pins to the dated line and keeps same-page history opt-in",async()=>{
+  const calls=[];
+  const {svc,id,resource,premise}=explanationFixture({calls});
+  const result=await svc.explain({id});
+  assert.equal(result.claims.length,2);
+  const [first,second]=result.claims;
+  assert.equal(first.end,"2025-02-01");
+  assert.equal(second.end,null);
+  assert.equal(second.kind,"preference");
+  assert.deepEqual(first.premises,[{key:"page",resource:premise}]);
+  assert.deepEqual(second.direct_refs,[{key:"s",resource}]);
+  assert.equal(second.previous,undefined);
+  assert.doesNotMatch(JSON.stringify(result),/indirect-|Outside the claim|NOT-FOR-OUTPUT/);
+  const one=await svc.explain({id,claim_id:second.claim_id,include_history:true});
+  assert.equal(one.claims.length,1);
+  assert.equal(one.claims[0].previous,first.claim_id);
+  assert.ok(calls.every(([path])=>[".brain/forget.json","wiki/choices.md"].includes(path)));
+});
+
+test("explain ignores invalid dates, fenced examples, HTML comments and ordinary prose",async()=>{
+  const fake="- [decision] @valid[2025-01-01,) Example. [^s]";
+  const {svc,id}=explanationFixture({body:["~~~",fake,"~~~","<!--",fake,"-->",
+    fake.replace("01-01","02-30"),fake.replace("01-01,)","01-02,2025-01-01)"),
+    "Plain text. [^s]","[^s]: <https://example.test/>"].join("\n")});
+  assert.deepEqual((await svc.explain({id})).claims,[]);
+});
+
+test("explain refuses unsupported pins, duplicate IDs and definitions",async()=>{
+  const {resource}=explanationFixture();
+  const line="- [decision] @valid[2025-01-01,) Wait. [^s]\n";
+  const def="[^s]: <"+resource+">";
+  for(const opts of [{body:line},{body:line+def+"\n"+def},{body:line+"[^s]: <https://example.test>"},
+    {body:line+def,extra:[{id:"s",resource:"other"}]}]){
+    const {svc,id}=explanationFixture(opts);
+    const [claim]=(await svc.explain({id})).claims;
+    assert.equal(claim.state,"unresolved");
+    assert.deepEqual(claim.direct_refs,[]);
+    assert.deepEqual(claim.unresolved,["s"]);
+  }
+});
+
+test("explain requires the pinned Wiki ID and current disclosure checks",async()=>{
+  const {svc,id}=explanationFixture();
+  for(const args of [{id:"wiki/choices.md"},{id:head+":.brain/choices.md"},{id,include_history:1},
+    {id,claim_id:"../other"},{id,claim_id:"L9999"}]) await assert.rejects(svc.explain(args));
+  const ledger=JSON.stringify({version:1,entries:[{id:"f",page_ids:[],paths:[],evidence_ids:["indirect-7"]}]});
+  const hidden=explanationFixture({ledger}).svc;
+  await assert.rejects(hidden.explain({id}),/not found/i);
+  await assert.rejects(hidden.explain({id:old+":wiki/choices.md"}),/Historical/);
+  let count=0;
+  const changing=brainTools({wiki:{repo:"owner/wiki",head:async()=>++count===1?head:old,
+    read:async(path,sha)=>path===".brain/forget.json"?(sha===head?null:enc(ledger)):enc("# Page")}});
+  await assert.rejects(changing.explain({id}),/policy changed/);
+});
+
+test("explain advertises a read grant and enforces it at invocation",async()=>{
+  const {svc,id}=explanationFixture();
+  const handler=makeHandler({...config,service:svc});
+  const list=await (await handler(rpc(message("tools/list")))).json();
+  const spec=list.result.tools.find(t=>t.name==="explain");
+  assert.deepEqual(spec.securitySchemes,[{type:"oauth2",scopes:["brain:read"]}]);
+  assert.equal(spec.annotations.readOnlyHint,true);
+  const call=message("tools/call",{name:"explain",arguments:{id}});
+  assert.equal((await handler(rpc(call,{token:"capture-only"}))).status,403);
+  const ok=await (await handler(rpc(call))).json();
+  assert.equal(ok.result.structuredContent.claims[1].state,"cited");
+});
+
+test("explain bounds listings and keeps duplicate headings addressable",async()=>{
+  const {resource}=explanationFixture();
+  const body=Array.from({length:25},(_,i)=>"## Snow\n- [decision] @valid[2025-01-01,) Plan "+i+" [^s]").join("\n")+
+    "\n[^s]: <"+resource+">";
+  const {svc,id}=explanationFixture({body});
+  const first=await svc.explain({id});
+  assert.equal(first.claims.length,24);
+  assert.equal(first.truncated,true);
+  assert.equal(first.claims[1].anchor,"snow-1");
+  const next=await svc.explain({id,claim_id:"L50"});
+  assert.equal(next.claims.length,1);
+  assert.equal(next.claims[0].anchor,"snow-24");
+  assert.equal(next.truncated,false);
+});
+
+test("explain never resolves a branch, relative traversal or a page with conflicting definitions",async()=>{
+  const {resource}=explanationFixture();
+  for (const value of [resource.replace(old,"main"),resource.replace("mcp","%2e%2e"),resource+"?token=bad",
+    resource.replace("https://github.com","https://example.test")]) {
+    const svc=service({files:{"wiki/a.md":"---\nid: a\n---\n- [decision] @valid[2025-01-01,) Example. [^s]\n[^s]: <"+value+">"},
+      parseYaml:()=>({sources:[{id:"s",resource:value}]})});
+    const result=await svc.explain({id:head+":wiki/a.md"});
+    assert.equal(result.claims[0].state,"unresolved");
+    assert.ok(!JSON.stringify(result).includes(value));
+  }
+});
+
+test("explain preserves a final definition beside a managed boundary comment",async()=>{
+  const {resource}=explanationFixture();
+  const body=["<!-- dreamer:begin -->","- [decision] @valid[2025-01-01,) Example. [^s]",
+    "[^s]: <"+resource+">","<!-- dreamer:end -->"].join("\n");
+  const {svc,id}=explanationFixture({body});
+  const [claim]=(await svc.explain({id})).claims;
+  assert.equal(claim.state,"cited");
+  assert.equal(claim.claim_id,"L2");
+  assert.deepEqual(claim.direct_refs,[{key:"s",resource}]);
 });

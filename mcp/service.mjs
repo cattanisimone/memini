@@ -1,6 +1,6 @@
 import { Problem, digest, hexSHA, json, limitedText, object, parseForget, requireInput, wikiPath } from "./util.mjs";
 
-import {projectPage, searchOptions} from "./retrieval.mjs";
+import {explainPage, projectPage, searchOptions} from "./retrieval.mjs";
 
 const sizeLimit = 1024 * 1024;
 const githubPage = (repo,path,sha) =>
@@ -48,7 +48,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     }
   }
 
-  async function fetchPage(args) {
+  async function fetchPage(args, explanation) {
     let path=args.path, sha=args.sha;
     if (args.id !== undefined) {
       requireInput(path === undefined && sha === undefined && typeof args.id === "string",
@@ -75,6 +75,11 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
         const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
         const meta=frontmatter(text,parseYaml);
         if (blocked(active.entries,path,meta,text)) throw new Problem(404,"Page not found.");
+        if (explanation) {
+          const result=explainPage(text,meta,wiki.repo,explanation);
+          await stillCurrent(active);
+          return {id:sha+":"+path,...result};
+        }
         await stillCurrent(active);
         const title=typeof meta.title==="string" ? meta.title :
           (text.match(/^#\s+(.+)$/m)?.[1] || path);
@@ -93,6 +98,14 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
       path=next;
     }
     throw new Problem(404,"Page not found.");
+  }
+
+  async function explain(args) {
+    const {id,claim_id,include_history}=args;
+    requireInput(typeof id==="string" && id[40]===":" && hexSHA(id.slice(0,40)) && wikiPath(id.slice(41)) &&
+      (claim_id===undefined || (typeof claim_id==="string" && /^L[1-9]\d{0,6}$/.test(claim_id))) &&
+      (include_history===undefined || typeof include_history==="boolean"),"Expected a pinned Wiki ID and optional claim selector.");
+    return fetchPage({id},args);
   }
 
   // Older ChatGPT schema snapshots accept only a query and a page ID.
@@ -231,7 +244,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     }
     return await raw.capture(writer,kind,key,payload);
   }
-  const base={search,fetch:fetchRead,capture,...(contextDB?{context}:{}),...(wiki.compare?{changes}:{})};
+  const base={search,fetch:fetchRead,capture,explain,...(contextDB?{context}:{}),...(wiki.compare?{changes}:{})};
   if (!projects) return base;
   async function gatedProject(read,args) {
     const active=await policy();

@@ -51,7 +51,7 @@ def verify(url, token=None):
     status, _, data = request(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     check(status == 200, f"Public tool listing returned {status}.")
     tools = {item["name"]: item for item in json.loads(data)["result"]["tools"]}
-    required_scopes = {"search": "brain:read", "fetch": "brain:read", "context": "brain:read", "changes": "brain:read", "capture": "brain:capture"}
+    required_scopes = {"search": "brain:read", "fetch": "brain:read", "context": "brain:read", "changes": "brain:read", "explain": "brain:read", "capture": "brain:capture"}
     if "ideas_list" in tools or os.getenv("BRAIN_EXPECT_IDEAS") == "1":
         required_scopes.update({name: "brain:ideas" for name in (
             "ideas_list", "idea_fetch", "idea_accept", "idea_comment", "idea_defer",
@@ -110,7 +110,7 @@ def verify(url, token=None):
     status, _, data = request(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, token, version)
     check(status == 200, f"Tool listing returned {status}.")
     names = {item["name"] for item in json.loads(data)["result"]["tools"]}
-    check({"fetch", "search", "context", "changes"} <= names, "Expected read tools were missing.")
+    check({"fetch", "search", "context", "changes", "explain"} <= names, "Expected read tools were missing.")
     if "ideas_list" in required_scopes:
         check(set(required_scopes) - {"capture"} <= names, "Authenticated discovery hid Ideas tools.")
     print("Authenticated initialize and read tool discovery passed.")

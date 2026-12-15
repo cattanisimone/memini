@@ -110,7 +110,7 @@ class LocalSetupTest(unittest.TestCase):
                 self.assertEqual(status, 202)
                 return b""
             replies = {"initialize": {"protocolVersion": "2025-11-25"}, "tools/list": {
-                "tools": [{"name": tool} for tool in ("search", "fetch", "context", "changes")]}, "tools/call": {"isError": False}}
+                "tools": [{"name": tool} for tool in ("search", "fetch", "context", "changes", "explain")]}, "tools/call": {"isError": False}}
             return json.dumps({"result": replies[method]}).encode()
         with patch.object(check, "RUNTIME", self.runtime), patch.object(check, "load_config",
                 return_value=manage.load_config(self.runtime)), patch.object(check, "request", fixture):
