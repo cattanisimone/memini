@@ -542,9 +542,9 @@ def test_retrieval_reports_are_sanitized_and_reconciled(tmp_path):
     assert retrieval_reports(path) == []
 
 
-def atlas_reader(sources, ledger=None):
+def atlas_reader(sources, ledger=None, body="# A\n\nExample.[^a]"):
     from secondbrain.dreamer_policy import render
-    docs = {"wiki/a.md": render({"id": "a", "sources": sources}, "# A\n\nExample.[^a]"),
+    docs = {"wiki/a.md": render({"id": "a", "sources": sources}, body),
             "wiki/b.md": render({"id": "b"}, "# B")}
     if ledger:
         docs[".brain/forget.json"] = json.dumps({"version": 1, "entries": [{"id": "f", **ledger}]}).encode()

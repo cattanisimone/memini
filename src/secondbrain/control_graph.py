@@ -11,6 +11,7 @@ from io import BytesIO
 from urllib.parse import quote, unquote, urlsplit
 
 from .atlas_clusters import link_communities
+from .control_support import page_support
 from .dreamer_policy import (REDIRECTS, markdown, page_id, references, page_classification,
                              checked_classification, classification_digest, classification_owner_managed)
 from .dreamer_publish import FACT_PREFIX, manual_body, resolve_redirect
@@ -67,10 +68,15 @@ def external_sources(meta, repo, raw_repo):
     """Only pins in this visible Wiki revision, with no external reads."""
     sources = meta.get("sources") or []
     result = []
-    seen = set()
+    seen = {}
     for source in sources if isinstance(sources, list) else [sources]:
         pin = citation_ref(source)
-        if not pin or pin in seen:
+        if not pin:
+            continue
+        key = str(source.get("id", ""))
+        if pin in seen:
+            if key not in seen[pin]["keys"]:
+                seen[pin]["keys"].append(key)
             continue
         slug, sha, path, anchor = pin
         if slug == repo:
@@ -81,11 +87,11 @@ def external_sources(meta, repo, raw_repo):
             family = "project"
         else:
             continue
-        seen.add(pin)
         url = f"https://github.com/{slug}/blob/{sha}/{quote(path)}"
-        result.append({"id": str(source.get("id", "")), "family": family, "repo": slug,
+        result.append({"id": key, "keys": [key], "family": family, "repo": slug,
                        "path": path, "rev": sha, "anchor": anchor,
                        "url": url + ("#" + anchor if anchor else "")})
+        seen[pin] = result[-1]
     return result
 
 
@@ -345,11 +351,12 @@ class WikiReader:
         if full:
             meta, body = markdown(content)
             sources = external_sources(meta, self.checkout.repo, self.raw_repo)
+            support = page_support(body, meta.get("sources"), self.checkout.repo, self.raw_repo, citation_ref)
             body = re.sub(r"<!--[\s\S]*?-->", "", body).strip()
         else:
             excerpt = page_excerpt(content)
         if self.verified_head() != revision or self.checkout.head() != revision:
             raise ValueError("Wiki revision changed while reading page")
         if full:
-            return {"revision": revision, "id": identifier, "body": body, "sources": sources}
+            return {"revision": revision, "id": identifier, "body": body, "sources": sources, "support": support}
         return {"revision": revision, "id": identifier, "excerpt": excerpt}

@@ -1163,24 +1163,53 @@ async function readInspector(){
       target.append(el);
     }
     if(!target.childNodes.length)target.textContent='This page has no body text.';
+    const support=data.support;
+    const direct=new Set(support?.direct || []);
+    const unresolved=new Set(support?.unknown || []);
+    const groupByKey=new Map();
+    (support?.groups || []).forEach((group,i)=>group.forEach(key=>groupByKey.set(key,i+1)));
     const pins=document.createElement('section');
-    pins.setAttribute('aria-label','External sources');
+    pins.setAttribute('aria-label','Citation support');
+    const extra=document.createElement('details');
+    const line=(parent,tag,text)=>{
+      const el=document.createElement(tag);
+      el.style.overflowWrap='anywhere';
+      el.textContent=text;
+      parent.append(el);
+      return el;
+    };
+    if(support && direct.size){
+      line(pins,'h3','Citation support');
+      line(pins,'p',direct.size+' direct · '+support.groups.length+' source groups · '+
+        support.premises.length+' Wiki premises · '+unresolved.size+' unresolved');
+      line(pins,'p','A group can contain several passages. Different groups can describe the same event.');
+      for(const claim of support.claims){
+        const date=claim.start+(claim.end?' until '+claim.end+' (exclusive)':' onward');
+        const prior=claim.supersedes?' · replaces #'+claim.supersedes:'';
+        line(pins,'p',claim.kind+' · '+date+prior+' · '+claim.citations.map(k=>'[^'+k+']').join(' '));
+      }
+    }
+    let count=0;
     for(const source of data.sources || []){
       if(!/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/blob\/[0-9a-f]{40}\//.test(source.url))continue;
-      const link=document.createElement('a');
+      const keys=(source.keys || [source.id]).filter(k=>direct.has(k));
+      const labels=keys.map(k=>'[^'+k+'] '+(unresolved.has(k)?'unresolved':
+        groupByKey.has(k)?'group '+groupByKey.get(k):''));
+      const parent=keys.length?pins:extra;
+      if(parent===extra)count++;
+      const link=line(parent,'a',[...labels,source.family,refOf(source).ref].join(' · '));
       link.href=source.url;
       link.target='_blank';
       link.rel='noopener noreferrer';
       link.style.cssText='display:block;overflow-wrap:anywhere;margin-top:8px;font-size:12px';
-      link.textContent=source.family+' · '+refOf(source).ref;
-      pins.append(link);
     }
-    if(pins.childNodes.length){
-      const label=document.createElement('h3');
-      label.textContent='External sources · GitHub';
-      pins.prepend(label);
-      target.append(pins);
+    if(count){
+      const summary=document.createElement('summary');
+      summary.textContent='Other page references ('+count+')';
+      extra.prepend(summary);
+      pins.append(extra);
     }
+    if(pins.childNodes.length)target.append(pins);
   }catch(error){
     if(!controller.signal.aborted)target.textContent='Page unavailable at this revision. Refresh the graph to try again.';
   }
@@ -2291,7 +2320,7 @@ const ARCH_NODES = {
   projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
   dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
-  wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. The Inspector offers pinned external links on demand through GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
+  wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. The Inspector groups directly cited passages, separates other references and shows dated decisions. Pinned external links open in GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
   index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
