@@ -14,6 +14,10 @@ Ship the following together in the same change.
 4. Update `tests/control_ui_browser.py`. In `check_architecture_map`, verify the three view controls, shared positions, type highlighting without hiding nodes, one connected graph on screen, unique nodes, labels, meaningful edges, host placement and inspector links. Exercise both directions. Keep `ARCH_GEOMETRY` checks for clipped text, edges through labels or cards and desktop overflow. Use synthetic responses. Recheck light and dark themes and narrow screens.
 5. Update the affected overview, setup, permissions and operational docs. For MCP changes, compare actual discovery and behavior against the documented tools and permissions. Include fallback modes and any new quota impact.
 
+## Credit design influences
+
+When an external project, provider or person informs a design, credit them in the README's **Design influences** section and in the relevant evaluation or release notes. Link the original source, preferably at the revision studied. Name the specific idea and explain how this project adapted it. Distinguish inspiration from a runtime dependency or reused code. A similar feature alone does not establish influence.
+
 ## Before reporting completion
 
 Run `python tests/control_ui_browser.py` with the test dependencies and Chromium installed. Record the affected flow, changed edges, host mapping and test results in the pull request. If the behavior and topology are unchanged, give a short reason instead of editing the diagram for appearance alone.
