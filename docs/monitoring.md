@@ -37,7 +37,7 @@ If placement looks stale, compare the snapshot revision and forgetting policy wi
 
 ## Cloud and Quality
 
-Open **Architecture** and select **Capacity sampler** or **Benchmark**. Follow the connections to each local history and its control room view. The [deployment diagram](deployment.md#reference-topology) shows where those jobs run. The example schedules require separate setup.
+Open **Architecture → Memory → Search index** and choose **Capacity sampler** or **Benchmark** under **Related operations**. Follow the connections to each local history and its control room view. The [deployment diagram](deployment.md#reference-topology) shows the hosts for the source services. The example schedules require separate setup.
 
 **Monitoring → Cloud** reads `supabase-usage.json` next to the configured backlog file. To populate it, run the optional sampler in a private worker process with `SUPABASE_PROJECT_REF` and `SUPABASE_ACCESS_TOKEN` set for the target project. The token must allow the read-only database query and analytics endpoints. Keep it out of the browser, Edge secrets and the control room process. Use a separate directory for each project.
 

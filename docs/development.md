@@ -24,7 +24,7 @@ Optional tests can skip when dependencies or integration services are absent. Re
 
 ## Architecture and retrieval checks
 
-Follow the [shared instructions](../AGENTS.md) when a change affects a workflow. Check the single Components diagram and the single Deployment diagram in both directions, including node details and the phone layout. Update the illustrative screenshots when the reference installation changes. Use [the Aurora fixture](../benchmarks/README.md) for a disposable database and real multilingual weights. See [the Edge build](supabase.md#optional-edge-e5) for encoder parity checks.
+Follow the [shared instructions](../AGENTS.md) when a change affects a workflow. Check Memory, Ideas and Deployment in both directions, including shared positions, highlighting, node details and the phone layout. Update the illustrative screenshots when the reference installation changes. Use [the Aurora fixture](../benchmarks/README.md) for a disposable database and real multilingual weights. See [the Edge build](supabase.md#optional-edge-e5) for encoder parity checks.
 
 ## Scope of the preview
 

@@ -63,9 +63,9 @@ The Ideator reads related pages. The Ideas API records reviews in a private Git 
 
 Start with the collectors. They write new evidence to **Raw**. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
 
-[![Components view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
+[![Memory view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
 
-Open **Architecture** in the control room. **Components** shows how evidence, search, ideas and monitoring connect. **Deployment** places the same components on their hosts. Select any row to inspect that component and follow its connections. The screenshots use a sample installation with optional collectors and synthetic status data.
+Open **Architecture** in the control room. **Memory** traces evidence and search. Switch to [**Ideas**](docs/screenshots/architecture-ideas.png) to follow proposal generation and review. Shared components stay in place. **Deployment** groups services by host. Select Storage, API / MCP or Worker to highlight a type, or open a card to follow its connections. The screenshots use a sample installation with optional collectors and synthetic status data.
 
 [See where each component runs](docs/deployment.md#reference-topology) · [Track Cloud usage and retrieval quality](docs/monitoring.md#cloud-and-quality)
 

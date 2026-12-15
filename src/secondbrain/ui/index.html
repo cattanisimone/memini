@@ -119,42 +119,78 @@ table{border-collapse:collapse}
 
 .arch-zone { fill:var(--rail); stroke:var(--line) }
 .arch-zone-name { fill:var(--muted); font:600 11px var(--mono); letter-spacing:.09em; text-transform:uppercase }
-.arch-edge { fill:none; stroke:var(--edge); stroke-width:1.55; stroke-linejoin:round }
-.arch-edge.major,.arch-edge.branch,.arch-edge.browser { stroke:var(--c1); stroke-width:1.85 }
+.arch-edge { fill:none; stroke:var(--arch-edge); stroke-width:1.35; stroke-linejoin:round }
+.arch-edge.major,.arch-edge.branch,.arch-edge.browser { stroke:var(--quiet-path); stroke-width:1.75 }
 .arch-edge.secondary,.arch-edge.browser { stroke-dasharray:5 4 }
-.arch-arrow { fill:var(--edge) }
-.arch-arrow.major,.arch-arrow.browser { fill:var(--c1) }
+.arch-arrow { fill:var(--arch-edge) }
+.arch-arrow.major,.arch-arrow.browser { fill:var(--quiet-path) }
 .arch-edge-label { fill:var(--ink); font-size:12px; font-weight:520; paint-order:stroke; stroke:var(--paper); stroke-width:4.5px; stroke-linejoin:round }
 .arch-node { cursor:pointer; outline:none }
-.arch-node-box { fill:var(--paper); stroke:var(--line) }
-.arch-node:hover .arch-node-box,.arch-node:focus-visible .arch-node-box,.arch-node[aria-pressed=true] .arch-node-box { stroke:var(--c1); stroke-width:1.8 }
-.arch-node:focus-visible .arch-node-box,.arch-node[aria-pressed=true] .arch-node-box { fill:var(--sel) }
-
-.arch-db-bg { fill:var(--soft) }
-.arch-db-icon { fill:none; stroke:var(--c1); stroke-width:1.4; stroke-linejoin:round }
-.arch-node-icon { fill:none; stroke:var(--muted); stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round }
+.arch-node-box { fill:var(--paper); stroke:var(--frame); stroke-width:1.15; stroke-linejoin:miter }
+.kind-plain .arch-node-box { stroke:var(--line) }
+.arch-node-icon,.kind-symbol { fill:none; stroke:var(--muted); stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round }
 .arch-node-title { fill:var(--ink); font-size:14px; font-weight:600 }
-.arch-node-subtitle { fill:var(--muted); font-size:12px }
-.arch-node-state { fill:var(--ink); font-size:12px }
+.arch-node-subtitle { fill:var(--typesub); font-size:12px }
+.arch-node-state { fill:var(--muted); font-size:11.5px }
+
+.kind-storage .arch-node-icon,.kind-symbol.kind-storage { stroke:var(--storeicon); stroke-width:1.8 }
+.kind-api .arch-node-icon,.kind-symbol.kind-api { stroke:var(--apiicon); stroke-width:2 }
+.kind-worker .arch-node-icon,.kind-symbol.kind-worker { stroke:var(--workicon); stroke-width:1.85 }
+
+.node-focus { fill:none; stroke:none; pointer-events:none }
+.arch-node:hover .node-focus,.arch-node:focus-visible .node-focus,.arch-node[aria-pressed=true] .node-focus,.arch-node:focus .node-focus { stroke:var(--ink);stroke-width:1.65 }
+
+.arch-kind-label{display:inline-flex;align-items:center;font-size:12px;font-weight:550;gap:5px;white-space:nowrap}
+.arch-kind-label.kind-storage{color:var(--storeink)}
+.arch-kind-label.kind-api{color:var(--apiink)}
+.arch-kind-label.kind-worker{color:var(--workink)}
+.arch-kind-label .kind-symbol{width:15px;height:15px}
+.arch-legend{column-gap:18px;row-gap:8px;padding:8px 0}
+.arch-legend .arch-legend-group{gap:4px 10px}
+.arch-inspector-content>.arch-kind-label{margin:14px 0 0}
+.phone-group button>.kind-symbol{width:18px;height:18px;flex-shrink:0}
+.phone-group button>span.phone-name{flex:1}
+
+/* Type has its own outline and symbol. The only chromatic highlight follows the selected type. */
+:root {
+ --frame:#cbd1d7; --arch-edge:#7c8490; --typesub:#505964;
+ --quiet-path:#364352; --mark:#818b98; --symbol:#556270;
+ --arch-accent:#177770; --accent-paper:#f0f9f6; --accent-frame:#78ab9f;
+ --storeink:var(--ink); --apiink:var(--ink); --workink:var(--ink);
+ --storeicon:var(--symbol); --apiicon:var(--symbol); --workicon:var(--symbol)
+}
+:root.dark {
+ --frame:#505862; --arch-edge:#8b96a2; --typesub:#c6cdd5;
+ --quiet-path:#c7cfd8; --mark:#8c99a7; --symbol:#acb8c5;
+ --arch-accent:#70d1bd; --accent-paper:#132c2c; --accent-frame:#4d9388;
+ --storeink:var(--ink); --apiink:var(--ink); --workink:var(--ink);
+ --storeicon:var(--symbol); --apiicon:var(--symbol); --workicon:var(--symbol)
+}
+:root[data-emphasis=api] {--apiicon:var(--arch-accent)}
+:root[data-emphasis=storage] {--storeicon:var(--arch-accent)}
+:root[data-emphasis=worker] {--workicon:var(--arch-accent)}
+:root[data-emphasis=api] .kind-api,
+:root[data-emphasis=worker] .kind-worker,
+:root[data-emphasis=storage] .kind-storage {
+ --active-mark:var(--arch-accent);--active-fill:var(--accent-paper);--active-frame:var(--accent-frame);--active-width:1.45
+}
+.arch-node .type-mark {fill:var(--active-mark,var(--mark))}
+.arch-node:not(.kind-plain) .arch-node-box{stroke:var(--active-frame,var(--frame));fill:var(--active-fill,var(--paper));stroke-width:var(--active-width,1.15)}
+.arch-legend .arch-types {gap:4px;flex-wrap:wrap}
+.arch-types>button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 9px;border:1px solid transparent;color:var(--ink);border-radius:0}
+.arch-types>button:hover {background:var(--soft)}
+.arch-types>button[aria-pressed=true]{background:var(--accent-paper);box-shadow:inset 0 -2px var(--arch-accent)}
+.arch-types>button[aria-pressed=true] .arch-kind-label{color:var(--arch-accent)}
+.arch-types>button:focus-visible{outline-offset:0}
+@media (max-width:760px){.arch-types>button{min-height:40px;padding-inline:8px}}
+@media(forced-colors:active){.arch-types>button[aria-pressed=true]{border:2px solid Highlight}.arch-node .arch-node-box{stroke:CanvasText}.arch-node .arch-node-icon{stroke:CanvasText}}
+
+.arch-node-title,.arch-node-subtitle,.arch-node-state{pointer-events:none}
+.arch-actions.arch-locate{border-top:1px solid var(--line);margin-top:22px;padding-top:14px}
 .arch-dot { --status-color:var(--muted); display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; background:var(--status-color); fill:var(--status-color) }
 .arch-dot.ok { --status-color:var(--ok) }
 .arch-dot.warn { --status-color:var(--warn) }
 .arch-dot.fail { --status-color:var(--danger) }
-.arch-panel-frame{fill:var(--soft);stroke:color-mix(in srgb,var(--muted) 32%,var(--paper))}
-.arch-panel-title{fill:var(--muted);font:600 12px var(--mono);letter-spacing:.055em;text-transform:uppercase}
-.arch-bridge{fill:none;stroke:var(--paper);stroke-width:6;stroke-linejoin:round}
-.arch-panel:has(.arch-node:hover,.arch-node:focus-visible) .arch-panel-frame{stroke:var(--c1)}
-.arch-node-box{stroke:transparent;rx:3}
-.arch-node:hover .arch-node-box{fill:var(--soft)}
-.arch-node:hover .arch-node-title{text-decoration:underline}
-.arch-node-title{font-size:14.5px}
-.arch-node-subtitle{font-size:13px}
-.arch-zone-name{font-size:13px;fill:var(--ink)}
-.arch-edge-label{font-size:13px;font-weight:500;pointer-events:none}
-.arch-zone{fill:color-mix(in srgb,var(--c1) 3%,var(--paper))}
-.arch-node-icon{pointer-events:none}
-.arch-panel .arch-node text,.arch-panel .arch-dot{pointer-events:none}
-.arch-legend{font-size:12px;margin:2px 0 5px}
 .arch-peers{display:flex;flex-direction:column;align-items:stretch;margin-top:18px}
 .arch-peers button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13px}
 .arch-peers button span{color:var(--muted)}
@@ -682,22 +718,24 @@ function phoneHeader(){
   </div><dialog class="phone-nav" aria-label="Navigation">${sidebar()}</dialog>`;
 }
 function phoneNodes(layout){
-  const groups=new Map();
-  for(const p of Object.values(layout.panels)){
-    const zone=layout.zones.find(z=>p.x>z.left&&p.x<z.left+z.w&&p.y>z.top&&p.y<z.top+z.h);
-    const title=zone?.name||p.name;
-    if(!groups.has(title))groups.set(title,title==='Mac worker'?['mac']:[]);
-    groups.get(title).push(...p.ids);
+  const groups=new Map(layout.zones.map(z=>[z[4],[]]));
+  for(const [id,[x,y]] of Object.entries(layout.positions)){
+    const zone=layout.zones.find(([left,top,w,h])=>x>=left&&x<left+w&&y>=top&&y<top+h);
+    const title=S.archLayout!=='deployment'&&ARCH_STORES.has(id)?'Storage':zone?.[4]||'External';
+    if(!groups.has(title))groups.set(title,[]);
+    groups.get(title).push(id);
   }
-  return [...groups].map(([title,ids])=>
-    `<section class="phone-group"><h2 class="cap">${esc(title)}</h2>${ids.map(id=>{
+  return [...groups].map(([title,ids])=>{
+    if(title==='Mac worker')ids.unshift('mac');
+    return `<section class="phone-group"><h2 class="cap">${esc(title)}</h2>${ids.map(id=>{
       const [name,subtitle]=ARCH_NODES[id], primary=monitored(id)?archNodeSignals(id)[0]:null;
-      return `<button class="hov" ${act('archInspect',id)}><span>${esc(name)}<small>${esc(subtitle)}</small></span>
+      return `<button class="hov" ${act('archInspect',id)}>${nodeKind(id)==='plain'?'':kindSymbol(nodeKind(id))}<span class="phone-name">${esc(name)}<small>${esc(subtitle)}</small></span>
         ${monitored(id)?`<small>${archDot(primary?.tone||'off')} ${esc(primary?.state||'Unobserved')}</small>`:''}
         <span aria-hidden="true">›</span></button>`;
-    }).join('')}</section>`
-  ).join('');
+    }).join('')}</section>`;
+  }).join('');
 }
+
 const railCollapsed=()=>!phoneMedia.matches&&(railPreference??railMedia.matches);
 let N = [], E = [], byId = Object.create(null), lastAtlasTarget = null;
 let graph = null, health = null, runData = null;
@@ -1836,75 +1874,348 @@ function runsView() {
 }
 
 /* ------------------------------------------------------------------ architecture */
-// One map per view. A panel groups related, individually selectable components.
-// Connections run between panels. The inspector explains each component's own I/O.
+// Logical maps use one coordinate system per direction. The same eight cards
+// and their agent routes stay fixed when switching between Memory and Ideas.
+// Zones are [x, y, width, height, name]. Storage sits outside logical zones.
+// Routes are [source, target, SVG path, caption, x, y, style]. A branch joins
+// a shared trunk without another arrowhead. Deployment groups by host.
 const ARCH_LAYOUTS = {
   components: {
-    title:'Components',
-    rows:[
-      [['sources','Collectors','ext mail imports portfolio observer'], ['raw','Evidence','raw'],
-       ['publish','Synthesis','dream projects'], ['wiki','Knowledge','wiki']],
-      [['agents','Assistants','chatgpt claudeai codex claudecode'], ['gateway','Gateway','mcp capture'],
-       ['query','Retrieval','encoder rank'], ['index','Indexing','index db']],
-      [['access','Access & review','auth hooks review'], ['ideas','Ideas','api ideas'],
-       ['propose','Proposals','ideator'], ['local','Local copy','mirror']],
-      [['monitor','Monitoring','cloud quality'], ['history','Local history','usage reports'],
-       ['checks','Measurements','sampler benchmark'], ['usage','Capacity','management']]
-    ],
-    links:[
-      ['sources','raw','Write','major'], ['raw','publish','Read','major'], ['publish','wiki','Publish','major'],
-      ['sources','agents','Chrome','browser'], ['agents','gateway','MCP','major'],
-      ['gateway','raw','Capture','major'], ['gateway','wiki','Fetch + changes','standard',[[1,.5],[3,.5]],[32, 0, -20]],
-      ['gateway','query','Search','major'], ['query','index','Rank','major'],
-      ['gateway','index','Context','standard',[[1,1.5],[3,1.5]],[32, -18, -20]],
-      ['wiki','index','Index','major'], ['wiki','local','Sync','secondary',[[3.5,0],[3.5,2]]],
-      ['access','agents','Sign in','secondary'], ['access','ideas','Review','standard'],
-      ['gateway','ideas','7 tools','standard'], ['ideas','raw','Accepted','major',[[1,1.5],[.5,1.5],[.5,.5],[1,.5]],[-32, 0, -18, 0, -32]],
-      ['local','propose','Read','secondary'], ['index','propose','Pairs','secondary',[[3,1.5],[2,1.5]]],
-      ['propose','ideas','Propose','major'], ['index','checks','Read only','secondary',[[3,1.5],[2.5,1.5],[2.5,2.5],[2,2.5]],[20, 18, 20, 0, 0]],
-      ['usage','checks','Usage','standard'], ['checks','history','Save','major'], ['history','monitor','Read','standard']
-    ]
+    title: 'Memory',
+    lr: {
+      width: 1184, height: 886,
+      zones: [
+        [12,10,196,728,"Agents"],
+        [240,10,196,728,"Retrieval"],
+        [732,236,196,502,"Processing"],
+        [966,10,196,728,"Ingestion"],
+      ],
+      positions: {
+        chatgpt: [28,92],
+        claudeai: [28,284],
+        codex: [28,476],
+        claudecode: [28,650],
+        mcp: [256,284],
+        encoder: [256,650],
+        wiki: [488,284],
+        db: [488,650],
+        dream: [748,284],
+        index: [748,650],
+        projects: [488,92],
+        raw: [738,92],
+        ext: [982,92],
+        mail: [982,202],
+        imports: [982,312],
+        capture: [982,422],
+        hooks: [982,536],
+        portfolio: [982,650],
+        observer: [972,790],
+      },
+      edges: [
+        ["chatgpt","mcp","M192 127H224V319H256","MCP",199,114,"major"],
+        ["claudeai","mcp","M192 319H224",null,null,null,"branch"],
+        ["codex","mcp","M192 511H224V319",null,null,null,"branch"],
+        ["claudecode","mcp","M192 685H224V511",null,null,null,"branch"],
+        ["codex","hooks","M110 546V598H6V874H1176V571H1146","Local capture",548,861,"major"],
+        ["claudecode","hooks","M28 685H6",null,null,null,"branch"],
+        ["ext","chatgpt","M1064 92V58H110V92","Drive Chrome",545,46,"browser"],
+        ["mcp","wiki","M420 319H488","Fetch",437,306,"major"],
+        ["mcp","encoder","M316 354V650","E5 query",327,530,"secondary"],
+        ["mcp","db","M392 354V420H454V685H488","Context",466,530,"major"],
+        ["dream","wiki","M748 319H672","Publish",687,306,"major"],
+        ["wiki","index","M580 354V474H830V650","Read Wiki",679,461,""],
+        ["index","db","M748 685H672","Index",694,672,"major"],
+        ["projects","dream","M580 162V210H838V284","Read projects",622,197,"secondary"],
+        ["raw","dream","M872 162V284","Read",882,197,"major"],
+        ["ext","raw","M982 127H922",null,null,null,"major"],
+        ["mail","raw","M982 237H950V127",null,null,null,"branch"],
+        ["imports","raw","M982 347H950V237",null,null,null,"branch"],
+        ["capture","raw","M982 457H950V347",null,null,null,"branch"],
+        ["portfolio","raw","M982 685H950V457",null,null,null,"branch"],
+        ["hooks","capture","M1064 536V492","Send",1076,519,""],
+        ["observer","portfolio","M1064 790V720",null,null,null,"secondary"],
+      ],
+    },
+    tb: {
+      width: 1140, height: 1088,
+      zones: [
+        [12,12,1116,166,"Agents"],
+        [12,209,1116,133,"Retrieval"],
+        [12,451,1116,169,"Processing"],
+        [12,724,1116,240,"Ingestion"],
+      ],
+      positions: {
+        ext: [84,773],
+        mail: [286,773],
+        portfolio: [488,773],
+        imports: [690,773],
+        hooks: [892,876],
+        capture: [892,773],
+        raw: [478,636],
+        projects: [260,636],
+        observer: [478,998],
+        dream: [488,504],
+        index: [790,474],
+        wiki: [478,363],
+        db: [780,363],
+        mcp: [488,222],
+        encoder: [790,222],
+        chatgpt: [166,59],
+        claudeai: [380,59],
+        codex: [594,59],
+        claudecode: [808,59],
+      },
+      edges: [
+        ["ext","chatgpt","M84 808H18V94H166","Drive Chrome",35,696,"browser"],
+        ["ext","raw","M166 773V750H570V706","Commit to Raw",448,741,"major"],
+        ["mail","raw","M368 773V750",null,null,null,"branch"],
+        ["portfolio","raw","M570 773V750",null,null,null,"branch"],
+        ["imports","raw","M772 773V750H570",null,null,null,"branch"],
+        ["hooks","capture","M974 876V843","Send",986,864,""],
+        ["capture","raw","M974 773V736H631V706","Write to Raw",804,728,""],
+        ["raw","dream","M570 636V574","Read evidence",582,592,"major"],
+        ["projects","dream","M352 636V586H523V574","Read projects",367,604,"secondary"],
+        ["observer","portfolio","M570 998V843","Read inventory",582,887,"secondary"],
+        ["dream","wiki","M570 504V433","Publish Wiki",583,459,"major"],
+        ["wiki","index","M662 398H729V509H790","Read Wiki",739,461,""],
+        ["index","db","M872 474V433","Publish index",885,458,"major"],
+        ["mcp","wiki","M570 292V363","Wiki + changes",580,317,"major"],
+        ["mcp","db","M652 269H724V323H872V363","Search + graph",734,315,"major"],
+        ["mcp","encoder","M652 243H790","E5 query",670,232,"secondary"],
+        ["chatgpt","mcp","M248 129V147H570V222","MCP requests",581,195,"major"],
+        ["claudeai","mcp","M462 129V147",null,null,null,"branch"],
+        ["codex","mcp","M676 129V147",null,null,null,"branch"],
+        ["claudecode","mcp","M890 129V147H570",null,null,null,"branch"],
+        ["codex","hooks","M676 59V42H890",null,null,null,"branch"],
+        ["claudecode","hooks","M890 59V42H1090V911H1056","Local capture",983,695,"major"],
+      ],
+    },
+  },
+  ideas: {
+    title: 'Ideas',
+    lr: {
+      layers: ["Agents","Access","Processing","Proposals"],
+      positions: {
+        ideas: [488,92],
+        api: [256,92],
+        bridge: [256,476],
+        review: [256,650],
+        mirror: [488,476],
+        pairs: [748,650],
+        ideator: [748,476],
+        draft: [982,476],
+        gates: [982,92],
+      },
+      edges: [
+        ["mcp","api","M273 284V162","7 tools · brain:ideas",283,203,"major"],
+        ["review","bridge","M338 650V546","Review",349,604,"major"],
+        ["bridge","api","M420 511H454V244H407V162","Owner only",462,261,"major"],
+        ["api","ideas","M420 116H488","Save",440,104,"major"],
+        ["api","raw","M394 92V71H830V92","Only if accepted",548,63,"major"],
+        ["wiki","mirror","M580 354V476","Sync",591,419,"secondary"],
+        ["db","pairs","M672 685H748","Vectors",688,672,"secondary"],
+        ["mirror","ideator","M672 511H748","Excerpts",685,499,"secondary"],
+        ["pairs","ideator","M830 650V546","Pairs",841,603,"major"],
+        ["ideator","draft","M912 511H982","Draft",931,532,"major"],
+        ["api","draft","M420 143H468V211H948V491H982","Prior titles",690,199,"secondary"],
+        ["draft","gates","M1064 476V162","Validate",1075,325,"major"],
+        ["gates","api","M1064 92V42H338V92","Submit",763,31,"major"],
+      ],
+    },
+    tb: {
+      layers: ["Agents","Access","Processing","Proposals"],
+      positions: {
+        review: [944,222],
+        bridge: [716,222],
+        api: [181,222],
+        ideas: [16,363],
+        mirror: [258,363],
+        pairs: [790,504],
+        ideator: [488,504],
+        draft: [790,790],
+        gates: [131,790],
+      },
+      edges: [
+        ["mcp","api","M488 257H345","7 tools · brain:ideas",360,245,"major"],
+        ["review","bridge","M944 257H880","Review",891,245,"major"],
+        ["bridge","api","M798 292V322H310V292","Owner only",512,313,"major"],
+        ["api","ideas","M181 257H108V363","Save",120,317,"major"],
+        ["api","raw","M247 292V671H478","Only if accepted",303,658,"major"],
+        ["wiki","mirror","M478 398H442","Sync",446,385,"secondary"],
+        ["db","pairs","M872 433V504","Vectors",884,469,"secondary"],
+        ["mirror","ideator","M350 433V539H488","Excerpts",393,527,"secondary"],
+        ["pairs","ideator","M790 539H652","Pairs",706,527,"major"],
+        ["ideator","draft","M612 574V599H714V712H895V790","Draft",724,659,"major"],
+        ["api","draft","M230 292V752H818V790","Prior titles",545,741,"secondary"],
+        ["draft","gates","M790 825H295","Validate",521,813,"major"],
+        ["gates","api","M213 790V292","Submit",155,550,"major"],
+      ],
+    },
   },
   deployment: {
-    title:'Deployment',
-    rows:[
-      [['web','Web clients','chatgpt claudeai auth'], ['sources','Collectors','ext mail imports portfolio'],
-       ['raw','Evidence & sources','raw observer'], ['gateway','Edge · MCP','mcp capture']],
-      [['clients','CLI clients','codex claudecode hooks'], ['workers','Wiki workers','dream index'],
-       ['wiki','Knowledge','wiki projects'], ['index','Edge E5 + PostgreSQL','encoder rank db']],
-      [['review','Interface','review cloud quality'], ['propose','Generation','ideator mirror'],
-       ['ideas','Review history','ideas'], ['api','Edge · shared MCP','api']],
-      [['history','Local history','usage reports'], ['checks','Scheduled checks','sampler benchmark'],
-       null, ['usage','Project metrics','management']]
-    ],
-    // Host rectangles are bounded by the first and last panel, also when transposed.
-    hosts:[
-      ['Web','web','web'], ['Mac · local','clients','history'], ['Mac worker','sources','checks'],
-      ['GitHub','raw','ideas'], ['Supabase','gateway','usage']
-    ],
-    links:[
-      ['web','gateway','MCP over HTTPS','major',[[0,-.5],[3,-.5]]],
-      ['sources','web','Chrome','browser'], ['sources','raw','Write','major'],
-      ['clients','gateway','MCP + hooks','standard',[[0,.5],[3,.5]],[18, -17, 0]],
-      ['gateway','raw','Capture','major',[],[-13]], ['raw','workers','Read','standard',[[2,.5],[1,.5]],[-24, 4, 0]],
-      ['workers','wiki','Publish','major',[],[-15]], ['wiki','workers','Read','standard',[],[5]],
-      ['workers','index','Index','major',[[1,1.5],[3,1.5]],[0, -6, 0]],
-      ['gateway','wiki','Fetch + changes','standard',[[3,.5],[2,.5]],[-22, 4, 0]],
-      ['gateway','index','Search','major',[],[24]],
-      ['gateway','api','7 tools','standard',[[3.5,0],[3.5,2]]],
-      ['api','ideas','Record','major',[],[5]],
-      ['api','raw','Accepted','major',[[2.5,2],[2.5,0]],[-20, 18, 8]],
-      ['wiki','propose','Mirror','secondary',[[1.5,1],[1.5,2]],[25, 19, 0]],
-      ['index','propose','Pairs','secondary',[[3,1.5],[1,1.5]],[-22, 14, -20]],
-      ['propose','api','Propose','major',[[1,2.5],[3,2.5]],[0, -8, -16]],
-      ['review','api','Review','standard',[[0,2.5],[3,2.5]],[15, 12, 16]],
-      ['index','checks','Read only','secondary',[[3,1.5],[2.5,1.5],[2.5,3]],[22, 33, -17, 0]],
-      ['usage','checks','Usage','standard',[],[-20]], ['checks','history','Save','major'],
-      ['history','review','Read','standard',[],[-15]]
-    ]
-  }
+    title: 'Deployment',
+    lr: {
+      width: 1194, height: 1256,
+      zones: [
+        [10,16,216,1216,"Agents and identity"],
+        [262,16,246,1216,"Mac worker"],
+        [574,16,244,1216,"Private GitHub"],
+        [878,16,248,1216,"Supabase"],
+      ],
+      positions: {
+        chatgpt: [30,100],
+        claudeai: [30,590],
+        codex: [30,694],
+        claudecode: [30,798],
+        auth: [30,1006],
+        ext: [304,100],
+        mail: [304,181],
+        imports: [304,262],
+        portfolio: [304,343],
+        dream: [304,442],
+        index: [304,551],
+        hooks: [304,720],
+        encoder: [914,690],
+        raw: [606,190],
+        projects: [616,346],
+        wiki: [606,432],
+        observer: [606,645],
+        mcp: [914,432],
+        db: [914,572],
+        review: [30,1144],
+        bridge: [304,1144],
+        mirror: [294,880],
+        ideator: [304,1000],
+        ideas: [606,1000],
+        api: [914,1000],
+      },
+      edges: [
+        ["ext","chatgpt","M304 135H194","Drive Chrome",206,122,"browser"],
+        ["ext","raw","M468 135H698V190","Publish via ChatGPT GitHub plugin",479,124,"major"],
+        ["observer","portfolio","M606 680H519V612M519 601V592M519 580V497M519 485V461M519 449V395H511M499 395H468","Inventory",525,670,"secondary"],
+        ["mail","raw","M468 216H606","Commit to Raw",481,204,"major"],
+        ["imports","raw","M468 297H490V216",null,null,null,"branch"],
+        ["portfolio","raw","M468 367H490V297",null,null,null,"branch"],
+        ["raw","dream","M651 260V320H505V426H386V442","Read evidence",514,311,"major"],
+        ["dream","projects","M468 455H537V381H616","Read projects",520,370,"secondary"],
+        ["dream","wiki","M468 491H606","Publish Wiki",524,480,"major"],
+        ["wiki","index","M698 502V586H468","Read Wiki",536,574,""],
+        ["index","db","M468 607H914","Publish index",706,598,"major"],
+        ["mcp","wiki","M914 467H790","Wiki + changes",798,457,"major"],
+        ["mcp","db","M1006 502V572","Search + graph",1018,541,"major"],
+        ["mcp","raw","M1005 432V291H753V260","Capture to Raw",823,281,""],
+        ["mcp","encoder","M914 491H849V725H914","Edge E5",858,715,"secondary"],
+        ["encoder","db","M996 690V642","Tokens",1006,671,"secondary"],
+        ["chatgpt","mcp","M194 153H232V844H709","Agent requests",255,835,"branch"],
+        ["claudeai","mcp","M194 625H232",null,null,null,"branch"],
+        ["codex","mcp","M194 729H232",null,null,null,"branch"],
+        ["claudecode","mcp","M194 833H232",null,null,null,"branch"],
+        ["codex","hooks","M30 724H15V684H226",null,null,null,"branch"],
+        ["claudecode","hooks","M30 828H15V724",null,null,null,"branch"],
+        ["claudecode","hooks","M238 684H254V747H304","Local capture",89,675,"standard"],
+        ["hooks","mcp","M468 755H709V844","Hook capture",491,745,"branch"],
+        ["hooks","mcp","M709 844H1148V459H1078","MCP over HTTPS",833,835,"major"],
+        ["mcp","auth","M232 844H249V1041H194","Sign in via Auth0",256,967,"secondary"],
+        ["wiki","mirror","M790 484H805V601M805 613V838M805 850V896H478","Sync Wiki",669,886,"secondary"],
+        ["db","ideator","M956 642V660H855M843 660H811V838M811 850V935H538V1025H468","Indexed pairs",649,925,"secondary"],
+        ["mirror","ideator","M386 950V1000","Pages",396,978,"secondary"],
+        ["ideator","api","M468 1056H519V1105H955V1070","Propose",735,1095,"major"],
+        ["review","bridge","M194 1179H304","Owner UI",224,1168,"major"],
+        ["bridge","api","M468 1179H1028V1070","Review",735,1168,"major"],
+        ["api","ideas","M914 1035H790","Ideas + reviews",800,1024,"major"],
+        ["mcp","api","M1078 487H1113V838M1113 850V1020H1078","7 tools",1064,972,""],
+        ["api","raw","M1078 1054H1184V291H1005","Only if accepted",1040,280,"secondary"],
+      ],
+    },
+    tb: {
+      width: 1740, height: 1024,
+      zones: [
+        [12,12,1716,148,"Agents and identity"],
+        [12,206,1716,310,"Mac worker"],
+        [12,563,1716,155,"Private GitHub"],
+        [12,785,1716,174,"Supabase"],
+      ],
+      positions: {
+        chatgpt: [52,62],
+        claudeai: [276,62],
+        codex: [500,62],
+        claudecode: [724,62],
+        auth: [1010,62],
+        ext: [52,266],
+        mail: [272,266],
+        imports: [492,266],
+        hooks: [724,266],
+        portfolio: [52,420],
+        dream: [492,420],
+        index: [724,420],
+        encoder: [442,856],
+        observer: [42,615],
+        raw: [266,615],
+        projects: [490,615],
+        wiki: [714,615],
+        db: [714,856],
+        mcp: [1010,856],
+        review: [1480,62],
+        bridge: [1480,266],
+        mirror: [1011,420],
+        ideator: [1302,420],
+        ideas: [1470,615],
+        api: [1480,856],
+      },
+      edges: [
+        ["ext","chatgpt","M134 266V132","Drive Chrome",145,241,"browser"],
+        ["ext","raw","M134 336V371H354V615","Publish to Raw",202,362,"major"],
+        ["mail","raw","M354 336V371",null,null,null,"branch"],
+        ["imports","raw","M574 336V371H354",null,null,null,"branch"],
+        ["portfolio","raw","M216 455H354",null,null,null,"branch"],
+        ["observer","portfolio","M134 615V490","Read inventory",150,545,"secondary"],
+        ["raw","dream","M403 615V535H531V490","Read evidence",412,527,"major"],
+        ["projects","dream","M582 615V490","Read projects",591,554,"secondary"],
+        ["dream","wiki","M630 490V534H753V615","Publish Wiki",657,526,"major"],
+        ["wiki","index","M806 615V490","Read Wiki",818,552,""],
+        ["index","db","M888 455H935V891H898","Publish index",941,708,"major"],
+        ["mcp","db","M1010 914H898","Context",928,936,"major"],
+        ["mcp","wiki","M1042 856V755H857V685","Wiki + changes",1053,825,""],
+        ["mcp","encoder","M1092 926V948H524V926","Edge E5",621,943,"secondary"],
+        ["encoder","db","M606 891H714","Tokens",631,884,"secondary"],
+        ["mcp","raw","M1010 868H975V740H311V685","Capture to Raw",527,733,""],
+        ["codex","hooks","M582 132V186H806V266","Local capture",648,176,""],
+        ["claudecode","hooks","M806 132V186",null,null,null,"branch"],
+        ["chatgpt","mcp","M52 97H26V172H40V198H1219V896H1174","MCP requests",976,190,"major"],
+        ["claudeai","mcp","M358 132V198",null,null,null,"branch"],
+        ["codex","mcp","M624 132V198",null,null,null,"branch"],
+        ["claudecode","mcp","M850 132V198",null,null,null,"branch"],
+        ["hooks","mcp","M888 301H1219","Hook capture",966,292,"branch"],
+        ["mcp","auth","M1219 97H1174","",null,null,"secondary"],
+        ["mcp","auth","M1219 198V97",null,null,null,"branch"],
+        ["wiki","mirror","M898 632H929M941 632H991V455H1011","Sync Wiki",1000,549,"secondary"],
+        ["db","ideator","M898 874H914V768H1213M1225 768H1272V476H1302","Indexed pairs",1088,760,"secondary"],
+        ["mirror","ideator","M1195 455H1213M1225 455H1302","Pages",1243,445,"secondary"],
+        ["ideator","api","M1384 490V815H1510V856","Propose",1395,553,"major"],
+        ["review","bridge","M1562 132V266","Owner UI",1574,188,"major"],
+        ["bridge","api","M1562 336V550H1694V891H1644","Review",1614,539,"major"],
+        ["api","ideas","M1562 856V685","Ideas + reviews",1574,758,"major"],
+        ["mcp","api","M1174 870H1213M1225 870H1480","7 tools",1320,860,""],
+        ["api","raw","M1518 926V990H232V652H266","Only if accepted",813,981,"secondary"],
+      ],
+    },
+  },
 };
-const archDirection = () => S.archDirections[S.archLayout] || 'lr';
+const sharedMemoryNodes = ['chatgpt','claudeai','codex','claudecode','mcp','raw','wiki','db'];
+for(const direction of ['lr','tb']){
+  const memory=ARCH_LAYOUTS.components[direction], ideas=ARCH_LAYOUTS.ideas[direction];
+  ideas.width=memory.width;
+  ideas.height=memory.height;
+  ideas.zones=memory.zones.map(([x,y,w,h],i)=>[x,y,w,h,ideas.layers[i]]);
+  ideas.positions={...Object.fromEntries(sharedMemoryNodes.map(id=>[id,memory.positions[id]])),...ideas.positions};
+  ideas.edges=[...memory.edges.filter(([,to])=>to==='mcp'),...ideas.edges];
+}
+const directionKey = () => S.archLayout==='deployment'?'deployment':'components';
+const archDirection = () => S.archDirections[directionKey()] || 'lr';
+function archLayout(){
+  const view=ARCH_LAYOUTS[S.archLayout];
+  return {title:view.title,...view[archDirection()]};
+}
 // Direct relationships stay visible in the inspector even when the map bundles
 // multiple operations between the same two hosts into one arrow.
 const ARCH_LINKS = [
@@ -1918,11 +2229,26 @@ const ARCH_LINKS = [
   ['codex','hooks','Queue capture'], ['claudecode','hooks','Queue capture'],
   ['hooks','capture','Send'], ['mcp','capture','Capture tool'], ['capture','raw','Write capture'],
   ['wiki','mirror','Refresh'], ['mirror','ideator','Read pages'], ['db','ideator','Find pairs'],
-  ['ideator','api','Propose'], ['mcp','api','7 tools'], ['review','api','Owner review'],
+  ['ideator','api','Propose'], ['mcp','api','7 tools'], ['review','bridge','Owner review'],
+  ['bridge','api','Submit review'], ['db','pairs','Page vectors'], ['pairs','ideator','Eligible pairs'],
+  ['ideator','draft','Draft candidates'], ['api','draft','Prior titles'], ['draft','gates','Validate'],
+  ['gates','api','Submit results'],
   ['api','ideas','Record history'], ['api','raw','Only if accepted'],
   ['management','sampler','Collect usage'], ['sampler','usage','Save counters'], ['usage','cloud','Read counters'],
   ['db','benchmark','Read snapshot'], ['benchmark','reports','Save scores'], ['reports','quality','Read scores']
 ];
+const archDetails = {
+  db: ['rank','sampler','benchmark'],
+  mcp: ['capture','rank'],
+  ideator: ['pairs','draft','gates'],
+};
+function archSteps(id){
+  const steps=archDetails[id];
+  if(!steps)return '';
+  return '<section class="arch-peers" aria-label="Related operations"><h3>Related operations</h3>'+
+    steps.map(key=>'<button type="button" '+act('archInspect',key)+'><strong>'+esc(ARCH_NODES[key][0])+
+      '</strong><span>'+esc(ARCH_NODES[key][1])+'</span></button>').join('')+'</section>';
+}
 function archPeers(id){
   const rows=ARCH_LINKS.filter(([a,b])=>a===id||b===id).map(([a,b,label])=>{
     const incoming=b===id, target=incoming?a:b;
@@ -1933,6 +2259,10 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
+  bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
+  pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
+  draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it.'],
+  gates:['Proposal checks','4 criteria','A separate review checks premises, value, novelty and priority. The Ideas API records rejected candidates as filtered. Only an explicit acceptance writes to Raw.'],
   mac:['Mac worker','LaunchAgents · current user','Live launchd snapshot including child processes.'],
   ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. On long pages, it prioritizes current cited decisions and preferences. Generation gets up to 1,400 characters per page. Review gets 3,500 and looks for evidence against the proposal. Independent checks and duplicate screening precede publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
   mirror:['Wiki mirror','Local · filtered','Ideator reads a fresh local copy of the Wiki. It excludes forgotten, closed and archived pages before generating candidates.'],
@@ -2211,134 +2541,95 @@ document.addEventListener('keydown',e=>{
  if(e.key==='j'||e.key==='k'){e.preventDefault();irMove(e.key==='j'?1:-1)}
 });
 
-// Each flow has one topology. Components groups it by responsibility,
-// Deployment by host. Coordinates are [stage, lane] in either direction.
-// Use the very same panels and links when changing reading direction.
-// Half steps are gutters. Route parallel lines in separate lanes in each gutter.
-function archLayout() {
-  const view=ARCH_LAYOUTS[S.archLayout], vertical=archDirection()==='tb';
-  const transpose=(x,y)=>vertical?[y,x]:[x,y];
-  const panels={}, width=1160, cardWidth=212, gap=view.hosts?108:72;
-  const heights=[0,0,0,0];
-  view.rows.forEach((row,j)=>row.forEach((cell,i)=>{
-    if(!cell)return;
-    const [key,name,members]=cell, [col,row]=transpose(i,j), ids=members.split(' ');
-    const step=ids.length===1?52:35, h=30+ids.length*step;
-    heights[row]=Math.max(heights[row],h);
-    panels[key]={key,name,col,row,ids,step,w:cardWidth,h};
-  }));
-  let cursor=view.hosts?92:20;
-  const tops=heights.map(h=>{const y=cursor;cursor+=h+gap;return y});
-  const height=cursor-gap+30;
-  const X=i=>i<0?8:i>3?1152:133+298*i;
-  const Y=i=>i===3.5?height-9:Number.isInteger(i)?tops[i]+heights[i]/2:tops[i+.5]-gap/2-(view.hosts?8:0);
-  for(const p of Object.values(panels)){
-    p.x=X(p.col);p.y=Y(p.row);
-  }
-  const zones=(view.hosts||[]).map(([name,first,last])=>{
-    const a=panels[first],b=panels[last], left=a.x-cardWidth/2-13, top=tops[a.row]-33;
-    const labelX=left+13+(vertical&&name==='Mac worker'?298:0);
-    return {name,left,labelX,top,w:b.x+cardWidth/2+13-left,h:tops[b.row]+heights[b.row]+13-top};
-  });
-  const point=([x,y])=>[X(x),Y(y)];
-  // The optional last array gives each segment a perpendicular offset, in pixels.
-  const edges=view.links.map(([from,to,label,kind,via=[],offsets=[]])=>{
-    const a=panels[from],b=panels[to];
-    const points=[[a.x,a.y],...via.map(p=>point(transpose(...p))),[b.x,b.y]];
-    const axes=points.slice(1).map((q,i)=>points[i][0]===q[0]?1:0);
-    axes.forEach((axis,i)=>{
-      points[i][1-axis]=points[i+1][1-axis]=points[i][1-axis]+(offsets[i]||0);
-    });
-    const clip=(p,q,box,axis)=>{
-      p[axis]+=Math.sign(q[axis]-p[axis])*((axis?box.h:box.w)/2+1);
-    };
-    clip(points[0],points[1],a,axes[0]);
-    clip(points.at(-1),points.at(-2),b,axes.at(-1));
-    return {from,to,label,kind,points};
-  });
-  return {title:view.title,width,height,panels,edges,zones};
+// The same type is used by the diagram, mobile list, inspector and legend.
+const apiIds=new Set(['api','mcp','encoder','capture','bridge','management']);
+const workerIds=new Set(['dream','index','ext','mail','portfolio','imports','hooks','ideator','pairs','draft','gates','benchmark','sampler','rank']);
+function nodeKind(id){
+ return ARCH_STORES.has(id)?'storage':apiIds.has(id)?'api':workerIds.has(id)?'worker':'plain';
+}
+const typeLabels={storage:'Storage',api:'API / MCP',worker:'Worker'};
+const typeIcons={
+ storage:'<ellipse cx="12" cy="5.6" rx="8" ry="3.1"/><path d="M4 5.6v12.8c0 1.7 3.6 3.1 8 3.1s8-1.4 8-3.1V5.6M4 12c0 1.7 3.6 3.1 8 3.1s8-1.4 8-3.1"/>',
+ api:'<path d="m7 6-5.5 6L7 18m10-12 5.5 6-5.5 6M14 3.5l-4 17"/>',
+ worker:''
+};
+// Radial profile keeps all eight teeth evenly spaced at small sizes.
+typeIcons.worker='<circle cx="12" cy="12" r="3.6"/><path d="'+Array.from({length:8},(_,i)=>
+ [[-22.5,8],[-15,8],[-10,10.5],[10,10.5],[15,8]].map(([delta,r],j)=>{
+ const a=(i*45+delta)*Math.PI/180;
+ return (i===0&&j===0?'M':'L')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)
+ }).join('')).join('')+'Z"/>';
+function kindSymbol(kind){
+ return '<svg class="kind-symbol kind-'+kind+'" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">'+typeIcons[kind]+'</svg>';
+}
+function typeLabel(kind,id){
+ return typeLabels[kind]?'<span class="arch-kind-label kind-'+kind+'">'+kindSymbol(kind)+(['pairs','draft','gates'].includes(id)?'Ideator · Worker step':typeLabels[kind])+'</span>':'';
+}
+let emphasis='worker';
+function kindLegend(){
+ const buttons=Object.entries(typeLabels).map(([k,name])=>{
+   const pressed=emphasis===k;
+   const tip=pressed?'Show all types without emphasis':'Highlight '+name;
+   return '<button type="button" '+act('highlightType',k)+' aria-pressed="'+pressed+'" title="'+esc(tip)+'">'+typeLabel(k)+'</button>';
+ }).join('');
+ return '<div class="arch-legend-group arch-types" role="group" aria-label="Highlight component type">'+buttons+'</div>';
 }
 
-// Put labels in free space beside the line. Account for other lines and host headings.
-function archLabels(layout){
-  const blocks=[], {panels,zones,edges,width,height}=layout;
-  for(const p of Object.values(panels))blocks.push([p.x-p.w/2,p.y-p.h/2,p.x+p.w/2,p.y+p.h/2]);
-  for(const z of zones)blocks.push([z.labelX-4,z.top+4,z.labelX+z.name.length*9+15,z.top+30]);
-  for(const e of edges){
-    e.segments=e.points.slice(1).map(([x,y],i)=>{
-      const [a,b]=e.points[i];
-      blocks.push([Math.min(x,a)-1,Math.min(y,b)-1,Math.max(x,a)+1,Math.max(y,b)+1]);
-      return {x,y,a,b,length:Math.abs(x-a)+Math.abs(y-b)};
-    }).sort((a,b)=>b.length-a.length);
-  }
-  const ctx=document.createElement('canvas').getContext('2d');
-  ctx.font='500 13px '+getComputedStyle(document.body).fontFamily;
-  const labels=[];
-  for(const e of [...edges].sort((a,b)=>a.segments[0].length-b.segments[0].length)){
-    const w=ctx.measureText(e.label).width/2+3;
-    let placed=false;
-    for(const {x,y,a,b} of e.segments){
-      for(const f of [.5,.32,.68,.2,.8,.42,.58]){
-        for(const extra of [0,18,34]) for(const sign of [-1,1]){
-          if(placed)break;
-          const cx=a+(x-a)*f+(x===a?sign*(w+6+extra):0),cy=b+(y-b)*f+(y===b?sign*(15+extra):0);
-          if(cx-w<2||cx+w>width-2||cy<13||cy>height-13)continue;
-          if(blocks.some(([l,t,r,d])=>cx+w+2>l&&cx-w-2<r&&cy+12>t&&cy-12<d))continue;
-          blocks.push([cx-w,cy-10,cx+w,cy+10]);
-          labels.push(`<text class="arch-edge-label" text-anchor="middle" x="${cx}" y="${cy+4.5}">${esc(e.label)}</text>`);
-          placed=true;break;
-        }
-        if(placed)break;
-      }
-      if(placed)break;
-    }
-  }
-  return labels.join('');
+function nodeBody(id,x,y,name,subtitle,fullState,state,tone){
+ const kind=nodeKind(id), isStore=kind==='storage', w=isStore?184:164;
+ const type=typeLabels[kind]||'';
+ const label=esc(name+(fullState?' · '+fullState:''));
+ const c=kind==='api'||kind==='worker'?11:0;
+ const top=c?'M0 0H'+(w-c)+'L'+w+' '+c:'M0 0H'+w;
+ const outline=top+'V70'+(kind==='worker'?'H11L0 59':'H0')+'Z';
+ const shape='<path class="arch-node-box" d="'+outline+'"/>';
+ const yShift=fullState?0:8;
+ const sym=kind==='plain'?ARCH_NODE_ICONS[id]:typeIcons[kind];
+
+ const symbol=(xy,scale,cls='')=>sym?'<g class="arch-node-icon '+cls+'" transform="translate('+xy+') scale('+scale+')" aria-hidden="true">'+sym+'</g>':'';
+ let deco='',titleX=11,subX=32,stateX=11,titleY=21+yShift,subY=39+yShift,stateY=59;
+ if(type){
+   titleX=stateX=14;subX=35;
+   deco='<path class="type-mark" d="'+(kind==='worker'?'M-.5 -.5H3.5V62L-.5 59Z':'M-.5 -.5H3.5V70.5H-.5Z')+'"/>'+symbol('13 '+(27.5+yShift),.66);
+
+ }else deco=symbol('11 '+(27+yShift),1);
+ return '<g transform="translate('+x+' '+y+')" class="arch-node kind-'+kind+(isStore?' arch-store':'')+'" role="button" tabindex="0" '+
+ act('archInspect',id)+' aria-controls="arch-inspector" aria-pressed="'+(S.archSelection===id)+'" aria-label="'+label+'"'+
+ (type?' aria-description="'+esc(type)+'"':'')+'><title>'+label+(type?' · '+esc(type):'')+'</title>'+shape+deco+
+ '<text class="arch-node-title" x="'+titleX+'" y="'+titleY+'">'+esc(name)+'</text>'+
+ '<text class="arch-node-subtitle" x="'+(sym?subX:titleX)+'" y="'+subY+'">'+esc(subtitle)+'</text>'+
+ (fullState?'<circle class="arch-dot '+tone+'" cx="'+(stateX+4)+'" cy="'+(stateY-4)+'" r="4"/><text class="arch-node-state" x="'+(stateX+14)+'" y="'+stateY+'">'+esc(state)+'</text>':'')+
+ '<path class="node-focus" d="'+outline+'"/></g>';
 }
 
-function archPanel(p){
-  const cells=p.ids.map((id,i)=>{
-    const [name,subtitle]=ARCH_NODES[id],primary=archNodeSignals(id)[0];
-    const state=!monitored(id)?'':id==='mcp'&&primary?.state==='Reachable'?'Discovery reachable':primary?.state||'Unobserved';
-    const title=esc(state?name+' · '+state:name);
-    const store=ARCH_STORES.has(id), glyph=ARCH_NODE_ICONS[id];
-    const icon=store?'<ellipse class="arch-db-icon" cx="8" cy="3" rx="6" ry="2"/><path class="arch-db-icon" d="M2 3v10c0 3 12 3 12 0V3M2 8c0 3 12 3 12 0"/>':
-      glyph||'<path d="M2 5h12v8H2zM5 5V2h6v3M5 9h6"/>';
-    const line=p.step===52?20:22;
-    return `<g class="arch-node${store?' arch-store':''}" transform="translate(0 ${30+i*p.step})"
-        role="button" tabindex="0" ${act('archInspect',id)} aria-controls="arch-inspector"
-        aria-pressed="${S.archSelection===id}" aria-label="${title}">
-      <title>${title} · ${esc(subtitle)}</title>
-      <rect class="arch-node-box" x="1" y="1" width="${p.w-2}" height="${p.step-2}"/>
-      <g class="arch-node-icon" transform="translate(10 ${line-13})" aria-hidden="true">${icon}</g>
-      <text class="arch-node-title" x="34" y="${line}">${esc(name)}</text>
-      ${p.step===52?`<text class="arch-node-subtitle" x="34" y="39">${esc(subtitle)}</text>`:''}
-      ${state?`<circle class="arch-dot ${archTone(primary?.tone)}" cx="${p.w-13}" cy="${line-5}" r="4.3"/>`:''}
-    </g>`;
+function archDiagram(layout) {
+  const zones = layout.zones.map(([x, y, w, h, name]) =>
+    (name==='Mac worker'?'<g class="host-link" tabindex="0" role="button" aria-label="Inspect Mac worker" '+act('archInspect','mac')+'>':'')+
+    '<rect class="arch-zone" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/>' +
+    '<text class="arch-zone-name" x="' + (x + 14) + '" y="' + (y + 24) + '">' + esc(name) + '</text>'+(name==='Mac worker'?'<text x="'+(x+108)+'" y="'+(y+24)+'" fill="currentColor">↗</text></g>':'')
+  ).join('');
+  const edges = layout.edges.map(([from, to, path, label, x, y, kind]) => {
+    const type = kind || 'standard';
+    const end = type === 'branch' ? '' : ' marker-end="url(#arch-arrow-' + type + ')"';
+    return '<path class="arch-edge ' + type + '" data-from="'+from+'" data-to="'+to+'" d="' + path + '"' + end + '/>' +
+      (label ? '<text class="arch-edge-label" x="' + x + '" y="' + y + '">' + esc(label) + '</text>' : '');
   }).join('');
-  return `<g class="arch-panel" data-panel="${p.key}" transform="translate(${p.x-p.w/2} ${p.y-p.h/2})">
-    <rect class="arch-panel-frame" width="${p.w}" height="${p.h}" rx="7"/>
-    <text class="arch-panel-title" x="11" y="20">${esc(p.name)}</text>${cells}</g>`;
-}
-
-function archDiagram(layout){
-  const zones=layout.zones.map(({name,left,labelX,top,w,h})=>{
-    const mac=name==='Mac worker';
-    return `<g ${mac?'class="host-link" tabindex="0" role="button" aria-label="Inspect Mac worker" '+act('archInspect','mac'):''}>
-      <rect class="arch-zone" x="${left}" y="${top}" width="${w}" height="${h}" rx="10"/>
-      <text class="arch-zone-name" x="${labelX}" y="${top+22}">${esc(name)}</text>
-      ${mac?`<path transform="translate(${labelX+name.length*9+10} ${top+12})" d="M0 9L9 0M1 0H9V8" fill="none" stroke="currentColor" stroke-width="1.5"/>`:''}
-    </g>`;
+  const markers = ['major', 'standard', 'secondary', 'browser'].map(kind =>
+    '<marker id="arch-arrow-' + kind + '" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 7 6">' +
+    '<path class="arch-arrow ' + kind + '" d="M0 0L6 3L0 6Z"/></marker>'
+  ).join('');
+  const cards = Object.entries(layout.positions).map(([id, [x, y]]) => {
+    const [name, configuredSubtitle] = ARCH_NODES[id];
+    const schedule=health?.schedules?.[id==='ext'?'extractor':id==='dream'?'dreamer':''];
+    const subtitle=schedule?'Daily at '+schedule+' local':configuredSubtitle;
+    const [primary] = archNodeSignals(id);
+    const tone = archTone(primary?.tone);
+    const fullState = !monitored(id) ? '' : (id === 'mcp' && primary?.state === 'Reachable' ? 'Discovery reachable' : primary?.state || 'Unobserved');
+    const state = fullState.length > 23 ? fullState.slice(0, 22) + '…' : fullState;
+    return nodeBody(id,x,y,name,subtitle,fullState,state,tone);
   }).join('');
-  const defs=['major','standard','secondary','browser'].map(kind=>`<marker id="arch-arrow-${kind}" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 7 6">
-    <path class="arch-arrow ${kind}" d="M0 0L6 3L0 6Z"/></marker>`).join('');
-  const edges=layout.edges.map(({from,to,label,kind,points})=>{
-    const d='M'+points.map(p=>p.join(' ')).join('L');
-    return `<path class="arch-bridge" d="${d}"/><path class="arch-edge ${kind}" data-from="${from}" data-to="${to}"
-      d="${d}" marker-end="url(#arch-arrow-${kind})"><title>${esc(label)}</title></path>`;
-  }).join('');
-  return `<svg class="arch-graph" viewBox="0 0 ${layout.width} ${layout.height}" role="group" aria-label="${layout.title} diagram">
-    <defs>${defs}</defs>${zones}${edges}${archLabels(layout)}${Object.values(layout.panels).map(archPanel).join('')}</svg>`;
+  return '<svg class="arch-graph" viewBox="0 0 ' + layout.width + ' ' + layout.height + '" role="group" aria-label="' +
+    layout.title + ' diagram"><defs>' + markers + '</defs>' + zones + edges + cards + '</svg>';
 }
 
 function archDate(value){
@@ -2404,20 +2695,23 @@ function archInspector() {
   const benchmark=['encoder','db','mcp','index','signal:search','rank','benchmark','reports','quality'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/quality">Open Quality →</a><small>'+
     (score?.n?'Hybrid Hit@5 · '+dPct(score.five/score.n)+' · '+dTime(health.quality[0].at)+' Rome':'No eligible benchmark sample')+'</small></div>':'';
-  const ideas=['ideator','api','review','ideas','mirror'].includes(id)?
+  const ideas=['ideator','api','review','ideas','mirror','pairs','draft','gates','bridge'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#ideas">Open Ideas →</a></div>':'';
   const usage=cloudDetail(id==='rank'?'db':id);
   const counters=health?.supabase?.metrics||[];
   const cloud=['management','sampler','usage','cloud'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/cloud">Open Cloud →</a><small>'+
     (counters.length?'Latest sample · '+dTime(Math.max(...counters.map(m=>m.at)))+' Rome':'No capacity sample')+'</small></div>':'';
+  const otherViews=Object.entries(ARCH_LAYOUTS).filter(([k,view])=>k!==S.archLayout&&Object.hasOwn(view.lr.positions,id));
+  const jumps=otherViews.length?'<div class="arch-actions arch-locate">'+otherViews.map(([key,view])=>
+    '<button class="btn hov" '+act('locate',key)+'>Show in '+view.title+' →</button>').join('')+'</div>':'';
   const history=id==='mac'?machineView():(usage||(node&&!monitored(id)))?'':archHistory(id);
   return '<section id="arch-inspector" class="arch-inspector" aria-label="Component details">' +
     '<header><div><h2>' + esc(name) + '</h2><span>' + esc(subtitle) + '</span></div>' +
     '<button type="button" class="btn hov" ' + act('archClose') + '>Close details</button></header>' +
-    '<div class="arch-inspector-content">' + usage + cloud + benchmark + ideas + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
+    '<div class="arch-inspector-content">' + typeLabel(nodeKind(id),id) + usage + cloud + benchmark + ideas + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
     (revision ? '<p>Revision <code title="' + esc(revision) + '">' + short(revision) + '</code></p>' : '') +
-    (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') + archPeers(id) + history + '</div></section>';
+    (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') + archSteps(id) + archPeers(id) + history + jumps + '</div></section>';
 }
 
 function archLegend() {
@@ -2431,7 +2725,7 @@ function archLegend() {
     '<path class="arch-edge ' + kind + '" d="M1 6H25"/><path class="arch-arrow ' + kind + '" d="M24 3L30 6L24 9Z"/>' +
     '</svg>' + label + '</span>'
   ).join('');
-  return '<div class="arch-legend">' +
+  return '<div class="arch-legend">' + kindLegend() +
     '<div class="arch-legend-group" role="group" aria-label="Status legend">' + statuses + '</div>' +
     '<div class="arch-legend-group" role="group" aria-label="Arrow legend" title="Arrowheads point to the destination. Joined lines share a route.">' + arrows +
     '</div></div>';
@@ -2460,7 +2754,7 @@ function architectureView() {
     (!health ? '<p role="status">' + (loading.has('status') ? 'Loading observations…' : 'Live observations are unavailable.') + '</p>' : '') +
     (alerts ? '<section class="arch-alerts" aria-label="Active alerts">' + alerts + '</section>' : '') +
     '<section class="arch-board" aria-label="'+layout.title+'">'+(list?phoneNodes(layout):
-      archLegend()+`<div class="arch-canvas" style="--diagram-min:${Math.ceil(layout.width*.86)}px"
+      archLegend()+`<div class="arch-canvas" style="--diagram-min:${Math.ceil(layout.width*.85)}px"
         role="region" aria-label="${layout.title} diagram viewport">${archDiagram(layout)}</div>`)+'</section></div>';
 }
 
@@ -2496,6 +2790,8 @@ function fitLegend(){
 function render() {
   const menuOpen=app.querySelector('.phone-nav')?.open;
   const mainScroll=app.querySelector('.workspace-main')?.scrollTop||0;
+  const archLeft=app.querySelector('.arch-page')?.closest('.workspace-main').scrollLeft||0;
+  const canvasLeft=app.querySelector('.arch-canvas')?.scrollLeft||0;
   const drawerScroll=app.querySelector('.arch-inspector')?.scrollTop||0;
   const atlasDrawer=app.querySelector('.atlas-inspector');
   const atlasDrawerScroll=atlasDrawer?.dataset.nodeId===S.sel?atlasDrawer.scrollTop:0;
@@ -2507,6 +2803,11 @@ function render() {
   const atlasView = S.view === 'graph' && S.mode === 'atlas' && atlasPages.length > 0;
   app.innerHTML = `<div class="workspace-shell${atlasView ? ' atlas-shell' : ''}${atlasView && S.expanded ? ' expanded' : ''}${railCollapsed()?' rail-collapsed':''}${phoneMedia.matches&&phoneControls?' phone-settings':''}">${phoneMedia.matches?phoneHeader():sidebar()}<main class="workspace-main${atlasView ? ' atlas-main' : ''}">${topbar()}${VIEWS[S.view]()}</main>${S.view==='architecture'?archInspector():S.view==='graph'?atlasInspector():''}</div>`;
   app.querySelector('.workspace-main').scrollTop=mainScroll;
+  if(S.view==='architecture'){
+    app.querySelector('.workspace-main').scrollLeft=archLeft;
+    const canvas=app.querySelector('.arch-canvas');
+    if(canvas)canvas.scrollLeft=canvasLeft;
+  }
   const drawer=app.querySelector('.arch-inspector');
   if(drawer)drawer.scrollTop=drawerScroll;
   const pageDrawer=app.querySelector('.atlas-inspector');
@@ -2574,7 +2875,28 @@ function setTheme(name, remember) {
   document.documentElement.classList.toggle('dark', name === 'dark');
   if (remember) { try { localStorage.setItem('secondbrain-appearance', name); } catch {} }
 }
+function highlightComponentType(k){
+ if(!Object.hasOwn(typeLabels,k))return;
+ emphasis=emphasis===k?'':k;
+ document.documentElement.dataset.emphasis=emphasis;
+ for(const el of app.querySelectorAll('button[data-act="highlightType"]')){
+   const pressed=el.dataset.arg===emphasis;
+   el.setAttribute('aria-pressed',String(pressed));
+   el.title=pressed?'Show all types without emphasis':'Highlight '+typeLabels[el.dataset.arg];
+ }
+}
+
+let archOrigin='';
 const ACT = {
+  highlightType:highlightComponentType,
+  locate: key=>{
+    const id=S.archSelection;
+    if(phoneMedia.matches)phoneDiagram=true;
+    ACT.archView(key);
+    const card=app.querySelector('.arch-node[data-arg="'+id+'"]');
+    card?.focus({preventScroll:true});
+    card?.scrollIntoView({block:'nearest',inline:'nearest'});
+  },
   ideasFilter:irSwitch, ideasReload:()=>loadIdeas(),ideaOpen:id=>irSelect(id),ideaDecision:decideIdea,
   ideaCancel:()=>{ir.mode='';ir.err='';irDraw()},ideaBack:()=>{ir.open=false;irDraw();if(phoneMedia.matches)app.querySelector('.workspace-main')?.scrollTo(0,ir.phoneListY||0)},
   ideaNotice:()=>{ir.note='';irDraw()},ideaMove:irMove,
@@ -2592,15 +2914,22 @@ const ACT = {
     railPreference=!railCollapsed();try{localStorage.setItem('secondbrain-rail-collapsed',String(railPreference));}catch{}render();},
   refresh,
   archDirection: value => {
-    const archDirections={...S.archDirections,[S.archLayout]:value};
+    const archDirections={...S.archDirections,[directionKey()]:value};
     try{localStorage.setItem('brain-directions',JSON.stringify(archDirections));}catch{}
     set({archDirections});
+    app.querySelector('[data-act=archDirection][data-arg="'+value+'"]')?.focus({preventScroll:true});
   },
   archView: id => {
-    set({archLayout:id,archSelection:id==='components'&&S.archSelection==='mac'?'':S.archSelection});
-    app.querySelector('.workspace-main').scrollTo(0,0);
+    const sameMap=id!=='deployment'&&S.archLayout!=='deployment';
+    set({archLayout:id,archSelection:''});
+    if(!sameMap){
+      app.querySelector('.workspace-main').scrollTo(0,0);
+      app.querySelector('.arch-canvas')?.scrollTo(0,0);
+    }
+    app.querySelector('[data-act=archView][data-arg="'+id+'"]')?.focus({preventScroll:true});
   },
-  archInspect: id => {
+  archInspect: (id,origin) => {
+    if(!origin?.closest('.arch-inspector'))archOrigin=id;
     if(id==='mac')loadMachine();
     set({archSelection:id});
     const drawer=app.querySelector('.arch-inspector');
@@ -2609,7 +2938,9 @@ const ACT = {
   archClose: () => {
     const selection=S.archSelection;
     set({archSelection:''});
-    [...app.querySelectorAll('[data-act="archInspect"]')].find(el=>el.dataset.arg===selection)?.focus({preventScroll:true});
+    const controls=[...app.querySelectorAll('[data-act="archInspect"]')];
+    const target=controls.find(el=>el.dataset.arg===selection)||controls.find(el=>el.dataset.arg===archOrigin);
+    (target||app.querySelector('[data-act="archView"][aria-pressed=true]'))?.focus({preventScroll:true});
   },
   pick: id => ACT.find(id),
   find: id => {
@@ -2729,6 +3060,7 @@ app.addEventListener('keydown', e => {
   if (e.key === 'Enter') { const first = app.querySelector('[data-act="find"]'); if (first) ACT.find(first.dataset.arg); }
   if (e.key === 'ArrowDown') { const first = app.querySelector('[data-act="find"]'); if (first) { e.preventDefault(); first.focus(); } }
 });
+document.documentElement.dataset.emphasis=emphasis;
 let savedTheme = null;
 try { const stored=JSON.parse(localStorage.getItem('brain-directions')); for(const k of ['deployment','components'])if(['lr','tb'].includes(stored?.[k]))S.archDirections[k]=stored[k]; } catch {}
 try { savedTheme = localStorage.getItem('secondbrain-appearance'); } catch {}
