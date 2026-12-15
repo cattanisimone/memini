@@ -907,6 +907,9 @@ def check_architecture_map(page, views):
             expect(drawer).to_contain_text("80.0%")
             expect(drawer).to_contain_text("Offline E5")
         if key == "ideator":
+            expect(drawer).to_contain_text("current cited decisions and preferences")
+            expect(drawer).to_contain_text("1,400 characters per page")
+            expect(drawer).to_contain_text("Review gets 3,500")
             expect(card.locator(".arch-dot")).to_have_count(0)
         drawer.get_by_role("button", name="Close details").click()
         expect(card).to_be_focused()

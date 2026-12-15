@@ -21,6 +21,16 @@ Search the current queue or use **J** and **K** to move between proposals. Inspe
 
 ![Dark mode with the four checks and a revisit date awaiting confirmation](screenshots/idea-checks.png)
 
+## How Ideator selects passages
+
+The worker reads only eligible pages from the filtered Wiki mirror. It selects text locally before each generation and review call. Limits are **1,400 characters per page** during generation and **3,500** during review. A short page stays intact. A longer page with no verifiable current decision or preference keeps the original prefix. In that fallback a dated sentence can still be historical or incomplete.
+
+For a longer page with current evidence, the worker takes one UTC date for the run, checks citation definitions and predecessor anchors with the Wiki parser, and treats the end date as exclusive. A replacement becomes effective on its start date. Current rules get up to half of the initial budget, capped at 960 characters, newest first. Further rules can use spare room. Up to two following lines can explain a rule. The selector favors distinct references already visible in the original window and uses words from partner titles to find relevant passages. Review also considers words from the proposal and its first step to surface possible objections.
+
+The selected lines retain their original wording, inline citation keys and order. Omitted lines can include useful context, even when every citation key survives. Open the pinned Wiki page to check a proposal. Page pairing, model call limits, archive permissions and acceptance rules stay the same. No Raw reads, additional provider calls, data stores or setup steps are required.
+
+Run `python -m pytest -q tests/test_ideator.py tests/test_memory_replay.py` and the [paired replay](development.md#compare-changes-to-memory-behavior) when changing selection. The tests inspect what the model receives. Track the usefulness of generated ideas separately.
+
 ## Optional deployment
 
 The standard bootstrap does not provision this integration. Start after a successful [end-to-end check](deployment.md#first-end-to-end-check). Skip this entire section if you only need capture and search.

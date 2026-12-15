@@ -39,14 +39,14 @@
       "review-reason-cut": true
     },
     "generation.decision": {
-      "appendix": false,
+      "appendix": true,
       "early": true,
-      "generation-cut": false,
+      "generation-cut": true,
       "generation-reason-cut": true,
-      "later": false,
+      "later": true,
       "middle": true,
-      "review-cut": false,
-      "review-reason-cut": false
+      "review-cut": true,
+      "review-reason-cut": true
     },
     "generation.peer": {
       "appendix": true,
@@ -59,14 +59,14 @@
       "review-reason-cut": true
     },
     "generation.reason": {
-      "appendix": false,
+      "appendix": true,
       "early": true,
-      "generation-cut": false,
-      "generation-reason-cut": false,
-      "later": false,
+      "generation-cut": true,
+      "generation-reason-cut": true,
+      "later": true,
       "middle": true,
-      "review-cut": false,
-      "review-reason-cut": false
+      "review-cut": true,
+      "review-reason-cut": true
     },
     "ideator.flow": {
       "appendix": true,
@@ -103,13 +103,13 @@
       "review-reason-cut": true
     },
     "review.decision": {
-      "appendix": false,
+      "appendix": true,
       "early": true,
       "generation-cut": true,
       "generation-reason-cut": true,
       "later": true,
       "middle": true,
-      "review-cut": false,
+      "review-cut": true,
       "review-reason-cut": true
     },
     "review.peer": {
@@ -123,14 +123,14 @@
       "review-reason-cut": true
     },
     "review.reason": {
-      "appendix": false,
+      "appendix": true,
       "early": true,
       "generation-cut": true,
       "generation-reason-cut": true,
       "later": true,
       "middle": true,
-      "review-cut": false,
-      "review-reason-cut": false
+      "review-cut": true,
+      "review-reason-cut": true
     },
     "rotation": {
       "no-starvation": true,
@@ -139,13 +139,13 @@
   },
   "counts": {
     "generation.calls": 8,
-    "generation.page_chars": 10266,
+    "generation.page_chars": 2478,
     "intake.fragments": 10,
     "review.calls": 8,
-    "review.page_chars": 17684,
+    "review.page_chars": 7490,
     "rotation.pages_read": 12,
     "rotation.unique_pages": 6
   },
-  "revision": "8a0930f2b7440f423d8b7007a55ab94217b5f4d0",
+  "revision": "4a63017e415c8455d8636c0d24e5e19cc8074d90",
   "suite": "e077219a47337819b3c4568d3e13d235430124b9d4e901555ee760f80cd7e11f"
 }

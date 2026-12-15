@@ -1,6 +1,5 @@
 """Weekly, bounded ideation over the private, policy-filtered Wiki mirror."""
 import hashlib
-import itertools
 import json
 import os
 import random
@@ -14,10 +13,13 @@ from pathlib import Path
 import httpx
 
 from . import telemetry
+from .dreamer_inputs import normalized_words
 from .dreamer_model import call_model
 from .dreamer_policy import FORGET, expand_forget, markdown
+from .dreamer_publish import FACT_PREFIX, FOOTNOTE
 from .dreamer_semantic import SemanticCandidates
 from .supervisor import DEFAULT_STATE, private_settings
+from .wiki_index import FENCE, parse_page
 
 ROOT = DEFAULT_STATE / "control-ui"
 CATEGORIES = ("automation", "simplification", "synergy", "opportunity")
@@ -111,14 +113,153 @@ def select(pages,files,policy):
     return pairs
 
 
+def _terms(text):
+    return {word for word in normalized_words(text) if len(word) >= 5}
+
+
+def _prose(body):
+    """Keep Markdown lines outside code and comments, including reference definitions for validation."""
+    fence = ""
+    comment = False
+    position = 0
+    for raw in body.splitlines(keepends=True):
+        line = raw.rstrip("\r\n")
+        end = position + len(line)
+        position += len(raw)
+        if not comment and (mark := FENCE.match(line)):
+            token, rest = mark.groups()
+            if not fence:
+                fence = token
+            elif token[0] == fence[0] and len(token) >= len(fence) and not rest.strip():
+                fence = ""
+            continue
+        if fence or line.startswith(("    ", "\t")):
+            continue
+        if comment or "<!--" in line:
+            comment = "-->" not in line
+            continue
+        if line.strip():
+            yield line, end
+
+
+def _excerpt(path, body, limit, day, focus):
+    """Pack complete, sourced rules and related prose in original order within the page budget."""
+    if len(body) <= limit or "@valid[" not in body:
+        return body[:limit]
+
+    content = list(_prose(body))
+    if not content:
+        return body[:limit]
+    lines, ends = zip(*content)
+    # The mirror has already removed frontmatter. Use the indexer's citation and anchor checks.
+    facts = parse_page(path, ("\n" + "\n".join(lines)).encode())["facts"]
+    started = [f for f in facts if f["start"] <= day]
+    replaced = {f["supersedes"] for f in started if f["supersedes"]}
+    active = {f["text"]: f for f in started if f["anchor"] not in replaced
+              and (not f["end"] or day < f["end"])}
+    if not active:
+        return body[:limit]
+
+    selected = {}
+    used = 0
+
+    def take(i):
+        nonlocal used
+        line = lines[i]
+        cost = len(line) + (2 if selected else 0)
+        if used + cost <= limit and line not in selected:
+            selected[line] = i
+            used += cost
+
+    # Reserve full current rules, newest first. Other rules can use leftover space.
+    ordered = [i for i, line in enumerate(lines) if line in active]
+    ordered.sort(key=lambda i: active[lines[i]]["start"], reverse=True)
+    for i in ordered:
+        if used + len(lines[i]) + 2 <= min(limit // 2, 960):
+            take(i)
+    anchors = set(selected.values())
+    rule_terms = _terms(FOOTNOTE.sub("", " ".join(selected)))
+
+    # Keep explanations close to their rule. Never detach commentary from a retired rule.
+    nearby = 0
+    stale = False
+    candidates = []
+    for i, line in enumerate(lines):
+        if line.startswith("#"):
+            stale, nearby = False, 0
+        elif FACT_PREFIX.match(line):
+            stale = line not in active
+            nearby = 2 if i in anchors else 0
+        elif not stale and not line.startswith("[^"):
+            if nearby:
+                take(i)
+                nearby -= 1
+            elif len(line) <= limit:
+                candidates.append(i)
+
+    # Protect distinct citations from the old window before filling with topical matches.
+    # A frequent term in a peer title must not take over the entire excerpt.
+    covered = {ref for line in selected for ref in FOOTNOTE.findall(line)}
+    support = []
+    focused = []
+    ranked = []
+    for i in candidates:
+        line = lines[i]
+        refs = set(FOOTNOTE.findall(line))
+        words = _terms(FOOTNOTE.sub("", line))
+        match = len(focus & words)
+        original = ends[i] <= limit
+        if original and refs - covered:
+            support.append((-(len(refs - covered) / len(line)), i, refs))
+        if original or match:
+            # When passages reuse a citation, prefer the one explaining the decision.
+            overlap = len(rule_terms & words)
+            if match and refs and len(line) <= limit // 8:
+                focused.append((-match, -overlap, i))
+            ranked.append((not (original and refs), -overlap, -match, i))
+    protected = []
+    for _, i, refs in sorted(support):
+        if refs - covered:
+            protected.append(i)
+            covered.update(refs)
+    # When full coverage is impossible, still allow one short, targeted counterexample.
+    if used + sum(len(lines[i]) + 2 for i in protected) > limit:
+        if focused:
+            take(min(focused)[-1])
+    for i in protected:
+        take(i)
+    for i in ordered:
+        take(i)
+    if focused:
+        take(min(focused)[-1])
+    for *_, i in sorted(ranked):
+        take(i)
+    return "\n\n".join(lines[i] for i in sorted(selected.values()))
+
+
+def _context(pages, pairs, day, proposals=()):
+    focus = {}
+    for pair in pairs:
+        for path, other in (pair, pair[::-1]):
+            title = pages[other][0].get("title") or Path(other).stem
+            focus.setdefault(path, set()).update(_terms(str(title)))
+    for idea in proposals:
+        terms = _terms(" ".join(idea[k] for k in ("title", "proposal", "first_step")))
+        for path in idea["sources"]:
+            focus[path].update(terms)
+    limit = 3500 if proposals else 1400
+    return {p: _excerpt(p, pages[p][1], limit, day, words) for p, words in focus.items()}
+
+
 def generate(pairs,pages,history,invoke=call_model):
+    day = datetime.now(timezone.utc).date().isoformat()
     prior = [row["title"] for row in history]
     candidates = []
     for group in range(4):
         subset = pairs[group::4]
         if not subset:
             continue
-        sources = {p:pages[p][1][:1400] for p in set(itertools.chain(*subset))}
+        sources = _context(pages, subset, day)
         batch = invoke({"mode":"ideation","stage":"generation","focus":CATEGORIES[group],
                         "pairs":subset,"pages":sources,"previous":prior[:120]})["actions"]
         for idea in batch[:3]:
@@ -134,7 +275,7 @@ def generate(pairs,pages,history,invoke=call_model):
             candidates.append({k:idea[k] for k in ("title","proposal","value","first_step","category","sources")})
     for start in range(0,len(candidates),3):
         batch = candidates[start:start+3]
-        context = {p:pages[p][1][:3500] for idea in batch for p in idea["sources"]}
+        context = _context(pages, [idea["sources"] for idea in batch], day, batch)
         reviews = invoke({"mode":"ideation","stage":"review","pages":context,
                           "candidates":dict(enumerate(batch)),"previous":[r["title"] for r in history[:120]]})["actions"]
         for i,idea in enumerate(batch):
