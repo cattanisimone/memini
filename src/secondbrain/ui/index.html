@@ -2251,7 +2251,7 @@ const ARCH_LINKS = [
   ['ext','chatgpt','Drive Chrome'], ['ext','raw','Publish export'], ['mail','raw','Write selected facts'],
   ['imports','raw','Import'], ['observer','portfolio','Read inventory'], ['portfolio','raw','Write changes'],
   ['raw','dream','Read evidence'], ['projects','dream','Read references'], ['dream','wiki','Publish citations'],
-  ['wiki','index','Read changes'], ['index','db','Publish index'], ['mcp','wiki','Fetch + changes'],
+  ['wiki','index','Read changes'], ['index','db','Publish index'], ['mcp','wiki','Fetch, explain and changes'],
   ['mcp','encoder','E5 query'], ['encoder','db','Vocabulary'], ['mcp','rank','Search'],
   ['rank','db','Rank passages'], ['mcp','db','Context'], ['auth','mcp','OAuth'],
   ...['chatgpt','claudeai','codex','claudecode'].map(id=>[id,'mcp','MCP']),
@@ -2324,7 +2324,7 @@ const ARCH_NODES = {
   index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
-  mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 12 tools before optional project tools. Search, fetch, context and changes read memory. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Context can return the type and direction of a Wiki link. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
+  mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 13 tools before optional project tools. Search, fetch, context and changes read memory. Explain reads dated Wiki claims and separates direct citations from premises without opening Raw. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Changes compares GitHub revisions. Search and one-hop context use the active index. Context can return the type and direction of a Wiki link. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
   encoder: ['Query encoder', 'Supabase · E5', 'An isolated Edge Function encodes short queries with multilingual-e5-small. The probe checks reachability. Verify real inference via the search mode. Longer or unsupported input falls back to lexical search.', ['encoder']]
 };
 const ARCH_WEB_ICON = '<rect x="1.5" y="2.5" width="13" height="10" rx="2"/><path d="M1.5 5.5h13m-9 4.5h5"/>';

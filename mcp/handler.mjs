@@ -6,7 +6,7 @@ const legacyVersions = ["2025-11-25","2025-06-18","2025-03-26"];
 const currentVersion = "2026-07-28";
 export const versions = [currentVersion, ...legacyVersions];
 const metaPrefix = "io.modelcontextprotocol/";
-const serverInfo = {name:"second-brain", version:"1.0.6"};
+const serverInfo = {name:"second-brain", version:"1.0.7"};
 const publicMethods = new Set(["server/discover","tools/list","notifications/initialized"]);
 
 function decodedName(header) {
@@ -16,7 +16,7 @@ function decodedName(header) {
     return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
   } catch { return undefined; }
 }
-const scopes = {...Object.fromEntries(ideaSpecs.map(t=>[t.name,"brain:ideas"])),search:"brain:read",fetch:"brain:read",context:"brain:read",changes:"brain:read",capture:"brain:capture",
+const scopes = {...Object.fromEntries(ideaSpecs.map(t=>[t.name,"brain:ideas"])),search:"brain:read",fetch:"brain:read",context:"brain:read",changes:"brain:read",explain:"brain:read",capture:"brain:capture",
   ...Object.fromEntries(projectToolSpecs.map(t=>[t.name,"brain:read"]))};
 const citableFields = {id:{type:"string"},title:{type:"string"},url:{type:"string"}};
 const tools = [
@@ -38,6 +38,12 @@ const tools = [
     annotations:{readOnlyHint:true,openWorldHint:false}},
   {name:"changes",description:"List net Wiki changes since a full commit SHA. On reset_required restart from current search.",
     inputSchema:{type:"object",properties:{after:{type:"string"}},required:["after"],additionalProperties:false},
+    annotations:{readOnlyHint:true,openWorldHint:false}},
+  {name:"explain",description:"Trace dated decisions and preferences on a pinned Wiki page. Omit claim_id to list up to 24 claims. Return direct pins, Wiki premises and unresolved keys. Optional history follows one explicit replacement on that page.",
+    inputSchema:{type:"object",properties:{id:{type:"string"},claim_id:{type:"string",pattern:"^L[1-9][0-9]{0,6}$"},
+      include_history:{type:"boolean"}},required:["id"],additionalProperties:false},
+    outputSchema:{type:"object",properties:{id:{type:"string"},claims:{type:"array",items:{type:"object"}},
+      truncated:{type:"boolean"}},required:["id","claims","truncated"]},
     annotations:{readOnlyHint:true,openWorldHint:false}},
   {name:"capture",description:"Save a note, memory or conversation in the private raw archive for the Dreamer. Reuse key when retrying.",
     inputSchema:{type:"object",properties:{kind:{type:"string",maxLength:48},payload:{},key:{type:"string",maxLength:256}},

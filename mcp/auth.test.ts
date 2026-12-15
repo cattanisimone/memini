@@ -28,7 +28,7 @@ Deno.test("deployed handler verifies token signatures, expiry, issuer, audience 
     });
     const good = await handler(request(await token(issuer, audience, now+120)));
     assert.equal(good.status, 200);
-    assert.deepEqual((await good.json()).result.tools.map((item:{name:string})=>item.name), ["search","fetch","context","changes"]);
+    assert.deepEqual((await good.json()).result.tools.map((item:{name:string})=>item.name), ["search","fetch","context","changes","explain"]);
     env.BRAIN_PROJECT_GITHUB_APP_ID="3";
     assert.throws(()=>createHandler(key=>env[key]),/Missing required configuration/);
     env.BRAIN_PROJECT_GITHUB_INSTALLATION_ID="2";
@@ -39,7 +39,7 @@ Deno.test("deployed handler verifies token signatures, expiry, issuer, audience 
     const projects=createHandler(key=>env[key]);
     const exposed=await (await projects(request(await token(issuer,audience,now+120)))).json();
     assert.deepEqual(exposed.result.tools.map((item:{name:string})=>item.name),
-      ["search","fetch","context","changes","project_list","project_tree","project_history","project_fetch"]);
+      ["search","fetch","context","changes","explain","project_list","project_tree","project_history","project_fetch"]);
     env.BRAIN_PROJECT_OWNER="bad/owner";
     assert.throws(()=>createHandler(key=>env[key]),/Invalid project owner/);
     for (const invalid of [
