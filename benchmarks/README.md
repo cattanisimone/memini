@@ -55,3 +55,27 @@ Only a miss on both literal and relaxed terms triggers stemming. Existing projec
 For changed answers we compare distinct pages with cited, contiguous effective intervals. The preference is bounded to grouped finalists that match the subject inside the claim. It cannot infer a missing date, fix contradictory evidence or identify every historical question. Explicit date filters remain authoritative.
 
 On the separate Aurora fixture, pinned multilingual E5 returned the target first for 93/100 questions, up from 90/100. Top-five hits remained 99/100. The previous losses concerned the beacon twice and the spare antenna once. A single translated concept could outweigh the vector result. The test now compares each query to the paired baseline as well as checking aggregate thresholds. These are development fixtures and do not estimate accuracy on a personal Wiki.
+
+## Evidence selection
+
+[Supermemory’s search modes](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/recall/search.mdx#search-modes), [visible context](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/packages/tools/src/tools-shared.ts#L295-L320) and [update semantics](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/concepts/graph-memory.mdx#memory-relationships) inspired these tests. Following [MemoryBench](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/memorybench/memscore.mdx), we report correctness and context size separately. We wrote independent fixtures and used neither provider calls nor a model judge.
+
+Run from the root with the worker and test dependencies installed. Set `BRAIN_TEST_DATABASE_URL` to an empty disposable PostgreSQL database with pgvector. The tests roll back their transactions. Use exactly the same two test files against the parent and candidate. For the parent, copy only these tests into a detached checkout of `5899408`. Missing database checks count as unmeasured.
+
+```sh
+PYTHONPATH=src python -m pytest -q -rs tests/test_evidence_selection.py
+node --test mcp/evidence.test.mjs
+```
+
+| Fictional checks | Parent | Candidate |
+| --- | ---: | ---: |
+| Prefer the matching passage and retain the page score | 0/8 | 8/8 |
+| Preserve explicit and unique results, mixed content and date filters | 12/12 | 12/12 |
+| Keep the correct rules in both prompt budgets | 10/18 | 18/18 |
+| Verify support for a practical step | 8/9 | 9/9 |
+| Keep prose and keys while removing verified URLs from prompts | 10/14 | 14/14 |
+| Compact sections, citation integrity and fallback | 11/13 | 13/13 |
+
+With three inline keys and 24 source definitions, the UTF-8 section text falls from 2,470 to 341 bytes. With three definitions it stays at 341 bytes. This measures text before protocol framing. It does not measure tokens billed or answer quality.
+
+The search tests run actual PostgreSQL ranking with lexical terms and fixed vectors. They exercise section selection, not encoder quality. Only the next strict hit on the same page can replace a recognized Markdown link list. Page ranking, visibility filters and the number of RPCs stay the same. An earlier design sorted all candidates twice. The selected version reuses the page window and checks returned rows by primary key. Use the multilingual fixture separately to assess E5.

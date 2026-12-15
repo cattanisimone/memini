@@ -947,6 +947,7 @@ def check_architecture_map(page, views):
     gateway.press("Enter")
     expect(drawer).to_contain_text("offers 13 tools")
     expect(drawer).to_contain_text("Explain reads dated Wiki claims")
+    expect(drawer).to_contain_text("omit unused Git source definitions")
     expect(drawer).to_contain_text("no background searches")
     expect(drawer).to_contain_text("filters by effective date before the 24-claim limit")
     page.keyboard.press("Escape")
@@ -984,13 +985,15 @@ def check_architecture_map(page, views):
         expect(drawer).to_contain_text(text)
         expect(drawer.locator(f'a[href="{url}"]')).to_be_visible()
         if key == "rank":
-            for detail in ("word stems on up to 40 passages", "cannot override E5", "current interval"):
+            for detail in ("word stems on up to 40 passages", "cannot override E5", "current interval",
+                           "second exact match on the same page"):
                 expect(drawer).to_contain_text(detail)
         if key == "benchmark":
             expect(drawer).to_contain_text("80.0%")
             expect(drawer).to_contain_text("Offline E5")
         if key == "ideator":
             expect(drawer).to_contain_text("current cited decisions and preferences")
+            expect(drawer).to_contain_text("Ambiguous predecessors stay visible")
             expect(drawer).to_contain_text("1,400 characters per page")
             expect(drawer).to_contain_text("Review gets 3,500")
             expect(card.locator(".arch-dot")).to_have_count(0)

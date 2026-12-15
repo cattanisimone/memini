@@ -4,6 +4,10 @@ Choose a [deployment path](deployment.md) and start from a Memini checkout. Thes
 
 For an existing instance, follow the [index upgrade steps](deployment.md#upgrading-an-existing-index) to enable typed links in MCP context.
 
+## Evidence selection upgrade
+
+Apply the updated [shared schema](../src/secondbrain/sql/schema.sql) to an existing index with the migration role. Update the gateway and Ideator to pick up the context changes. No index rebuild, new grant, job, or embedding refresh is needed. Verify [evidence selection](../benchmarks/README.md#evidence-selection) against a disposable database before rollout.
+
 ## 1. Choose where to run it
 
 - **Hybrid** uses the [Supabase recipe](supabase.md) for the gateway and index, with local workers.

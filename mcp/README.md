@@ -78,6 +78,10 @@ manually. No new OAuth grant is required.
 
 ## Retrieval contract
 
+Grouped search can replace a link list under `Pagine collegate` or `Related pages` with the next passage on the same page when it also matches the strict lexical query. The score belongs to the page. Quoted queries, explicit navigation terms, passage grouping and fact filters keep their original excerpts. Use `group_by="passage"` to inspect individual matches.
+
+In compact section reads, only unused single-line Git pins matching a unique source entry are candidates for removal. Inline citations, referenced definitions, manual notes, full reads and provenance fallback remain available. This adapts [Supermemory’s visible-context check](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/packages/tools/src/tools-shared.ts#L295-L320). The gateway still reads the pinned page once under `brain:read`. Tool names, scopes, schema, policy checks and client calls are unchanged.
+
 An ordinary search can include `recall_hint: "topic"` on the first result. The gateway checks the current revision, ready metadata and strict hybrid page search with a requested limit of at least three. Two to six distinctive query terms must all occur in the title and excerpt, with no competing match in the returned set. This conservative heuristic can miss useful connections. It uses no numeric RRF cutoff. It does not change order, open a page or invoke another search. Clients can point to the link for navigation. Always verify facts with the pinned page. Ignore unsolicited suggestions for weak, stale, sensitive or conflicting evidence.
 
 A reader with `brain:read` can use `search`, `fetch`, `context`, `changes` and `explain`. Capture needs `brain:capture`. Enabling Ideas adds seven tools under `brain:ideas`. An optional project reader adds four more reads. Check both the gateway listing and your client's refreshed tools, then exercise the actions with an authorized token.
@@ -143,7 +147,7 @@ GitHub API references cover [installation tokens](https://docs.github.com/en/app
 ## Tests
 
 ```sh
-node --test mcp/mcp.test.mjs mcp/projects.test.mjs
+node --test mcp/*.test.mjs
 deno test --allow-net=127.0.0.1 mcp/auth.test.ts mcp/projects.test.mjs
 ```
 

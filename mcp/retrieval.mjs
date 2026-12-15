@@ -57,6 +57,31 @@ function scan(lines,section,visit) {
   return {start,end,defs,refs,ambiguous};
 }
 
+// Only prune complete, unused, generated Git pins. Handwritten notes, nested
+// references, duplicate source keys and code examples retain their original text.
+function unusedPins(lines, sources, defs, refs, start, end) {
+  const remove=new Set();
+  if (!Array.isArray(sources)) return remove;
+  const pins=new Map(), keep=new Set(refs.keys());
+  for (const source of sources) {
+    if (typeof source?.id==="string") {
+      pins.set(source.id,pins.has(source.id)?null:source.resource);
+    }
+  }
+  for (const i of defs.values()) {
+    for (const ref of lines[i].match(definition)[2].matchAll(footnote)) keep.add(ref[1]);
+  }
+  for (const [id,i] of defs) {
+    if (i<start || i>=end || keep.has(id)) continue;
+    const url=pins.get(id);
+    if (!pinnedSource(url) || lines[i]!=="[^"+id+"]: <"+url+">") continue;
+    let next=i+1;
+    while (next<lines.length && !lines[next].trim()) next++;
+    if (!/^( {4}|\t)/.test(lines[next]||"")) remove.add(i);
+  }
+  return remove;
+}
+
 export function projectPage(text,meta,{view="full",section}) {
   requireInput(["full","compact"].includes(view) &&
     (section===undefined || typeof section==="string" && section.length<=4096),"Invalid view or section.");
@@ -73,7 +98,10 @@ export function projectPage(text,meta,{view="full",section}) {
   const metadata=Object.fromEntries(["id","page_id","title","type","context","classification","status","date"]
     .filter(k=>Object.hasOwn(meta,k)).map(k=>[k,meta[k]]));
   const prefix=compact && header?"---\n"+JSON.stringify(metadata)+"\n---\n":header;
-  const body=lines.slice(start,end);
+  const remove=compact && section!==undefined
+    ? unusedPins(lines,meta.sources,defs,refs,start,end) : null;
+  const selected=lines.slice(start,end);
+  const body=remove?.size ? selected.filter((_,i)=>!remove.has(start+i)) : selected;
   for (const id of refs.keys()) {
     const i=defs.get(id);
     if(i<start || i>=end) body.push("",lines[i]);

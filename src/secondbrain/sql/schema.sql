@@ -203,6 +203,9 @@ DECLARE
     today_utc text := to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD');
     prefer_current boolean := p_expand AND grouped AND at_day IS NULL AND fact_kind IS NULL
         AND p_query !~ '["“”0-9]' AND p_query !~* '\m(previous|old|past|formerly|history|historical|before|was|were|precedente|vecchio|vecchia|prima|storia|era|anterior|antes|antigo|historia|história)\M';
+    link_list constant text := '^#{1,6} [^\n]+(\n+[-*] \[[^\n\]]+\]\([^\n()]+\.md(#[^\n()]*)?\))+\s*$';
+    prefer_prose boolean := p_expand AND grouped AND at_day IS NULL AND fact_kind IS NULL
+        AND p_query !~ '["“”]' AND p_query !~* '\m(links?|linked|related|collegat[ei]|collegamenti|rimandi|navigation)\M';
     include_index boolean := coalesce((p_filters->>'include_indexes')::boolean,false);
 BEGIN
     IF p_query IS NULL OR btrim(p_query)='' OR length(p_query)>4096
@@ -443,8 +446,11 @@ BEGIN
                      CASE WHEN distance IS NOT NULL AND (lex IS NULL OR vr<=greatest(40,4*p_limit)) THEN 1.0::float8/(60+vr) ELSE 0 END) AS score
         FROM ranks r
     ), chosen AS (
-        SELECT f.*, row_number() OVER (PARTITION BY page_id ORDER BY score DESC,chunk_id,fact->>'text') AS seq
+        -- Reuse the page sort. Only a second strict hit may supply the excerpt.
+        SELECT f.*, row_number() OVER page_order AS seq,
+               CASE WHEN prefer_prose THEN lead(CASE WHEN exact THEN chunk_id END) OVER page_order END AS alternate
         FROM fused f
+        WINDOW page_order AS (PARTITION BY page_id ORDER BY score DESC,chunk_id,fact->>'text')
     ), finalist AS MATERIALIZED (
         SELECT * FROM chosen WHERE NOT grouped OR seq=1
         ORDER BY score DESC,chunk_id,fact->>'text' LIMIT pool
@@ -490,9 +496,21 @@ BEGIN
         'relaxed',(SELECT relaxed FROM strategy),
         'metadata_ready',active.chunker='okf-heading-v4-1100',
         'results',coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-            'path',path,'title',title,'anchor',anchor,'excerpt',excerpt,'context',context,
+            'path',path,'title',title,'anchor',coalesce(alt.anchor,w.anchor),
+            'excerpt',coalesce(alt.excerpt,w.excerpt),'context',context,
             'type',kind,'wiki_sha',active.wiki_sha,'score',final_score,'fact',fact-'text'-'anchor'
-        )) ORDER BY final_score DESC,chunk_id,excerpt),'[]'::jsonb)) INTO answer FROM winners;
+        )) ORDER BY final_score DESC,chunk_id,w.excerpt),'[]'::jsonb)) INTO answer
+    FROM winners w
+    -- Keep scores and page order intact. Only inspect the returned link lists.
+    LEFT JOIN LATERAL (
+        SELECT c.anchor,c.excerpt FROM brain_index.chunks c
+        WHERE c.generation=active.id AND c.chunk_id=w.alternate AND c.path=w.path AND c.context=w.context
+          AND c.anchor NOT IN ('pagine-collegate','related-pages')
+          AND c.excerpt !~ link_list
+          AND w.anchor IN ('pagine-collegate','related-pages')
+          AND w.excerpt ~ link_list
+        LIMIT 1
+    ) alt ON true;
     RETURN answer;
 END
 $recall$;
