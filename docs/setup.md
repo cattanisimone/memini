@@ -75,3 +75,25 @@ Install the current schema, Indexer, gateway and client instructions together. T
 ## Search for derived decisions
 
 Upgrade the ranking function with the existing schema deployment procedure. No reindex, data migration, extra job, permission or model call is required. The check uses the current index snapshot inside the same query. See the [retrieval contract](../mcp/README.md#retrieval-contract) for historical and audit reads.
+
+## Configure a mental model
+
+Deploy the gateway with the existing read permissions. Pick a standing question, for example “What should the station crew check before leaving?” Review the full paragraphs and their evidence in the private Wiki. Start with one to three active pages in a single explicit context. Use direct pages without dependencies. The entries refer to line offsets below a heading, counting blank lines. In this example the heading is followed by a blank line and a cited statement.
+
+```sh
+deno run --allow-env=LOG_TOKENS,LOG_STREAM scripts/model_section.mjs owner/raw safety 2 < wiki/tower.md
+```
+
+Run the helper from the code checkout with the Markdown file on stdin. Keep YAML debugging variables unset. Replace `owner/raw` with the configured repository name. Put the returned selector, including its hash, into the private Wiki repository at `.brain/mental-models.json`. This file stays outside indexed pages. It contains selectors only.
+
+```json
+{"version":1,"models":{"station":{"context":"station","pages":[
+  {"id":"tower","path":"wiki/tower.md","sections":[
+    {"anchor":"safety","lines":[2],"hash":"replace-with-the-generated-hash"}
+  ]}
+]}}}
+```
+
+Choose a lowercase slug beginning with a letter, up to 48 letters, digits or hyphens. The registry limit is 32 KiB. Each page must have an explicit stable ID, at most five path components and no more than 128 KiB. Select up to four sections per page and six increasing offsets per section. Each selected line ends with generated source references backed by unique immutable Raw pins. The combined response text is capped at 5,000 characters.
+
+A wording correction with unchanged citation slots is read at the new revision. Changes to source pins, selected section layout, validity, supersession, context or visibility require review. Read the updated section and its evidence before regenerating a selector. Removing the slug disables it. No data backfill or schema upgrade is needed. See [read behavior](../mcp/README.md#mental-models).

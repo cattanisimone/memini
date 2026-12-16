@@ -1,6 +1,6 @@
 import { Problem, digest, hexSHA, json, limitedText, object, parseForget, requireInput, wikiPath } from "./util.mjs";
 
-import {explainPage, passageRefs, projectPage, searchOptions, topicMatch, validDay} from "./retrieval.mjs";
+import {explainPage, modelSection, passageRefs, projectPage, searchOptions, topicMatch, validDay} from "./retrieval.mjs";
 
 const sizeLimit = 1024 * 1024;
 const githubPage = (repo,path,sha) =>
@@ -109,10 +109,61 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     return fetchPage({id},args);
   }
 
+  // Explicit read only. One pinned snapshot, no model invocation, index
+  // request, background writer or content cache. Never return a partial view.
+  async function mentalModel(id) {
+    const active=await policy();
+    const unavailable=()=>new Problem(409,"Model unavailable or needs review. Use ordinary Wiki search.");
+    const bytes=await wiki.read(".brain/mental-models.json",active.sha,32768);
+    if(!bytes)throw unavailable();
+    const file=json(bytes),key=id.slice("brain:model:".length);
+    if(file?.version!==1||!object(file.models)||!Object.hasOwn(file.models,key))throw unavailable();
+    const model=file.models[key];
+    if(!object(model)||!limitedText(model.context,128)||!Array.isArray(model.pages)||
+       !model.pages.length||model.pages.length>3)throw unavailable();
+    const day=new Date().toISOString().slice(0,10), seen=new Set(), output=[];
+    let first;
+    for(const page of model.pages){
+      if(!object(page)||!wikiPath(page.path)||page.path.split("/").length>5||
+         !limitedText(page.id,256)||seen.has(page.id)||!Array.isArray(page.sections)||
+         !page.sections.length||page.sections.length>4||
+         active.entries.some(e=>e.paths.includes(page.path)||e.page_ids.includes(page.id)))throw unavailable();
+      seen.add(page.id);
+      const data=await wiki.read(page.path,active.sha,128*1024);
+      if(!data)throw unavailable();
+      const text=new TextDecoder("utf-8",{fatal:true}).decode(data);
+      const meta=frontmatter(text,parseYaml);
+      if(meta.id!==page.id||meta.context!==model.context||
+         !["active","current",undefined].includes(meta.status)||
+         (meta.depends_on!==undefined&&(!Array.isArray(meta.depends_on)||meta.depends_on.length))||
+         blocked(active.entries,page.path,meta,text))throw unavailable();
+      const url=githubPage(wiki.repo,page.path,active.sha);
+      first??=url;
+      output.push(url);
+      for(const section of page.sections){
+        let part;
+        try { part=await modelSection(text,meta,raw?.repo,section,day); }
+        catch(error) {
+          if(error instanceof Problem && error.status===404)throw unavailable();
+          throw error;
+        }
+        if(!part||part.hash!==section.hash)throw unavailable();
+        output.push(...part.quotes);
+      }
+    }
+    const text=output.join("\n");
+    if(text.length>5000||!await stillCurrent(active)||day!==new Date().toISOString().slice(0,10))throw unavailable();
+    return {id,title:"Mental model · "+key,url:first,text};
+  }
+
   // Older ChatGPT schema snapshots accept only a query and a page ID.
   // These explicit read variants share the native handlers and policy checks.
   async function fetchRead(args) {
     if(typeof args.id!=="string" || !args.id.startsWith("brain:")) return fetchPage(args);
+    if(/^brain:model:[a-z][a-z0-9-]{0,47}$/.test(args.id)){
+      requireInput(Object.keys(args).length===1,"Use a model ID alone.");
+      return mentalModel(args.id);
+    }
     const match=/^brain:(compact|context|changes):([a-f0-9]{40})(?::(wiki\/[^\r\n]*?\.md)(?:#([^\r\n]*))?)?$/u.exec(args.id);
     requireInput(match && Object.keys(args).length===1 && args.id.length<=6300,"Invalid Brain read ID.");
     const [,op,sha,path,section]=match;

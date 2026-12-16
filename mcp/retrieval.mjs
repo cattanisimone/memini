@@ -1,4 +1,4 @@
-import {Problem, limitedText, requireInput, wikiPath} from "./util.mjs";
+import {Problem, digest, limitedText, requireInput, wikiPath} from "./util.mjs";
 
 export function searchOptions(filters) {
   const {context=null,limit=10,mode="hybrid",...options}=filters;
@@ -225,4 +225,53 @@ export function topicMatch(query,rows) {
   if(!covers(first.title)||!covers(first.excerpt)||first.path.endsWith("/index.md")||
      ["index","profile","todo"].includes(first.type)||/@valid\[|@supersedes\[/.test(first.excerpt))return false;
   return !rest.some(r=>covers([r.title,r.excerpt].join(" ")));
+}
+
+// A model is an ordered selection of complete, cited Wiki lines. The recipe
+// stores no answers. Bind each slot to its section, surrounding text and Git
+// evidence so moving a paragraph cannot silently select its neighbour.
+export async function modelSection(text,meta,rawRepo,selector,day) {
+  const {anchor,lines:offsets}=selector??{};
+  if(!limitedText(anchor,256)||!Array.isArray(offsets)||!offsets.length||offsets.length>6||
+     !offsets.every((n,i)=>Number.isInteger(n)&&n>0&&(!i||n>offsets[i-1])))return null;
+  const header=text.match(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/)?.[0];
+  if(!header||!rawRepo||!Array.isArray(meta.sources))return null;
+  const body=text.slice(header.length).replace(/<!--[\s\S]*?(?:-->|$)/g,s=>s.replace(/[^\n]+/g," "));
+  const lines=body.split(/\r?\n/), base=header.split("\n").length;
+  const eligible=new Set();
+  let replaced=false, next=Infinity;
+  const {start,end,defs,ambiguous}=scan(lines,anchor,(line,index,section)=>{
+    if(section===anchor)eligible.add(index);
+    else if(eligible.size)next=Math.min(next,index);
+    if(line.includes("@supersedes[#"+anchor+"]"))replaced=true;
+  });
+  if(replaced)return null;
+  const evidence=[], quotes=[lines[start]], layout=lines.slice(start,Math.min(end,next));
+  for(const n of offsets){
+    const i=start+n,line=lines[i];
+    if(i>=end||!eligible.has(i)||!line.trim()||/^(?: {4}|\t|#)/.test(line)||
+       definition.test(line)||line.length>1600)return null;
+    const fact=line.match(dated);
+    if(fact){
+      if(!validDay(fact[2])||fact[2]>day||fact[3]&&(!validDay(fact[3])||fact[3]<=day))return null;
+    }else if(/@valid\[|@supersedes\[|^- \[(decision|preference)\]/.test(line))return null;
+    const cited=line.match(/(?:[ \t]+\[\^src-[a-f0-9]{20}\])+[ \t]*$/);
+    if(!cited)return null;
+    const prose=line.slice(0,cited.index).trim();
+    if(!prose||prose.includes("[^")||prose.includes("<!--"))return null;
+    const keys=[];
+    for(const [,key] of cited[0].matchAll(footnote)){
+      const matches=meta.sources.filter(s=>s?.id===key);
+      if(matches.length!==1||ambiguous.has(key))return null;
+      const resource=matches[0].resource;
+      if(pinnedSource(resource)?.repo!==rawRepo||lines[defs.get(key)]!=="[^"+key+"]: <"+resource+">")return null;
+      evidence.push([key,resource]);
+      keys.push(key);
+    }
+    // Only the wording may change automatically. Keep temporal boundaries,
+    // type and previous-claim references part of the reviewed layout.
+    layout[n]=[keys,fact?fact.slice(1,5):null];
+    quotes.push("L"+(base+i)+" · "+prose);
+  }
+  return {quotes,hash:await digest(JSON.stringify([layout,evidence]))};
 }

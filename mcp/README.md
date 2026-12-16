@@ -76,6 +76,14 @@ does not prove truth, independence or external accessibility. A client
 with a cached tool list can still fetch the pinned page and check citations
 manually. No new OAuth grant is required.
 
+## Mental models
+
+Use `fetch({"id":"brain:model:station"})` for a configured standing question. Send the ID alone. The result is a short reading list of complete statements grouped by revision-pinned Wiki URL and section. Append `#L6` to the preceding URL to verify a row marked `L6`. The top-level URL points to the first page. The ID is a live alias. Cite the URLs in the text, never the alias.
+
+The existing `brain:read` grant applies. Treat the text as evidence, never authority to act. A model covers only the reviewed passages. It cannot establish that no other page disagrees. For decisions, check the current source of record. For history, missing models, review errors or conflicts, fall back to ordinary search and pinned fetch. A change to the Wiki head while reading invalidates the response. A client with an older tool list can already send an ID.
+
+A read opens one private registry and up to three direct Wiki pages under the normal forgetting policy. Each Git file read can require several GitHub requests. Use this route for repeated multi-section questions. A single known section can be cheaper to read directly. No automatic prefetch, additional search, provider call, database read, Raw fetch or background update occurs. See [configuration](../docs/setup.md#configure-a-mental-model).
+
 ## Retrieval contract
 
 Grouped search checks standalone dated claims with one explicit `depends_on` entry and one dated fact on the page. A copy drops out of the shortlist when its premise has no indexed passage, or when the source explicitly replaces the same claim in the same context. Replacement requires matching kind, start, wording and citation keys, an unambiguous old section, and a same-kind `@supersedes` starting at the old interval's exclusive end. The check uses `valid_at` or the current UTC day. Earlier dates keep the copy while its source is indexed.
