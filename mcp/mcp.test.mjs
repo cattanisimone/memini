@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {makeHandler} from "./handler.mjs";
 import {brainTools} from "./service.mjs";
 import {gitReader} from "./github.mjs";
+import {modelSection} from "./retrieval.mjs";
 import {digest} from "./util.mjs";
 
 const head = "a".repeat(40), old = "b".repeat(40);
@@ -806,4 +807,131 @@ test("Only complete pins on the first three current strict results can save a fe
     ...["main", "other", "path"].map(v=>({row:{direct_refs:[{key,resource:v==="main"?resource.replace(old,"main"):
       v==="other"?resource.replace("owner/raw","owner/other"):resource.replace("notes","%2e%2e")} ]}}))
   ])assert.equal(await check(args),undefined);
+});
+
+const modelFile=".brain/mental-models.json", modelID="brain:model:station";
+const sourceKey="src-"+"a".repeat(20);
+const pin="https://github.com/owner/raw/blob/"+old+"/observations.md#L1-L5";
+const modelMeta={id:"tower",context:"station",sources:[{id:sourceKey,resource:pin}]};
+const notice="Check the wind before leaving.";
+const modelDoc=(words=notice)=>"---\nid: tower\n---\n# Safety\n\n"+words+" [^"+sourceKey+"]\n\n"+
+  "## Other\nOther work.\n\n[^"+sourceKey+"]: <"+pin+">\n";
+const modelPath="wiki/tower.md";
+
+async function setupModel(words=notice){
+  const files={[modelPath]:modelDoc(words)},meta=structuredClone(modelMeta);
+  const selector={anchor:"safety",lines:[2]};
+  const result=await modelSection(files[modelPath],meta,"owner/raw",selector,"2026-03-01");
+  selector.hash=result.hash;
+  const page={path:modelPath,id:meta.id,sections:[selector]};
+  const station={context:meta.context,pages:[page]};
+  const calls=[];
+  function build(options={}){
+    files[modelFile]=JSON.stringify({version:1,models:{station}});
+    return service({files,calls,parseYaml:()=>meta,
+      embed:()=>assert.fail("no encoding"),searchDB:()=>assert.fail("no database search"),...options});
+  }
+  return {files,meta,station,page,selector,build,calls};
+}
+
+test("A mental model returns current complete Wiki lines with revision and line numbers",async()=>{
+  const {files,build,calls}=await setupModel();
+  let sha=head;
+  const svc=build({getHead:async()=>sha});
+  const result=await svc.fetch({id:modelID});
+  assert.equal(result.text,result.url+"\n# Safety\nL6 · "+notice);
+  assert.equal(result.url,"https://github.com/owner/wiki/blob/"+head+"/"+modelPath);
+  assert.deepEqual(calls.map(c=>c[0]),[".brain/forget.json",modelFile,modelPath]);
+  files[modelPath]=modelDoc("Never leave in high wind.").replace("Other work.","Changed elsewhere.");
+  sha=old;
+  const updated=await svc.fetch({id:modelID});
+  assert.match(updated.text,/Never leave/);
+  assert.ok(!updated.text.includes(notice)&&updated.url.includes(old));
+  assert.ok(!updated.text.includes("Other work")&&!updated.text.includes(pin));
+});
+
+test("Multiple reviewed pages share one snapshot and cannot yield a partial answer",async()=>{
+  const {files,station,page,build,calls}=await setupModel();
+  const next="wiki/hut.md";
+  station.pages.push({...page,path:next,id:"hut"});
+  files[next]=modelDoc("Carry water.").replace("id: tower","id: hut");
+  const svc=build({parseYaml:s=>({...modelMeta,id:s.split(": ")[1]})});
+  const result=await svc.fetch({id:modelID});
+  assert.ok(result.text.includes(notice)&&result.text.includes("Carry water."));
+  assert.ok(calls.every(c=>c[1]===head));
+  assert.equal(result.text.split("/blob/"+head+"/").length,3);
+  delete files[next];
+  await assert.rejects(svc.fetch({id:modelID}),/review/);
+});
+
+test("Model reads refuse lost evidence, drift, alternate contexts and ambiguous citations",async t=>{
+  const cases={
+    "removed page":({files})=>delete files[modelPath],
+    "missing heading":({files})=>files[modelPath]=modelDoc().replace("# Safety","# Plans"),
+    "inserted text":({files})=>files[modelPath]=modelDoc().replace("## Other","Conflicting direction.\n## Other"),
+    "uncited":({files})=>files[modelPath]=modelDoc().replace(" [^"+sourceKey+"]",""),
+    "changed target":({files,meta})=>{
+      const other=pin.replace(old,head);
+      files[modelPath]=modelDoc().replace(pin,other);
+      meta.sources[0].resource=other;
+    },
+    "wrong owner":({meta})=>meta.sources[0].resource=pin.replace("owner/raw","other/raw"),
+    "duplicate metadata":({meta})=>meta.sources.push(meta.sources[0]),
+    "duplicate definition":({files})=>files[modelPath]+="[^"+sourceKey+"]: <"+pin+">",
+    "wrong ID":({meta})=>meta.id="different",
+    "different context":({meta})=>meta.context="external",
+    "retired":({meta})=>meta.status="retired",
+    "indirect":({meta})=>meta.depends_on=["other"],
+    "expired":({files})=>files[modelPath]=modelDoc("- [decision] @valid[2000-01-01,2001-01-01) "+notice),
+    "superseded elsewhere":({files})=>files[modelPath]+="\n- [decision] @valid[2020-01-01,) @supersedes[#safety] Cancel. [^"+sourceKey+"]",
+    "altered offsets":({selector})=>selector.lines=[2,2],
+    "invalid path":({page})=>page.path="wiki/../secret.md",
+    "too many pages":({station,page})=>station.pages=Array(4).fill(page)
+  };
+  for(const [name,mutate] of Object.entries(cases))await t.test(name,async()=>{
+    const s=await setupModel();
+    mutate(s);
+    await assert.rejects(s.build().fetch({id:modelID}),/review/);
+  });
+});
+
+test("A reviewed dated slot expires on its exclusive UTC end date",async()=>{
+  const words="- [preference] @valid[2026-03-01,2026-04-01) "+notice;
+  const {files,meta,selector}=await setupModel(words);
+  for(const day of ["2026-02-28","2026-04-01"])
+    assert.equal(await modelSection(files[modelPath],meta,"owner/raw",selector,day),null);
+  const current=await modelSection(files[modelPath],meta,"owner/raw",selector,"2026-03-01");
+  assert.equal(current.hash,selector.hash);
+  assert.match(current.quotes[1],/preference/);
+});
+
+test("Forget directives, Git races, missing configuration and invalid arguments fail closed",async()=>{
+  const {files,build}=await setupModel();
+  for(const field of ["paths","page_ids","evidence_ids"]){
+    const row={id:"f",paths:[],page_ids:[],evidence_ids:[]};
+    row[field]=[field==="paths"?modelPath:field==="page_ids"?"tower":sourceKey];
+    files[".brain/forget.json"]=JSON.stringify({version:1,entries:[row]});
+    await assert.rejects(build().fetch({id:modelID}),/review/);
+  }
+  delete files[".brain/forget.json"];
+  let heads=0;
+  await assert.rejects(build({getHead:async()=>++heads===1?head:old}).fetch({id:modelID}),/review/);
+  await assert.rejects(service().fetch({id:modelID}),/review/);
+  await assert.rejects(build().fetch({id:"brain:model:constructor"}),/review/);
+  await assert.rejects(build().fetch({id:modelID,sha:old}),/alone/);
+  await assert.rejects(build().fetch({id:"brain:model:../raw"}),/Invalid/);
+});
+
+test("Model discovery and reads use only the existing read-scoped fetch",async()=>{
+  const {build,calls}=await setupModel();
+  const handler=makeHandler({...config,service:build()});
+  const tools=await (await handler(rpc(message("tools/list")))).json();
+  const fetchSpec=tools.result.tools.find(t=>t.name==="fetch");
+  assert.match(fetchSpec.description,/brain:model:/);
+  const call=message("tools/call",{name:"fetch",arguments:{id:modelID}});
+  const denied=await handler(rpc(call,{token:"capture-only"}));
+  assert.equal(denied.status,403);
+  assert.equal(calls.length,0);
+  const result=await (await handler(rpc(call))).json();
+  assert.ok(result.result.structuredContent.text.includes(notice));
 });

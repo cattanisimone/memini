@@ -951,6 +951,7 @@ def check_architecture_map(page, views):
     gateway = page.locator('.arch-node[data-arg="mcp"]')
     gateway.press("Enter")
     expect(drawer).to_contain_text("offers 13 tools")
+    expect(drawer).to_contain_text("named mental model")
     expect(drawer).to_contain_text("Explain reads dated Wiki claims")
     expect(drawer).to_contain_text("omit unused Git source definitions")
     expect(drawer).to_contain_text("no background searches")
