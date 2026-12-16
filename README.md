@@ -1,4 +1,7 @@
-![Memini — I remember](docs/brand/memini.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/memini-dark.svg">
+  <img alt="Memini — A map of what you know" src="docs/brand/memini.svg" width="100%">
+</picture>
 
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
 
@@ -6,7 +9,7 @@ Memini gives your AI assistants a shared, private Markdown wiki. Save a note in 
 
 ## A decision you can trace
 
-**Why does the tidal buoy sample at dawn?** At Aurora, a fictional polar research station, the answer is spread across two projects. Atlas shows how the buoy team’s field notes connect to the weather station’s radio schedule.
+**Why does the tidal buoy sample at dawn?** At Aurora, a fictional polar research station, the answer is spread across two projects. The Knowledge Map shows how the buoy team’s field notes connect to the weather station’s radio schedule.
 
 ![Atlas showing the projects and notes of the fictional Aurora field station](docs/screenshots/atlas.png)
 
