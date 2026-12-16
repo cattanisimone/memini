@@ -12,40 +12,41 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101a28">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101010">
 <title>Memini · Control room</title>
 <style>
-.brand-icon-wrap{display:inline-grid;flex:none;place-items:center;width:34px;height:34px}
+.brand-icon-wrap{display:inline-grid;flex:none;place-items:center;width:30px;height:30px}
 .brand-icon-wrap .brand-icon{width:100%;height:100%}
-:root.dark .brand-icon-wrap{background:#faf6ef;border-radius:6px;padding:3px}
+:root.dark .brand-icon{content:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%22-2%20-2%20104%20104%22%20width=%22240%22%20height=%22240%22%3E%3Cpolygon%20points=%220,12%2024,2%2047,23%2035,46%2024,53%2013,53%200,65%22%20fill=%22%23f7f7f7%22%20stroke=%22%23101010%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%2247,23%2052,28%2084,2%20100,8%20100,64%2083,54%2078,39%2056,30%22%20fill=%22%23f7f7f7%22%20stroke=%22%23101010%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%220,65%2013,53%2024,53%2036,66%2025,95%200,95%22%20fill=%22%23f7f7f7%22%20stroke=%22%23101010%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%2283,54%20100,64%20100,95%2075,95%2067,73%22%20fill=%22%23f7f7f7%22%20stroke=%22%23101010%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%2247,23%2056,30%2078,39%2083,54%2067,73%2054,83%2036,66%2024,53%2035,46%22%20fill=%22%23f7f7f7%22%20stroke=%22%23101010%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3C/svg%3E")}
+:root.dark .rail-brand .rail-label{color:var(--ink)}
 /* Tokens. Categorical colors (c1-c5, cn) and the freshness ramp (f1-f4) are checked for contrast on both themes.
    Every color encoding is paired with a shape, a label or a stroke pattern. */
 :root{color-scheme:light;
-  --atlas-canvas:#eef1f4;--atlas-focus:#617891;
-  --mineral-blue:#4a70b6;--mineral-jade:#287d70;--mineral-amber:#9c681e;--mineral-lavender:#7458b4;
-  --mineral-terracotta:#b45739;--mineral-sage:#57772f;--mineral-rose:#a64c6c;--mineral-slate:#68758a;
+  --atlas-canvas:#f8f8f8;--atlas-focus:#151515;
+  --mineral-blue:#2755a2;--mineral-jade:#007969;--mineral-amber:#966000;--mineral-lavender:#7340ac;
+  --mineral-terracotta:#b44729;--mineral-sage:#627800;--mineral-rose:#ac366c;--mineral-slate:#646680;
   --mineral-hue-lightness:37%;--mineral-hue-saturation:46%;
-  --cluster-lightness:40%;--ink:#17191b;--muted:#5d6166;--line:#e2e3e5;--paper:#fff;--soft:#f4f4f5;--rail:#f9f9fa;--sel:#ebebed;--dot:#e2e3e5;
+  --cluster-lightness:40%;--ink:#151515;--muted:#606060;--line:#e4e4e4;--paper:#ffffff;--soft:#f4f4f4;--rail:#fafafa;--sel:#ebebeb;--dot:#e4e4e4;
   /* Monitoring and Architecture share status colors. Purple tracks amounts,
      slate tracks the comparison or queue, and blue is reserved for bytes. */
-  --measure:#6156c8;--baseline:#495d77;--volume:#2866ad;--ok:#096c53;
-  --warn:#8f5d0c;--danger:#ac382f;--edge:#5f6368;--edge-dim:#c6c8cb;
-  --c1:#0b6fae;--c2:#c4510a;--c3:#078a63;--c4:#a8508a;--c5:#946800;--cn:#85888c;
-  --f1:#0b3f66;--f2:#1d68a2;--f3:#4a86b8;--f4:#8a8d91;
-  --a-intake:#7a56a8;--a-git:#4f78b0;--a-proc:#3a8a72;--a-mcp:#b07a22;--a-shared:#8a929b;
+  --measure:#6156c8;--baseline:#495d77;--volume:#2755a2;--ok:#007052;
+  --warn:#885000;--danger:#b52d3a;--edge:#646464;--edge-dim:#c7c7c7;
+  --c1:#2755a2;--c2:#b74d21;--c3:#007c69;--c4:#7943b2;--c5:#647600;--cn:#737588;
+  --f1:#101b70;--f2:#263eca;--f3:#596dc2;--f4:#81849b;
+  --a-intake:#7542b0;--a-git:#2755a2;--a-proc:#007969;--a-mcp:#647700;--a-shared:#686b83;
   --sans:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;
   --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
 :root.dark{color-scheme:dark;
-  --atlas-canvas:#1b2028;--atlas-focus:#93abc8;
-  --mineral-blue:#81a9f2;--mineral-jade:#6ccdbd;--mineral-amber:#e6b76c;--mineral-lavender:#b49bea;
-  --mineral-terracotta:#e89479;--mineral-sage:#a7c37a;--mineral-rose:#de8ca5;--mineral-slate:#98a4b5;
+  --atlas-canvas:#101010;--atlas-focus:#f4f4f4;
+  --mineral-blue:#8baaff;--mineral-jade:#57cfc3;--mineral-amber:#ecb874;--mineral-lavender:#b69be9;
+  --mineral-terracotta:#f79578;--mineral-sage:#92c6a1;--mineral-rose:#e68fba;--mineral-slate:#a4a7c3;
   --mineral-hue-lightness:69%;--mineral-hue-saturation:54%;
-  --cluster-lightness:67%;--ink:#ececed;--muted:#a6a8ac;--line:#323336;--paper:#161618;--soft:#1f1f22;--rail:#1a1a1c;--sel:#2b2b2e;--dot:#29292c;
-  --measure:#afa4ff;--baseline:#afbed3;--volume:#86b8ee;--ok:#6dd8b5;
-  --warn:#e5b35f;--danger:#f18b81;--edge:#a3a5a9;--edge-dim:#4a4b4f;
-  --c1:#62b0ec;--c2:#f08a50;--c3:#45c79b;--c4:#e08ac4;--c5:#e3b443;--cn:#8f9296;
-  --f1:#a8d6ff;--f2:#6aaee8;--f3:#3f7fb6;--f4:#6b6e72;
-  --a-intake:#c3a6ea;--a-git:#8fb4ea;--a-proc:#84cdb4;--a-mcp:#e5b35f;--a-shared:#9aa1a9}
+  --cluster-lightness:67%;--ink:#f3f3f3;--muted:#b4b4b4;--line:#313131;--paper:#141414;--soft:#212121;--rail:#101010;--sel:#292929;--dot:#303030;
+  --measure:#bba1ee;--baseline:#b7bcd8;--volume:#8baaff;--ok:#5eddb4;
+  --warn:#ffca71;--danger:#ff908e;--edge:#b9b9b9;--edge-dim:#515151;
+  --c1:#8baaff;--c2:#f79578;--c3:#57cfc3;--c4:#b69be9;--c5:#92c6a1;--cn:#a4a7c3;
+  --f1:#dae0ff;--f2:#a8baff;--f3:#798fef;--f4:#747eaa;
+  --a-intake:#bc9aea;--a-git:#8baaff;--a-proc:#57cfc3;--a-mcp:#92c6a1;--a-shared:#a4a7c3}
 body{margin:0;color:var(--ink);background:var(--paper);font:400 13px/1.45 var(--sans);font-variant-numeric:tabular-nums;font-synthesis:none}
 .mono,code,pre{font-family:var(--mono)}
 a{color:inherit}
@@ -58,10 +59,10 @@ button{cursor:pointer}
 .cap{font:500 10px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .nav-i{display:flex;align-items:center;gap:10px;min-height:34px;white-space:nowrap;padding:0 10px;border-radius:0;color:var(--muted);text-decoration:none;font-weight:400;text-align:left;width:100%;box-sizing:border-box}
 .nav-i:hover,.hov:hover{background:var(--soft);color:var(--ink)}
-.nav-i[aria-current=page]{background:var(--sel);color:var(--ink);font-weight:500}
+.nav-i[aria-current=page]{background:var(--sel);color:var(--atlas-focus);box-shadow:inset 3px 0 var(--atlas-focus);font-weight:600}
 .seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:0}
 .seg button{height:26px;padding:0 10px;border-radius:0;color:var(--muted);font-size:12px;display:inline-flex;align-items:center;gap:6px}
-.seg button[aria-pressed=true]{background:var(--sel);color:var(--ink);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--atlas-focus);box-shadow:inset 3px 0 var(--atlas-focus);font-weight:600}
 .km{width:9px;height:9px;border:1.4px solid currentColor;box-sizing:border-box;display:inline-block;flex:none;border-radius:50%}
 .node .shape{fill:var(--paper)}.node.on .shape{fill:currentColor}.node.on .detail{stroke:var(--paper)}
 .node .lbl{text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 2px var(--paper)}
@@ -146,20 +147,20 @@ table{border-collapse:collapse}
 .phone-group button>.kind-symbol{width:18px;height:18px;flex-shrink:0}
 .phone-group button>span.phone-name{flex:1}
 
-/* Type has its own outline and symbol. The only chromatic highlight follows the selected type. */
+/* Type has its own outline and symbol. Type symbols share the map palette. Selection also highlights the card. */
 :root {
- --frame:#cbd1d7; --arch-edge:#7c8490; --typesub:#505964;
- --quiet-path:#364352; --mark:#818b98; --symbol:#556270;
- --arch-accent:#177770; --accent-paper:#f0f9f6; --accent-frame:#78ab9f;
+ --frame:#d6d6d6; --arch-edge:#818181; --typesub:#505050;
+ --quiet-path:#383838; --mark:#858585; --symbol:#555555;
+ --arch-accent:#151515; --accent-paper:#f0f0f0; --accent-frame:#555555;
  --storeink:var(--ink); --apiink:var(--ink); --workink:var(--ink);
- --storeicon:var(--symbol); --apiicon:var(--symbol); --workicon:var(--symbol)
+ --storeicon:var(--mineral-blue); --apiicon:var(--mineral-lavender); --workicon:var(--mineral-sage)
 }
 :root.dark {
- --frame:#505862; --arch-edge:#8b96a2; --typesub:#c6cdd5;
- --quiet-path:#c7cfd8; --mark:#8c99a7; --symbol:#acb8c5;
- --arch-accent:#70d1bd; --accent-paper:#132c2c; --accent-frame:#4d9388;
+ --frame:#494949; --arch-edge:#919191; --typesub:#c8c8c8;
+ --quiet-path:#dedede; --mark:#999999; --symbol:#bbbbbb;
+ --arch-accent:#f4f4f4; --accent-paper:#292929; --accent-frame:#a6a6a6;
  --storeink:var(--ink); --apiink:var(--ink); --workink:var(--ink);
- --storeicon:var(--symbol); --apiicon:var(--symbol); --workicon:var(--symbol)
+ --storeicon:var(--mineral-blue); --apiicon:var(--mineral-lavender); --workicon:var(--mineral-sage)
 }
 :root[data-emphasis=api] {--apiicon:var(--arch-accent)}
 :root[data-emphasis=storage] {--storeicon:var(--arch-accent)}
@@ -225,11 +226,9 @@ table{border-collapse:collapse}
 .rail-collapsed .workspace-rail .seg button{padding:0 6px;justify-content:center}
 .rail-collapsed .rail-footer{padding-inline:0!important}
 @media(max-height:430px){.workspace-rail{gap:10px!important;padding-block:8px!important}.rail-note{display:none!important}.rail-footer{gap:4px!important;padding-top:5px!important}.workspace-rail .nav-i{min-height:28px}}
-.atlas-shell:not(.rail-collapsed) .workspace-rail{flex-basis:190px;gap:20px;padding:14px 8px 10px}
-.atlas-shell.rail-collapsed .workspace-rail{flex-basis:58px}
 
-.atlas-main{display:flex;flex-direction:column;height:100dvh;padding:0 14px 10px!important}
-.atlas-main>header{min-height:40px!important}
+.atlas-main{display:flex;flex-direction:column;height:100dvh;padding-bottom:10px}
+
 .graph-toolbar{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:12px}
 .atlas-main .graph-toolbar{margin-bottom:8px}
 .cluster-picker select{max-width:min(36vw,280px);text-overflow:ellipsis}
@@ -282,27 +281,27 @@ table{border-collapse:collapse}
 .atlas-hint{position:absolute;left:8px;bottom:9px;background:var(--atlas-canvas);padding:3px 4px;color:var(--muted);font:10px var(--mono);pointer-events:none}
 @media(max-width:980px){.workspace-main{padding:0 12px 18px}}
 @media(max-width:700px){
-  .atlas-main{flex-basis:0!important;padding:0 6px 6px!important}
+  .atlas-main{flex-basis:0!important;padding:0 12px 6px!important}
   .atlas-main>header>div:first-child,.atlas-main>header .mono>span:last-child{display:none}
   .atlas-hint{font-size:9px}
 }
 /* Relational cartography — approved mockup 03, isolated from the other views. */
-.relational-surface{--map-water:var(--atlas-canvas);--map-coast:#71808e;--map-text:#27333f;--map-soft:#485867;--map-shadow:#f5f6f7;--map-land:#f3f5f6;background:var(--map-water)}
-:root.dark .relational-surface{--map-coast:#a1afbe;--map-text:#f3f5f8;--map-soft:#c2cbd6;--map-shadow:#11151b;--map-land:#252b35}
+.relational-surface{--map-water:var(--atlas-canvas);--map-coast:#777777;--map-text:#141414;--map-soft:#393939;--map-shadow:#fafafa;--map-land:#ffffff;background:var(--map-water)}
+:root.dark .relational-surface{--map-coast:#bbbbbb;--map-text:#ffffff;--map-soft:#e6e6e6;--map-shadow:#101010;--map-land:#171717}
 #wiki-atlas.atlas-relational{background:var(--map-water)}
-.relational-feature{fill:color-mix(in srgb,var(--land-color) 45%,var(--map-land));stroke:var(--map-coast);stroke-opacity:.66;stroke-width:1.15;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:zoom-in}
+.relational-feature{fill:color-mix(in srgb,var(--land-color) 29%,var(--map-land));stroke:var(--map-coast);stroke-opacity:.66;stroke-width:1.15;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:zoom-in}
 .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 37%,var(--map-land));stroke-opacity:.57;stroke-width:.8}
-.relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 32%,var(--map-land));stroke-opacity:.48;stroke-width:.65;cursor:pointer}
-.relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 39%,var(--map-land))}
-:root:not(.dark) .relational-feature{fill:color-mix(in srgb,var(--land-color) 24%,var(--map-land))}
-:root:not(.dark) .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 20%,var(--map-land))}
-:root:not(.dark) .relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 17%,var(--map-land))}
-.relational-feature:hover{filter:brightness(1.13);stroke-opacity:.95}
-.relational-feature.selected{stroke:var(--map-text);stroke-width:2;stroke-opacity:1;filter:brightness(1.14)}
+.relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 21%,var(--map-land));stroke-opacity:.48;stroke-width:.65;cursor:pointer}
+.relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 26%,var(--map-land))}
+:root:not(.dark) .relational-feature{fill:color-mix(in srgb,var(--land-color) 30%,var(--map-land))}
+:root:not(.dark) .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 24%,var(--map-land))}
+:root:not(.dark) .relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 19%,var(--map-land))}
+.relational-feature:hover{stroke-opacity:.95}
+.relational-feature.selected{stroke:var(--atlas-focus);stroke-width:3;stroke-opacity:1;fill:color-mix(in srgb,var(--atlas-focus) 24%,var(--map-land))}
 .relational-coast{stroke:var(--map-coast);stroke-width:1.65;stroke-opacity:.62;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .relational-arc{fill:none;stroke:var(--map-soft);stroke-opacity:.30;stroke-dasharray:3 6;vector-effect:non-scaling-stroke}
 .relational-arc.focused{stroke-opacity:.68}
-.relational-label,.relational-sub{text-anchor:middle;dominant-baseline:middle;fill:var(--map-text);font-family:Inter,system-ui,sans-serif;paint-order:stroke;stroke:var(--map-shadow);stroke-opacity:.44;stroke-linejoin:round;pointer-events:none}
+.relational-label,.relational-sub{text-anchor:middle;dominant-baseline:middle;fill:var(--map-text);font-family:Inter,system-ui,sans-serif;paint-order:stroke;stroke:none;stroke-opacity:.44;stroke-linejoin:round;pointer-events:none}
 .relational-label{font-weight:570;letter-spacing:normal;text-rendering:optimizeLegibility}
 .r-label-country{font-weight:620}
 .relational-sub{fill:var(--map-soft);font-weight:400;stroke-width:0}
@@ -328,7 +327,7 @@ table{border-collapse:collapse}
 .wiki-reading strong{font-weight:650}.wiki-reading h3,.wiki-reading h4{margin:18px 0 6px;font-size:15px;line-height:1.4}.wiki-reading p{margin:0 0 10px}.wiki-reading code{font-size:.9em;background:var(--soft);border-radius:0;padding:1px 3px}
 .dm-subnav{margin:0 0 3px 18px;border-left:1px solid var(--line);display:grid}
 .dm-subnav a.nav-i{min-height:26px;font-size:12px;padding:0 12px;color:var(--muted)}
-.dm-subnav a.nav-i[aria-current=page]{box-shadow:inset 2px 0 var(--ink);background:var(--soft);color:var(--ink);font-weight:500}
+.dm-subnav a.nav-i[aria-current=page]{box-shadow:inset 2px 0 var(--atlas-focus);background:var(--sel);color:var(--atlas-focus);font-weight:500}
 .rail-collapsed .dm-subnav{margin:0;border:0}
 .rail-collapsed .dm-subnav a.nav-i{height:26px;font-size:11px;padding:0}
 .dm{--panel-line:color-mix(in srgb,var(--line) 75%,transparent);display:grid;gap:14px;padding:18px 0;max-width:1530px;margin:auto;min-width:0;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums}
@@ -497,7 +496,7 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .host-link,.host-link *{cursor:pointer;pointer-events:all}.host-link:hover .arch-zone-name{fill:var(--ink);text-decoration:underline}
 .idea-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin:12px 0;color:var(--muted)}
 .workspace-main:has(.idea-page){padding-bottom:0;overflow:hidden}
-.idea-page{height:100%;display:flex;flex-direction:column;max-width:1670px;margin:auto;--wash:color-mix(in srgb,var(--mineral-blue) 8%,var(--paper));--accent:var(--volume);overflow-wrap:anywhere}
+.idea-page{height:100%;display:flex;flex-direction:column;max-width:1670px;margin:auto;--wash:var(--soft);--accent:var(--volume);overflow-wrap:anywhere}
 .idea-page *{box-sizing:border-box}
 .idea-page .title-row{align-items:center;margin:20px 0 15px}
 .idea-page button,.idea-page a{transition:background .12s}
@@ -627,7 +626,7 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 @media (max-width:760px), (pointer:coarse) and (max-width:960px) and (orientation:landscape){
  .workspace-shell{flex-direction:column}
  .workspace-shell main.workspace-main{width:100%;height:auto;min-height:0;flex:1 1 0;padding:0 12px 18px}
- .workspace-shell main.atlas-main{padding:0 8px 6px!important}
+ .workspace-shell main.atlas-main{padding:0 12px 6px!important}
  .workspace-main>header,.expanded .phone-top,.expanded .graph-toolbar,.graph-title h1{display:none!important}
  .phone-top{display:flex;align-items:center;gap:6px;flex:none;border-bottom:1px solid var(--line);font-size:15px;font-weight:500}
  .phone-top button,.phone-nav .rail-toggle{display:grid;place-items:center;min-width:44px;height:46px;color:var(--ink)}
@@ -678,6 +677,66 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .ir-bar,.ir-foot{padding-left:0;flex-wrap:wrap}
  .ir-reading .ir-bar{position:sticky;top:0;z-index:2;background:var(--paper)}
 }
+
+:root{--surface:#ffffff;--hair:color-mix(in srgb,var(--ink) 6%,transparent)}
+:root.dark{--surface:#191919}
+::selection{background:var(--atlas-focus);color:var(--paper)}
+:is(a,button,input,select):focus-visible{outline-color:var(--atlas-focus)}
+.workspace-rail .nav-i[aria-current=page]{color:var(--ink);box-shadow:inset 2px 0 var(--atlas-focus)}
+.nav-i[aria-current=page] .g{color:var(--atlas-focus);stroke-width:1.9}
+.workspace-rail .rail-label,.nav-i{letter-spacing:-.008em}
+.rail-brand .rail-label{letter-spacing:-.043em}
+.seg{background:var(--rail);gap:1px}
+.seg button[aria-pressed=true]{box-shadow:inset 0 -2px var(--atlas-focus)}
+.seg button[aria-pressed=false]:hover,.btn:hover,.ctl:hover{background:var(--soft);color:var(--ink)}
+.btn:hover,.ctl:hover{border-color:var(--edge-dim)}
+.dm-panel{background:var(--surface)}
+.dm-kpi strong{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.dm-kpi>div>span:first-child{color:var(--muted)}
+.dm h1,.title-row h1{letter-spacing:-.035em;font-weight:650}
+.dm h2{letter-spacing:-.018em}
+.dm-table tbody tr:hover{background:var(--soft)}
+.arch-node-box{fill:var(--surface)}
+.arch-node:not(.kind-plain) .arch-node-box{fill:var(--active-fill,var(--surface))}
+.arch-node:hover .node-focus,.arch-node[aria-pressed=true] .node-focus{stroke:var(--atlas-focus);stroke-width:2}
+.arch-node-state{font-variant-numeric:tabular-nums}
+
+.relational-feature:hover{stroke:var(--atlas-focus);stroke-width:2}
+.relational-label{letter-spacing:-.022em;stroke-opacity:.26}
+.relational-sub{font-variant-numeric:tabular-nums;letter-spacing:.015em}
+.relational-arc{stroke-dasharray:2 5;stroke-linecap:round;stroke-opacity:.3}
+.relational-coast{stroke-width:1;stroke-opacity:.69}
+.relational-legend i{outline:1px solid var(--hair);outline-offset:1px}
+@media(min-width:761px){.workspace-rail .dm-subnav a.nav-i{min-height:29px}.workspace-rail nav>.nav-i{min-height:36px}}
+@media(prefers-reduced-motion:no-preference){.btn,.ctl,.relational-feature,.arch-node-box{transition:background .14s,border-color .14s,fill .18s,stroke .14s}}
+.phone-top>span{font:700 22px/1 var(--sans);letter-spacing:-.05em}.phone-top>span small{font:11px system-ui;letter-spacing:0}
+
+.idea-page{--accent:var(--atlas-focus)}
+.dm-panel{box-shadow:inset 0 1px var(--hair)}
+
+@media(min-width:761px){.graph-title{margin-top:14px;gap:12px}.graph-title h1{font-size:24px;line-height:1.2;font-weight:650;letter-spacing:-.035em}}
+.phone-top>span{display:flex;align-items:baseline;gap:9px}
+.workspace-rail nav{overflow-y:auto;min-height:0;scrollbar-width:thin}
+.workspace-rail .rail-brand,.rail-footer{flex-shrink:0}
+.workspace-rail nav .nav-i{flex-shrink:0}
+:root:not(.dark) .rail-brand .rail-label{color:var(--ink)}
+:root:not(.dark) .dm-panel{box-shadow:none}
+:root:not(.dark) .relational-feature:hover{stroke:#151515}
+.relational-feature,.relational-coast,.relational-label,.relational-sub{filter:none}
+.workspace-rail .rail-brand .rail-label{letter-spacing:-.05em}
+.rail-brand a{color:var(--ink)!important}
+.relational-feature.selected{fill:color-mix(in srgb,var(--land-color) 38%,var(--map-land));stroke-width:2}
+:root:not(.dark) .relational-feature.selected{fill:color-mix(in srgb,var(--land-color) 40%,white)}
+.relational-coast{pointer-events:none}
+.rail-brand .brand-icon-wrap{width:1em;height:1em;margin-block:2px}
+.phone-top>.brand-icon{width:22px;height:22px;margin-right:-1px}
+
+/* Territori uses the original Fraunces Bold letter outlines without a font request. */
+:root:not(.dark) .brand-icon{content:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%22-2%20-2%20104%20104%22%20width=%22240%22%20height=%22240%22%3E%3Cpolygon%20points=%220,12%2024,2%2047,23%2035,46%2024,53%2013,53%200,65%22%20fill=%22%23141414%22%20stroke=%22%23fafafa%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%2247,23%2052,28%2084,2%20100,8%20100,64%2083,54%2078,39%2056,30%22%20fill=%22%23141414%22%20stroke=%22%23fafafa%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%220,65%2013,53%2024,53%2036,66%2025,95%200,95%22%20fill=%22%23141414%22%20stroke=%22%23fafafa%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%2283,54%20100,64%20100,95%2075,95%2067,73%22%20fill=%22%23141414%22%20stroke=%22%23fafafa%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3Cpolygon%20points=%2247,23%2056,30%2078,39%2083,54%2067,73%2054,83%2036,66%2024,53%2035,46%22%20fill=%22%23141414%22%20stroke=%22%23fafafa%22%20stroke-width=%223.5%22%20stroke-linejoin=%22miter%22/%3E%3C/svg%3E")}
+.brand-name{display:inline-flex;align-items:center;vertical-align:middle}
+.brand-name svg{display:block;width:3.602em;height:1em;fill:currentColor}
+.rail-brand .brand-name{font-size:26px}
+.phone-top .brand-name{font-size:22px}
 </style>
 </head>
 <body>
@@ -704,11 +763,14 @@ try{const saved=localStorage.getItem('secondbrain-rail-collapsed');if(saved!==nu
 const railMedia=matchMedia('(max-width:980px)');
 const phoneMedia=matchMedia('(max-width:760px), (pointer:coarse) and (max-width:960px) and (orientation:landscape)');
 let phoneControls=false, phoneDiagram=false;
+function brandName(){
+  return '<span class="brand-name"><span class="sr">Memini</span><svg aria-hidden="true" viewBox="1220 0 3602 1000"><path fill="currentColor" d="M1480.5 368.5V728.5Q1480.5 746.0 1484.25 753.5Q1488.0 761.0 1496.5 764.5L1510.5 770.0Q1526.5 778.0 1526.5 793.5Q1526.5 820.0 1493.5 820.0H1286.0Q1269.5 820.0 1261.75 813.25Q1254.0 806.5 1254.0 795.0Q1254.0 786.5 1258.75 780.0Q1263.5 773.5 1273.5 769.5L1289.0 764.5Q1297.5 761.5 1301.0 753.75Q1304.5 746.0 1304.5 728.5V466.0Q1304.5 452.0 1300.5 445.75Q1296.5 439.5 1288.0 437.5L1269.5 435.0Q1259.5 432.0 1255.25 426.75Q1251.0 421.5 1251.0 413.0Q1251.0 403.0 1256.75 397.0Q1262.5 391.0 1277.5 385.0L1381.0 346.5Q1402.5 338.0 1416.25 334.25Q1430.0 330.5 1442.0 330.5Q1461.0 330.5 1470.75 341.25Q1480.5 352.0 1480.5 368.5ZM1464.0 485.0 1438.0 457.5 1455.0 442.0Q1522.0 379.5 1570.5 354.5Q1619.0 329.5 1661.5 329.5Q1727.0 329.5 1766.0 372.0Q1805.0 414.5 1805.0 484.5V728.0Q1805.0 746.0 1808.75 753.5Q1812.5 761.0 1821.0 764.5L1834.5 770.0Q1850.5 778.0 1850.5 793.5Q1850.5 820.0 1818.0 820.0H1615.5Q1583.0 820.0 1583.0 793.5Q1583.0 778.0 1598.5 770.0L1613.0 764.5Q1622.0 761.0 1625.5 753.25Q1629.0 745.5 1629.0 727.5V509.5Q1629.0 472.0 1612.0 453.0Q1595.0 434.0 1563.5 434.0Q1544.5 434.0 1523.75 442.5Q1503.0 451.0 1483.0 468.5ZM1788.5 485.0 1762.0 457.5 1779.5 442.0Q1844.5 381.5 1891.0 355.5Q1937.5 329.5 1978.0 329.5Q2041.0 329.5 2076.5 372.25Q2112.0 415.0 2118.5 484.5L2144.0 728.0Q2146.0 746.0 2149.0 753.75Q2152.0 761.5 2160.0 764.5L2174.5 769.5Q2185.0 774.0 2189.5 780.25Q2194.0 786.5 2194.0 795.0Q2194.0 806.5 2186.5 813.25Q2179.0 820.0 2162.0 820.0H1952.5Q1919.5 820.0 1919.5 793.5Q1919.5 778.0 1935.5 770.0L1950.0 764.5Q1958.5 761.0 1963.25 753.25Q1968.0 745.5 1966.0 727.5L1943.5 509.5Q1939.5 472.0 1924.75 453.0Q1910.0 434.0 1880.0 434.0Q1863.0 434.0 1844.5 443.0Q1826.0 452.0 1807.0 468.5Z M2667.5 521.0Q2667.5 551.5 2650.5 568.0Q2633.5 584.5 2602.0 584.5H2297.5V540.0H2466.5Q2492.5 540.0 2492.5 515.5Q2492.5 450.5 2473.25 419.75Q2454.0 389.0 2422.0 389.0Q2397.5 389.0 2378.75 405.0Q2360.0 421.0 2349.0 452.25Q2338.0 483.5 2338.0 529.0Q2338.0 623.0 2381.25 668.5Q2424.5 714.0 2497.5 714.0Q2536.5 714.0 2566.75 701.0Q2597.0 688.0 2619.0 660.0Q2630.5 649.0 2636.75 645.0Q2643.0 641.0 2649.0 641.0Q2658.0 641.0 2662.0 649.5Q2666.0 658.0 2666.0 670.0Q2665.0 713.5 2636.0 750.75Q2607.0 788.0 2556.25 810.5Q2505.5 833.0 2439.5 833.0Q2365.0 833.0 2306.75 803.0Q2248.5 773.0 2214.75 719.25Q2181.0 665.5 2181.0 593.0Q2181.0 514.5 2212.5 455.25Q2244.0 396.0 2303.25 362.75Q2362.5 329.5 2445.5 329.5Q2517.5 329.5 2567.0 354.25Q2616.5 379.0 2642.0 422.0Q2667.5 465.0 2667.5 521.0Z M2907.5 368.5V728.5Q2907.5 746.0 2911.25 753.5Q2915.0 761.0 2923.5 764.5L2937.5 770.0Q2953.5 778.0 2953.5 793.5Q2953.5 820.0 2920.5 820.0H2713.0Q2696.5 820.0 2688.75 813.25Q2681.0 806.5 2681.0 795.0Q2681.0 786.5 2685.75 780.0Q2690.5 773.5 2700.5 769.5L2716.0 764.5Q2724.5 761.5 2728.0 753.75Q2731.5 746.0 2731.5 728.5V466.0Q2731.5 452.0 2727.5 445.75Q2723.5 439.5 2715.0 437.5L2696.5 435.0Q2686.5 432.0 2682.25 426.75Q2678.0 421.5 2678.0 413.0Q2678.0 403.0 2683.75 397.0Q2689.5 391.0 2704.5 385.0L2808.0 346.5Q2829.5 338.0 2843.25 334.25Q2857.0 330.5 2869.0 330.5Q2888.0 330.5 2897.75 341.25Q2907.5 352.0 2907.5 368.5ZM2891.0 485.0 2865.0 457.5 2882.0 442.0Q2949.0 379.5 2997.5 354.5Q3046.0 329.5 3088.5 329.5Q3154.0 329.5 3193.0 372.0Q3232.0 414.5 3232.0 484.5V728.0Q3232.0 746.0 3235.75 753.5Q3239.5 761.0 3248.0 764.5L3261.5 770.0Q3277.5 778.0 3277.5 793.5Q3277.5 820.0 3245.0 820.0H3042.5Q3010.0 820.0 3010.0 793.5Q3010.0 778.0 3025.5 770.0L3040.0 764.5Q3049.0 761.0 3052.5 753.25Q3056.0 745.5 3056.0 727.5V509.5Q3056.0 472.0 3039.0 453.0Q3022.0 434.0 2990.5 434.0Q2971.5 434.0 2950.75 442.5Q2930.0 451.0 2910.0 468.5ZM3215.5 485.0 3189.0 457.5 3206.5 442.0Q3271.5 381.5 3318.0 355.5Q3364.5 329.5 3405.0 329.5Q3468.0 329.5 3503.5 372.25Q3539.0 415.0 3545.5 484.5L3571.0 728.0Q3573.0 746.0 3576.0 753.75Q3579.0 761.5 3587.0 764.5L3601.5 769.5Q3612.0 774.0 3616.5 780.25Q3621.0 786.5 3621.0 795.0Q3621.0 806.5 3613.5 813.25Q3606.0 820.0 3589.0 820.0H3379.5Q3346.5 820.0 3346.5 793.5Q3346.5 778.0 3362.5 770.0L3377.0 764.5Q3385.5 761.0 3390.25 753.25Q3395.0 745.5 3393.0 727.5L3370.5 509.5Q3366.5 472.0 3351.75 453.0Q3337.0 434.0 3307.0 434.0Q3290.0 434.0 3271.5 443.0Q3253.0 452.0 3234.0 468.5Z M3839.0 368.5V728.5Q3839.0 746.0 3842.75 753.75Q3846.5 761.5 3855.0 764.5L3870.0 769.5Q3880.5 773.5 3885.0 780.0Q3889.5 786.5 3889.5 795.0Q3889.5 806.5 3881.75 813.25Q3874.0 820.0 3857.5 820.0H3644.5Q3628.0 820.0 3620.25 813.25Q3612.5 806.5 3612.5 795.0Q3612.5 786.5 3617.25 780.25Q3622.0 774.0 3632.0 769.5L3647.5 764.5Q3656.0 761.5 3659.75 753.75Q3663.5 746.0 3663.5 728.5V466.0Q3663.5 452.0 3659.25 445.75Q3655.0 439.5 3646.5 437.5L3628.0 435.0Q3618.0 432.0 3613.75 426.75Q3609.5 421.5 3609.5 413.0Q3609.5 403.0 3615.25 397.0Q3621.0 391.0 3636.5 385.0L3739.5 346.5Q3762.5 338.0 3775.75 334.25Q3789.0 330.5 3799.0 330.5Q3819.0 330.5 3829.0 341.25Q3839.0 352.0 3839.0 368.5ZM3740.5 270.5Q3692.5 270.5 3664.25 247.25Q3636.0 224.0 3636.0 184.5Q3636.0 145.5 3664.25 122.75Q3692.5 100.0 3740.5 100.0Q3788.5 100.0 3816.75 122.75Q3845.0 145.5 3845.0 184.5Q3845.0 224.0 3816.75 247.25Q3788.5 270.5 3740.5 270.5Z M4122.5 368.5V728.5Q4122.5 746.0 4126.25 753.5Q4130.0 761.0 4138.0 764.5L4152.5 770.0Q4168.5 778.0 4168.5 793.5Q4168.5 820.0 4136.0 820.0H3928.0Q3911.5 820.0 3903.75 813.25Q3896.0 806.5 3896.0 795.0Q3896.0 786.5 3900.75 780.25Q3905.5 774.0 3915.5 769.5L3931.0 764.5Q3939.5 761.5 3943.0 753.75Q3946.5 746.0 3946.5 728.5V466.0Q3946.5 452.0 3942.5 445.75Q3938.5 439.5 3930.0 437.5L3911.5 435.0Q3901.5 432.0 3897.25 426.75Q3893.0 421.5 3893.0 413.0Q3893.0 403.0 3898.75 397.0Q3904.5 391.0 3919.5 385.0L4023.0 346.5Q4044.5 338.0 4058.25 334.25Q4072.0 330.5 4084.0 330.5Q4103.0 330.5 4112.75 341.25Q4122.5 352.0 4122.5 368.5ZM4106.0 485.0 4080.0 457.5 4097.0 442.0Q4163.5 381.0 4211.0 355.25Q4258.5 329.5 4299.5 329.5Q4362.5 329.5 4398.0 372.0Q4433.5 414.5 4440.0 484.5L4465.5 728.0Q4467.5 745.5 4470.5 753.5Q4473.5 761.5 4482.0 764.5L4496.5 769.5Q4506.5 774.0 4511.25 780.25Q4516.0 786.5 4516.0 795.0Q4516.0 806.5 4508.25 813.25Q4500.5 820.0 4484.0 820.0H4274.0Q4241.0 820.0 4241.0 793.5Q4241.0 778.0 4257.0 770.0L4272.0 764.5Q4280.5 761.0 4285.0 753.25Q4289.5 745.5 4287.5 728.0L4265.0 509.5Q4261.0 471.5 4246.25 452.75Q4231.5 434.0 4202.0 434.0Q4184.0 434.0 4164.25 442.75Q4144.5 451.5 4125.0 468.5Z M4733.5 368.5V728.5Q4733.5 746.0 4737.25 753.75Q4741.0 761.5 4749.5 764.5L4764.5 769.5Q4775.0 773.5 4779.5 780.0Q4784.0 786.5 4784.0 795.0Q4784.0 806.5 4776.25 813.25Q4768.5 820.0 4752.0 820.0H4539.0Q4522.5 820.0 4514.75 813.25Q4507.0 806.5 4507.0 795.0Q4507.0 786.5 4511.75 780.25Q4516.5 774.0 4526.5 769.5L4542.0 764.5Q4550.5 761.5 4554.25 753.75Q4558.0 746.0 4558.0 728.5V466.0Q4558.0 452.0 4553.75 445.75Q4549.5 439.5 4541.0 437.5L4522.5 435.0Q4512.5 432.0 4508.25 426.75Q4504.0 421.5 4504.0 413.0Q4504.0 403.0 4509.75 397.0Q4515.5 391.0 4531.0 385.0L4634.0 346.5Q4657.0 338.0 4670.25 334.25Q4683.5 330.5 4693.5 330.5Q4713.5 330.5 4723.5 341.25Q4733.5 352.0 4733.5 368.5ZM4635.0 270.5Q4587.0 270.5 4558.75 247.25Q4530.5 224.0 4530.5 184.5Q4530.5 145.5 4558.75 122.75Q4587.0 100.0 4635.0 100.0Q4683.0 100.0 4711.25 122.75Q4739.5 145.5 4739.5 184.5Q4739.5 224.0 4711.25 247.25Q4683.0 270.5 4635.0 270.5Z"/></svg></span>';
+}
 function phoneHeader(){
   return `<div class="phone-top">
     <button class="hov" aria-label="Open menu" aria-haspopup="dialog" ${act('phoneMenu')}><svg class="g" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-    <img width="30" height="30" src="/apple-touch-icon.png" alt="">
-    <span>Memini${S.view==='graph'?'<small>Knowledge Map</small>':''}</span>
+    <img class="brand-icon" width="30" height="30" src="/apple-touch-icon.png" alt="">
+    <span>${brandName()}${S.view==='graph'?'<small>Knowledge Map</small>':''}</span>
     ${S.view==='graph'?`<button class="hov" aria-expanded="${phoneControls}" ${act('phoneSettings')}>Map settings</button>`:''}
   </div><dialog class="phone-nav" aria-label="Navigation">${sidebar()}</dialog>`;
 }
@@ -971,8 +1033,8 @@ function sidebar() {
   const dark = document.documentElement.classList.contains('dark');
   const collapsed=railCollapsed(),toggleLabel=phoneMedia.matches?'Close menu':collapsed?'Expand sidebar':'Collapse sidebar';
   return `<aside class="workspace-rail" aria-label="Workspace menu">
-  <div class="rail-brand"><a href="#graph" aria-label="Memini" style="display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;letter-spacing:-.015em;padding:0 3px">
-    <span class="brand-icon-wrap"><img class="brand-icon" src="/assets/second-brain-icon.png" alt="" width="34" height="34"></span><span class="rail-label">Memini</span></a>
+  <div class="rail-brand"><a href="#graph" aria-label="Memini" style="display:flex;align-items:center;gap:5.72px;text-decoration:none;color:var(--ink);font-size:26px;padding:0 3px">
+    <span class="brand-icon-wrap"><img class="brand-icon" src="/assets/second-brain-icon.png" alt="" width="34" height="34"></span><span class="rail-label">${brandName()}</span></a>
     <button class="rail-toggle hov" type="button" aria-label="${toggleLabel}" title="${toggleLabel}" aria-expanded="${!collapsed}" ${act('railToggle')}><svg class="g" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16${collapsed?'m4-11 3 3-3 3':'m3-11-3 3 3 3'}"/></svg></button>
   </div>
   <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">

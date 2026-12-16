@@ -501,7 +501,15 @@ def check_browser():
 
         navigation = page.get_by_role("navigation", name="Views")
         expect(navigation.locator(".rail-label")).to_have_text(["Knowledge Map", "Ideas", "Architecture", "Monitoring"])
+        rail = page.locator(".workspace-rail")
+        before = rail.bounding_box()
+        first_item = navigation.locator(".nav-i").first.bounding_box()
+        expect(rail.locator(".brand-name svg")).to_be_visible()
+        expect(page.locator("#wiki-atlas")).to_have_css("background-image", "none")
         navigation.get_by_role("link", name="Ideas").click()
+        expect(page.locator(".idea-page")).to_be_visible()
+        expect(rail).to_have_css("width", f"{before['width']}px")
+        assert navigation.locator(".nav-i").first.bounding_box() == first_item
         rows = page.locator(".idea-row")
         expect(rows).to_have_count(3)
         expect(rows.nth(2).locator(".ir-kind")).to_have_text("Automation")
@@ -1182,7 +1190,7 @@ def check_production_scale(context, record_page_error):
     expect(atlas.locator(".atlas-edge")).to_have_count(1077)
     expect(atlas.locator(".atlas-label").first).to_be_visible()
     # Theme colors cover the entire SVG rather than a finite world rectangle.
-    for theme, color in (("Light", "rgb(238, 241, 244)"), ("Dark", "rgb(27, 32, 40)")):
+    for theme, color in (("Light", "rgb(248, 248, 248)"), ("Dark", "rgb(16, 16, 16)")):
         page.get_by_role("button", name=theme, exact=True).click()
         expect(atlas).to_have_css("background-color", color)
         expect(page.locator(".atlas-surface")).to_have_css("background-color", color)
@@ -1210,15 +1218,15 @@ def check_production_scale(context, record_page_error):
       root.classList.add('dark');probe.remove();return result;
     }""")
     assert [r[:2] for r in palette["dark"]]==[
-        ["technology","rgb(129, 169, 242)"],["finance","rgb(108, 205, 189)"],
-        ["product","rgb(230, 183, 108)"],["personal","rgb(180, 155, 234)"],
-        ["design","rgb(232, 148, 121)"],["learning","rgb(167, 195, 122)"],
-        ["communication","rgb(222, 140, 165)"],["unclassified","rgb(152, 164, 181)"]],palette
+        ["technology","rgb(139, 170, 255)"],["finance","rgb(87, 207, 195)"],
+        ["product","rgb(236, 184, 116)"],["personal","rgb(182, 155, 233)"],
+        ["design","rgb(247, 149, 120)"],["learning","rgb(146, 198, 161)"],
+        ["communication","rgb(230, 143, 186)"],["unclassified","rgb(164, 167, 195)"]],palette
     assert [r[:2] for r in palette["light"]]==[
-        ["technology","rgb(74, 112, 182)"],["finance","rgb(40, 125, 112)"],
-        ["product","rgb(156, 104, 30)"],["personal","rgb(116, 88, 180)"],
-        ["design","rgb(180, 87, 57)"],["learning","rgb(87, 119, 47)"],
-        ["communication","rgb(166, 76, 108)"],["unclassified","rgb(104, 117, 138)"]],palette
+        ["technology","rgb(39, 85, 162)"],["finance","rgb(0, 121, 105)"],
+        ["product","rgb(150, 96, 0)"],["personal","rgb(115, 64, 172)"],
+        ["design","rgb(180, 71, 41)"],["learning","rgb(98, 120, 0)"],
+        ["communication","rgb(172, 54, 108)"],["unclassified","rgb(100, 102, 128)"]],palette
     assert all(r[2]>=3 for theme in palette.values() for r in theme),palette
     camera = atlas.get_attribute("viewBox")
     selected = atlas.locator(".atlas-page.selected .atlas-glyph")
@@ -1383,7 +1391,7 @@ def check_production_scale(context, record_page_error):
     assert atlas.locator("#r-grid").count() == 0
     original_geometry = atlas.locator(".relational-country").first.get_attribute("d")
     original_requests = len(relational_requests)
-    for theme, color in (("Light", "rgb(238, 241, 244)"), ("Dark", "rgb(27, 32, 40)")):
+    for theme, color in (("Light", "rgb(248, 248, 248)"), ("Dark", "rgb(16, 16, 16)")):
         page.get_by_role("button", name=theme, exact=True).click()
         expect(atlas).to_have_css("background-color", color)
         expect(page.locator(".relational-surface")).to_have_css("background-color", color)
