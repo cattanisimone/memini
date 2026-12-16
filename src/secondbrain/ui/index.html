@@ -769,7 +769,7 @@ function brandName(){
 function phoneHeader(){
   return `<div class="phone-top">
     <button class="hov" aria-label="Open menu" aria-haspopup="dialog" ${act('phoneMenu')}><svg class="g" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-    <img class="brand-icon" width="30" height="30" src="/apple-touch-icon.png" alt="">
+    <img class="brand-icon" width="30" height="30" src="/assets/phone-brand-icon.png" alt="">
     <span>${brandName()}${S.view==='graph'?'<small>Knowledge Map</small>':''}</span>
     ${S.view==='graph'?`<button class="hov" aria-expanded="${phoneControls}" ${act('phoneSettings')}>Map settings</button>`:''}
   </div><dialog class="phone-nav" aria-label="Navigation">${sidebar()}</dialog>`;

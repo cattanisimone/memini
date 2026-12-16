@@ -22,6 +22,10 @@ python tests/control_ui_browser.py
 
 Optional tests can skip when dependencies or integration services are absent. Review skips with `pytest -rs`. These checks do not certify a production deployment.
 
+## Install icon
+
+The Cobalt Territori [app icon source](brand/memini-cobalt-app-icon.svg) is used for installation on the Home Screen (180 px) and the web app manifest (192 and 512 px). The phone header has a separate asset, and the browser favicon and desktop brand remain unchanged.
+
 ## Architecture and retrieval checks
 
 Follow the [shared instructions](../AGENTS.md) when a change affects a workflow. Check Memory, Ideas and Deployment in both directions, including shared positions, highlighting, node details and the phone layout. Update the illustrative screenshots when the reference installation changes. Use [the Aurora fixture](../benchmarks/README.md) for a disposable database and real multilingual weights. See [the Edge build](supabase.md#optional-edge-e5) for encoder parity checks.

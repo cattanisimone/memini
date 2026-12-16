@@ -1,6 +1,8 @@
 """Chromium smoke test using only synthetic control-room responses."""
 
+import json
 import os
+import struct
 import re
 import subprocess
 import sys
@@ -227,6 +229,29 @@ def check_read_only():
         assert error.code in {404, 405, 501}, error.code
 
 
+def check_app_icons():
+    def fetch_png(path, size):
+        with urlopen(ORIGIN + path, timeout=3) as response:
+            assert response.headers.get_content_type() == "image/png"
+            data = response.read()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+        assert struct.unpack(">II", data[16:24]) == (size, size)
+        return data
+
+    apple = fetch_png("/apple-touch-icon.png", 180)
+    assert fetch_png("/apple-touch-icon-precomposed.png", 180) == apple
+    assert fetch_png("/assets/phone-brand-icon.png", 180) != apple
+    with urlopen(ORIGIN + "/manifest.webmanifest", timeout=3) as response:
+        assert response.headers.get_content_type() == "application/manifest+json"
+        manifest = json.load(response)
+    assert manifest["icons"] == [
+        {"src": f"/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
+        for size in (192, 512)
+    ]
+    for size in (192, 512):
+        fetch_png(f"/icon-{size}.png", size)
+
+
 def check_dashboard_fit(page, chart, labels):
     original=page.viewport_size
     for width in (800,1125,1280,1440):
@@ -273,6 +298,7 @@ def check_phone(browser, route_request, record_page_error):
     expect(page.locator('link[rel="manifest"]')).to_have_attribute("href", "/manifest.webmanifest")
     page.get_by_role("button", name="Close inspector").tap()
     expect(page.locator(".phone-top")).to_contain_text("Memini")
+    expect(page.locator(".phone-top img")).to_have_attribute("src", "/assets/phone-brand-icon.png")
     assert page.locator(".phone-top img").evaluate("async img => {await img.decode(); return img.naturalWidth}") == 180
     expect(page.locator(".graph-config-row")).not_to_be_visible()
     for width, height in ((390,844), (844,390), (375,812)):
@@ -1506,6 +1532,7 @@ if __name__ == "__main__":
             try:
                 wait_for_http(server)
                 check_read_only()
+                check_app_icons()
                 check_browser()
             finally:
                 server.terminate()

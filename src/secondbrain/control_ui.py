@@ -757,6 +757,7 @@ class Server(ThreadingHTTPServer):
         }
         self.app_icons["/apple-touch-icon-precomposed.png"] = self.app_icons["/apple-touch-icon.png"]
         self.icon = files("secondbrain").joinpath("ui/second-brain-icon.png").read_bytes()
+        self.phone_brand_icon = files("secondbrain").joinpath("ui/phone-brand-icon.png").read_bytes()
         super().__init__((host, port), Handler)
 
 
@@ -820,6 +821,9 @@ class Handler(BaseHTTPRequestHandler):
                 "icons": [{"src": f"/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
                           for size in (192, 512)],
             }, "application/manifest+json")
+        if self.path == "/assets/phone-brand-icon.png":
+            self.reply(200, self.server.phone_brand_icon, "image/png")
+            return
         if self.path == "/assets/second-brain-icon.png":
             self.reply(200, self.server.icon, "image/png")
             return
