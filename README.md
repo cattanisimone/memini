@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/memini-dark.svg">
-  <img alt="Memini — A map of what you know" src="docs/brand/memini.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/memini-dark.png">
+  <img alt="Memini — Open-source memory for your AI assistants" src="docs/brand/memini.png" width="100%">
 </picture>
 
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
@@ -138,6 +138,8 @@ Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is r
 Memini is a personal project shared for technical review. See the [development notes](docs/development.md) for checks and limitations. The name comes from the Latin *meminī*, “I remember.”
 
 ## Design influences
+
+The control room pairs the monochrome Territori symbol with the [Fraunces Bold](https://github.com/undercasetype/Fraunces) wordmark. The navigation stays fixed across views. Color distinguishes data and status while the Knowledge Map uses a plain background.
 
 The Territori mark turns the neighboring regions of the Knowledge Map into a letter M. [Koto’s AWS identity](https://koto.com/projects/aws) inspired the use of one recurring visual unit. Memini uses its own cartographic shapes and artwork.
 
