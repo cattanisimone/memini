@@ -11,41 +11,42 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101a28">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf6ef">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10132d">
 <title>Memini · Control room</title>
 <style>
 .brand-icon-wrap{display:inline-grid;flex:none;place-items:center;width:34px;height:34px}
 .brand-icon-wrap .brand-icon{width:100%;height:100%}
-:root.dark .brand-icon-wrap{background:#faf6ef;border-radius:6px;padding:3px}
+:root.dark .brand-icon{content:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%22-2%20-2%20104%20104%22%20width=%22240%22%20height=%22240%22%3E%3Cpolygon%20points=%220,12%2024,2%2047,23%2035,46%2024,53%2013,53%200,65%22%20fill=%22%2390a3ff%22%20stroke=%22%2310132d%22%20stroke-width=%222.4%22%20stroke-linejoin=%22round%22/%3E%3Cpolygon%20points=%2247,23%2052,28%2084,2%20100,8%20100,64%2083,54%2078,39%2056,30%22%20fill=%22%2390a3ff%22%20stroke=%22%2310132d%22%20stroke-width=%222.4%22%20stroke-linejoin=%22round%22/%3E%3Cpolygon%20points=%220,65%2013,53%2024,53%2036,66%2025,95%200,95%22%20fill=%22%23bc9aea%22%20stroke=%22%2310132d%22%20stroke-width=%222.4%22%20stroke-linejoin=%22round%22/%3E%3Cpolygon%20points=%2283,54%20100,64%20100,95%2075,95%2067,73%22%20fill=%22%23bc9aea%22%20stroke=%22%2310132d%22%20stroke-width=%222.4%22%20stroke-linejoin=%22round%22/%3E%3Cpolygon%20points=%2247,23%2056,30%2078,39%2083,54%2067,73%2054,83%2036,66%2024,53%2035,46%22%20fill=%22%23c6e71d%22%20stroke=%22%2310132d%22%20stroke-width=%222.4%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E")}
+:root.dark .rail-brand .rail-label{color:var(--ink)}
 /* Tokens. Categorical colors (c1-c5, cn) and the freshness ramp (f1-f4) are checked for contrast on both themes.
    Every color encoding is paired with a shape, a label or a stroke pattern. */
 :root{color-scheme:light;
-  --atlas-canvas:#eef1f4;--atlas-focus:#617891;
-  --mineral-blue:#4a70b6;--mineral-jade:#287d70;--mineral-amber:#9c681e;--mineral-lavender:#7458b4;
-  --mineral-terracotta:#b45739;--mineral-sage:#57772f;--mineral-rose:#a64c6c;--mineral-slate:#68758a;
+  --atlas-canvas:#edeae3;--atlas-focus:#1223aa;
+  --mineral-blue:#1223aa;--mineral-jade:#007969;--mineral-amber:#966000;--mineral-lavender:#7340ac;
+  --mineral-terracotta:#b44729;--mineral-sage:#627800;--mineral-rose:#ac366c;--mineral-slate:#646680;
   --mineral-hue-lightness:37%;--mineral-hue-saturation:46%;
-  --cluster-lightness:40%;--ink:#17191b;--muted:#5d6166;--line:#e2e3e5;--paper:#fff;--soft:#f4f4f5;--rail:#f9f9fa;--sel:#ebebed;--dot:#e2e3e5;
+  --cluster-lightness:40%;--ink:#171933;--muted:#59596e;--line:#dcd9d4;--paper:#fffdfa;--soft:#f5f2ec;--rail:#faf6ef;--sel:#e4e7ff;--dot:#dcd9d4;
   /* Monitoring and Architecture share status colors. Purple tracks amounts,
      slate tracks the comparison or queue, and blue is reserved for bytes. */
-  --measure:#6156c8;--baseline:#495d77;--volume:#2866ad;--ok:#096c53;
-  --warn:#8f5d0c;--danger:#ac382f;--edge:#5f6368;--edge-dim:#c6c8cb;
-  --c1:#0b6fae;--c2:#c4510a;--c3:#078a63;--c4:#a8508a;--c5:#946800;--cn:#85888c;
-  --f1:#0b3f66;--f2:#1d68a2;--f3:#4a86b8;--f4:#8a8d91;
-  --a-intake:#7a56a8;--a-git:#4f78b0;--a-proc:#3a8a72;--a-mcp:#b07a22;--a-shared:#8a929b;
+  --measure:#693bab;--baseline:#4c5076;--volume:#1223aa;--ok:#007052;
+  --warn:#885000;--danger:#b52d3a;--edge:#585b79;--edge-dim:#c8c7d4;
+  --c1:#1223aa;--c2:#b74d21;--c3:#007c69;--c4:#7943b2;--c5:#647600;--cn:#737588;
+  --f1:#101b70;--f2:#263eca;--f3:#596dc2;--f4:#81849b;
+  --a-intake:#7542b0;--a-git:#1223aa;--a-proc:#007969;--a-mcp:#647700;--a-shared:#686b83;
   --sans:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;
   --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
 :root.dark{color-scheme:dark;
-  --atlas-canvas:#1b2028;--atlas-focus:#93abc8;
-  --mineral-blue:#81a9f2;--mineral-jade:#6ccdbd;--mineral-amber:#e6b76c;--mineral-lavender:#b49bea;
-  --mineral-terracotta:#e89479;--mineral-sage:#a7c37a;--mineral-rose:#de8ca5;--mineral-slate:#98a4b5;
+  --atlas-canvas:#0b0e24;--atlas-focus:#c6e71d;
+  --mineral-blue:#90a3ff;--mineral-jade:#57daca;--mineral-amber:#f9bc59;--mineral-lavender:#c59bf9;
+  --mineral-terracotta:#ff9271;--mineral-sage:#c6e71d;--mineral-rose:#f78bbf;--mineral-slate:#a4a7c3;
   --mineral-hue-lightness:69%;--mineral-hue-saturation:54%;
-  --cluster-lightness:67%;--ink:#ececed;--muted:#a6a8ac;--line:#323336;--paper:#161618;--soft:#1f1f22;--rail:#1a1a1c;--sel:#2b2b2e;--dot:#29292c;
-  --measure:#afa4ff;--baseline:#afbed3;--volume:#86b8ee;--ok:#6dd8b5;
-  --warn:#e5b35f;--danger:#f18b81;--edge:#a3a5a9;--edge-dim:#4a4b4f;
-  --c1:#62b0ec;--c2:#f08a50;--c3:#45c79b;--c4:#e08ac4;--c5:#e3b443;--cn:#8f9296;
-  --f1:#a8d6ff;--f2:#6aaee8;--f3:#3f7fb6;--f4:#6b6e72;
-  --a-intake:#c3a6ea;--a-git:#8fb4ea;--a-proc:#84cdb4;--a-mcp:#e5b35f;--a-shared:#9aa1a9}
+  --cluster-lightness:67%;--ink:#f8f6f0;--muted:#b5b7cd;--line:#343853;--paper:#131732;--soft:#1d2142;--rail:#10132d;--sel:#292f5b;--dot:#303553;
+  --measure:#c69afa;--baseline:#b7bcd8;--volume:#90a3ff;--ok:#5eddb4;
+  --warn:#ffca71;--danger:#ff908e;--edge:#b8bcdb;--edge-dim:#50567a;
+  --c1:#90a3ff;--c2:#ff9271;--c3:#57daca;--c4:#c59bf9;--c5:#c6e71d;--cn:#a4a7c3;
+  --f1:#dae0ff;--f2:#a8baff;--f3:#798fef;--f4:#747eaa;
+  --a-intake:#bc9aea;--a-git:#90a3ff;--a-proc:#57daca;--a-mcp:#c6e71d;--a-shared:#a4a7c3}
 body{margin:0;color:var(--ink);background:var(--paper);font:400 13px/1.45 var(--sans);font-variant-numeric:tabular-nums;font-synthesis:none}
 .mono,code,pre{font-family:var(--mono)}
 a{color:inherit}
@@ -58,10 +59,10 @@ button{cursor:pointer}
 .cap{font:500 10px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .nav-i{display:flex;align-items:center;gap:10px;min-height:34px;white-space:nowrap;padding:0 10px;border-radius:0;color:var(--muted);text-decoration:none;font-weight:400;text-align:left;width:100%;box-sizing:border-box}
 .nav-i:hover,.hov:hover{background:var(--soft);color:var(--ink)}
-.nav-i[aria-current=page]{background:var(--sel);color:var(--ink);font-weight:500}
+.nav-i[aria-current=page]{background:var(--sel);color:var(--atlas-focus);box-shadow:inset 3px 0 var(--atlas-focus);font-weight:600}
 .seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:0}
 .seg button{height:26px;padding:0 10px;border-radius:0;color:var(--muted);font-size:12px;display:inline-flex;align-items:center;gap:6px}
-.seg button[aria-pressed=true]{background:var(--sel);color:var(--ink);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--atlas-focus);box-shadow:inset 3px 0 var(--atlas-focus);font-weight:600}
 .km{width:9px;height:9px;border:1.4px solid currentColor;box-sizing:border-box;display:inline-block;flex:none;border-radius:50%}
 .node .shape{fill:var(--paper)}.node.on .shape{fill:currentColor}.node.on .detail{stroke:var(--paper)}
 .node .lbl{text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 2px var(--paper)}
@@ -146,20 +147,20 @@ table{border-collapse:collapse}
 .phone-group button>.kind-symbol{width:18px;height:18px;flex-shrink:0}
 .phone-group button>span.phone-name{flex:1}
 
-/* Type has its own outline and symbol. The only chromatic highlight follows the selected type. */
+/* Type has its own outline and symbol. Type symbols share the map palette. Selection also highlights the card. */
 :root {
- --frame:#cbd1d7; --arch-edge:#7c8490; --typesub:#505964;
- --quiet-path:#364352; --mark:#818b98; --symbol:#556270;
- --arch-accent:#177770; --accent-paper:#f0f9f6; --accent-frame:#78ab9f;
+ --frame:#cac7d5; --arch-edge:#747694; --typesub:#484965;
+ --quiet-path:#34365c; --mark:#777b93; --symbol:#585c80;
+ --arch-accent:#1223aa; --accent-paper:#eaedff; --accent-frame:#5064d7;
  --storeink:var(--ink); --apiink:var(--ink); --workink:var(--ink);
- --storeicon:var(--symbol); --apiicon:var(--symbol); --workicon:var(--symbol)
+ --storeicon:var(--mineral-blue); --apiicon:var(--mineral-lavender); --workicon:var(--mineral-sage)
 }
 :root.dark {
- --frame:#505862; --arch-edge:#8b96a2; --typesub:#c6cdd5;
- --quiet-path:#c7cfd8; --mark:#8c99a7; --symbol:#acb8c5;
- --arch-accent:#70d1bd; --accent-paper:#132c2c; --accent-frame:#4d9388;
+ --frame:#464d71; --arch-edge:#9299c0; --typesub:#c7cbe5;
+ --quiet-path:#dbdff9; --mark:#959ac1; --symbol:#b5bce5;
+ --arch-accent:#c6e71d; --accent-paper:#28332e; --accent-frame:#9bb24b;
  --storeink:var(--ink); --apiink:var(--ink); --workink:var(--ink);
- --storeicon:var(--symbol); --apiicon:var(--symbol); --workicon:var(--symbol)
+ --storeicon:var(--mineral-blue); --apiicon:var(--mineral-lavender); --workicon:var(--mineral-sage)
 }
 :root[data-emphasis=api] {--apiicon:var(--arch-accent)}
 :root[data-emphasis=storage] {--storeicon:var(--arch-accent)}
@@ -287,18 +288,18 @@ table{border-collapse:collapse}
   .atlas-hint{font-size:9px}
 }
 /* Relational cartography — approved mockup 03, isolated from the other views. */
-.relational-surface{--map-water:var(--atlas-canvas);--map-coast:#71808e;--map-text:#27333f;--map-soft:#485867;--map-shadow:#f5f6f7;--map-land:#f3f5f6;background:var(--map-water)}
-:root.dark .relational-surface{--map-coast:#a1afbe;--map-text:#f3f5f8;--map-soft:#c2cbd6;--map-shadow:#11151b;--map-land:#252b35}
+.relational-surface{--map-water:var(--atlas-canvas);--map-coast:#555376;--map-text:#101435;--map-soft:#333457;--map-shadow:#faf6ef;--map-land:#fffdfa;background:var(--map-water)}
+:root.dark .relational-surface{--map-coast:#b1b8ed;--map-text:#fffdf9;--map-soft:#e2e4ff;--map-shadow:#10132d;--map-land:#14173a}
 #wiki-atlas.atlas-relational{background:var(--map-water)}
-.relational-feature{fill:color-mix(in srgb,var(--land-color) 45%,var(--map-land));stroke:var(--map-coast);stroke-opacity:.66;stroke-width:1.15;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:zoom-in}
+.relational-feature{fill:color-mix(in srgb,var(--land-color) 32%,var(--map-land));stroke:var(--map-coast);stroke-opacity:.66;stroke-width:1.15;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:zoom-in}
 .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 37%,var(--map-land));stroke-opacity:.57;stroke-width:.8}
-.relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 32%,var(--map-land));stroke-opacity:.48;stroke-width:.65;cursor:pointer}
-.relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 39%,var(--map-land))}
-:root:not(.dark) .relational-feature{fill:color-mix(in srgb,var(--land-color) 24%,var(--map-land))}
-:root:not(.dark) .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 20%,var(--map-land))}
-:root:not(.dark) .relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 17%,var(--map-land))}
+.relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 21%,var(--map-land));stroke-opacity:.48;stroke-width:.65;cursor:pointer}
+.relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 26%,var(--map-land))}
+:root:not(.dark) .relational-feature{fill:color-mix(in srgb,var(--land-color) 38%,var(--map-land))}
+:root:not(.dark) .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 31%,var(--map-land))}
+:root:not(.dark) .relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 25%,var(--map-land))}
 .relational-feature:hover{filter:brightness(1.13);stroke-opacity:.95}
-.relational-feature.selected{stroke:var(--map-text);stroke-width:2;stroke-opacity:1;filter:brightness(1.14)}
+.relational-feature.selected{stroke:var(--atlas-focus);stroke-width:3;stroke-opacity:1;fill:color-mix(in srgb,#c6e71d 32%,var(--map-land))}
 .relational-coast{stroke:var(--map-coast);stroke-width:1.65;stroke-opacity:.62;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .relational-arc{fill:none;stroke:var(--map-soft);stroke-opacity:.30;stroke-dasharray:3 6;vector-effect:non-scaling-stroke}
 .relational-arc.focused{stroke-opacity:.68}
@@ -328,7 +329,7 @@ table{border-collapse:collapse}
 .wiki-reading strong{font-weight:650}.wiki-reading h3,.wiki-reading h4{margin:18px 0 6px;font-size:15px;line-height:1.4}.wiki-reading p{margin:0 0 10px}.wiki-reading code{font-size:.9em;background:var(--soft);border-radius:0;padding:1px 3px}
 .dm-subnav{margin:0 0 3px 18px;border-left:1px solid var(--line);display:grid}
 .dm-subnav a.nav-i{min-height:26px;font-size:12px;padding:0 12px;color:var(--muted)}
-.dm-subnav a.nav-i[aria-current=page]{box-shadow:inset 2px 0 var(--ink);background:var(--soft);color:var(--ink);font-weight:500}
+.dm-subnav a.nav-i[aria-current=page]{box-shadow:inset 2px 0 var(--atlas-focus);background:var(--sel);color:var(--atlas-focus);font-weight:500}
 .rail-collapsed .dm-subnav{margin:0;border:0}
 .rail-collapsed .dm-subnav a.nav-i{height:26px;font-size:11px;padding:0}
 .dm{--panel-line:color-mix(in srgb,var(--line) 75%,transparent);display:grid;gap:14px;padding:18px 0;max-width:1530px;margin:auto;min-width:0;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums}
@@ -971,7 +972,7 @@ function sidebar() {
   const dark = document.documentElement.classList.contains('dark');
   const collapsed=railCollapsed(),toggleLabel=phoneMedia.matches?'Close menu':collapsed?'Expand sidebar':'Collapse sidebar';
   return `<aside class="workspace-rail" aria-label="Workspace menu">
-  <div class="rail-brand"><a href="#graph" aria-label="Memini" style="display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;letter-spacing:-.015em;padding:0 3px">
+  <div class="rail-brand"><a href="#graph" aria-label="Memini" style="display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--mineral-blue);font:700 26px/1 Georgia,serif;letter-spacing:-.055em;padding:0 3px">
     <span class="brand-icon-wrap"><img class="brand-icon" src="/assets/second-brain-icon.png" alt="" width="34" height="34"></span><span class="rail-label">Memini</span></a>
     <button class="rail-toggle hov" type="button" aria-label="${toggleLabel}" title="${toggleLabel}" aria-expanded="${!collapsed}" ${act('railToggle')}><svg class="g" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16${collapsed?'m4-11 3 3-3 3':'m3-11-3 3 3 3'}"/></svg></button>
   </div>
