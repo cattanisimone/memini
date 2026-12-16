@@ -402,10 +402,12 @@ def check_browser():
 
         page.on("pageerror", record_page_error)
         page.goto(ORIGIN + "/#graph/test-page")
-        expect(page.get_by_role("heading", name="Knowledge graph")).to_be_visible()
+        expect(page.get_by_role("heading", name="Knowledge Map")).to_be_visible()
         expect(page.get_by_role("heading", name=re.compile("^Synthetic decision"))).to_be_visible()
         logo = page.get_by_role("link", name="Memini", exact=True).locator("img")
         expect(logo).to_be_visible()
+        expect(logo).to_have_css("opacity", "1")
+        expect(page.locator(".rail-brand .rail-label")).to_have_text("Memini")
         logo.evaluate("img => img.decode()")
         assert logo.evaluate("img => img.naturalWidth > 0")
         expect(page.locator("link[rel=icon]")).to_have_attribute("href", "/assets/second-brain-icon.png")
@@ -439,7 +441,7 @@ def check_browser():
         settings_box = settings.bounding_box()
         assert search_box["y"]+search_box["height"] <= settings_box["y"]
         assert search_box["width"] > settings_box["width"]*.94
-        heading = page.get_by_role("heading",name="Knowledge graph",exact=True).bounding_box()
+        heading = page.get_by_role("heading",name="Knowledge Map",exact=True).bounding_box()
         assert heading["y"]+heading["height"] <= search_box["y"]
         assert settings.locator(".ctl,.btn").evaluate_all("els=>els.every(el=>el.offsetHeight===32)")
         expect(graph.get_by_role("group", name="Map controls").get_by_role("button", name="Expand graph")).to_be_visible()
@@ -498,7 +500,7 @@ def check_browser():
         page.get_by_role("checkbox", name="Unlinked pages (1)").uncheck()
 
         navigation = page.get_by_role("navigation", name="Views")
-        expect(navigation.locator(".rail-label")).to_have_text(["Knowledge graph", "Ideas", "Architecture", "Monitoring"])
+        expect(navigation.locator(".rail-label")).to_have_text(["Knowledge Map", "Ideas", "Architecture", "Monitoring"])
         navigation.get_by_role("link", name="Ideas").click()
         rows = page.locator(".idea-row")
         expect(rows).to_have_count(3)
@@ -841,7 +843,7 @@ def check_browser():
         with page.expect_response(lambda response: response.url == ORIGIN + "/api/graph") as refused:
             page.get_by_role("button", name="Refresh", exact=True).click()
         assert refused.value.status == 503
-        navigation.get_by_role("link", name="Knowledge graph", exact=True).click()
+        navigation.get_by_role("link", name="Knowledge Map", exact=True).click()
         expect(page.get_by_role("status")).to_have_text("The current wiki and forget policy could not be verified.")
         expect(page.get_by_role("heading", name=re.compile("^Synthetic decision"))).to_have_count(0)
         failed_endpoints.clear()
