@@ -19,7 +19,7 @@ Search the current queue or use **J** and **K** to move between proposals. Inspe
 | Dismiss | Record a decision and, optionally, a reason for future rounds. |
 | Accept | Save an opportunity to Raw. This creates no task and starts no work. |
 
-![Dark mode with the four checks and a revisit date awaiting confirmation](screenshots/idea-checks.png)
+![Light mode with the four checks and a revisit date awaiting confirmation](screenshots/idea-checks.png)
 
 ## Review by purpose
 
