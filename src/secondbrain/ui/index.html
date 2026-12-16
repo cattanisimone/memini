@@ -16,13 +16,8 @@
 <title>Memini · Control room</title>
 <style>
 .brand-icon-wrap{display:inline-grid;flex:none;place-items:center;width:34px;height:34px}
-.brand-icon-wrap>*{grid-area:1/1}
-.brand-icon-wrap::after{content:"";grid-area:1/1;width:100%;height:100%;
-  background:linear-gradient(112deg,#404e60 32%,#66829b 78%);
-  mask:url("/assets/second-brain-icon.png") center/contain no-repeat}
-.brand-icon-wrap .brand-icon{opacity:0;width:100%;height:100%}
-:root.dark .brand-icon-wrap::after{background:linear-gradient(112deg,#e1e9ee 32%,#96b8cf 78%)}
-@media (forced-colors:active){.brand-icon-wrap::after{background:CanvasText;forced-color-adjust:none}}
+.brand-icon-wrap .brand-icon{width:100%;height:100%}
+:root.dark .brand-icon-wrap{background:#faf6ef;border-radius:6px;padding:3px}
 /* Tokens. Categorical colors (c1-c5, cn) and the freshness ramp (f1-f4) are checked for contrast on both themes.
    Every color encoding is paired with a shape, a label or a stroke pattern. */
 :root{color-scheme:light;
@@ -713,7 +708,7 @@ function phoneHeader(){
   return `<div class="phone-top">
     <button class="hov" aria-label="Open menu" aria-haspopup="dialog" ${act('phoneMenu')}><svg class="g" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
     <img width="30" height="30" src="/apple-touch-icon.png" alt="">
-    <span>Memini${S.view==='graph'?'<small>Knowledge graph</small>':''}</span>
+    <span>Memini${S.view==='graph'?'<small>Knowledge Map</small>':''}</span>
     ${S.view==='graph'?`<button class="hov" aria-expanded="${phoneControls}" ${act('phoneSettings')}>Map settings</button>`:''}
   </div><dialog class="phone-nav" aria-label="Navigation">${sidebar()}</dialog>`;
 }
@@ -965,7 +960,7 @@ const ICON = {
   architecture:'<path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
   runs:'<rect x="2" y="3" width="20" height="17" rx="3"/><path d="M2 12h5l2.7-5.2L14 16l2.5-4H22"/>'
 };
-const VIEW_TITLE = { raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge graph', architecture: 'Architecture', runs: 'Monitoring' };
+const VIEW_TITLE = { raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge Map', architecture: 'Architecture', runs: 'Monitoring' };
 
 function sidebar() {
   const navItem = (v, extra = '') => `<a class="nav-i" title="${esc(VIEW_TITLE[v])}" href="#${v === 'runs' ? 'monitoring' : v}"${S.view === v ? ' aria-current="page"' : ''}><svg class="g" viewBox="0 0 24 24" style="width:16px;height:16px" aria-hidden="true">${ICON[v]}</svg><span class="rail-label" style="flex:1">${esc(VIEW_TITLE[v])}</span>${extra ? `<span class="rail-status">${extra}</span>` : ''}</a>`;
@@ -1021,7 +1016,7 @@ function topbar() {
 /* ------------------------------------------------------------------ knowledge graph */
 function graphView() {
   const sel=byId[S.sel];
-  if (!sel || !atlasPages.length) return empty('Knowledge graph', loading.has('graph') ? 'Loading wiki…' : failures.has('graph')
+  if (!sel || !atlasPages.length) return empty('Knowledge Map', loading.has('graph') ? 'Loading wiki…' : failures.has('graph')
     ? 'The current wiki and forget policy could not be verified.' : 'No visible wiki pages.');
   const relational=S.atlasStyle==='relational';
   const layout = relational ? atlasLayout : atlasScene();
@@ -1061,7 +1056,7 @@ function graphView() {
 
   const expandLabel = S.expanded ? 'Exit expanded view' : 'Expand graph';
   return `<div class="graph-toolbar">
-    <div class="graph-title"><h1>Knowledge graph</h1>
+    <div class="graph-title"><h1>Knowledge Map</h1>
     <div class="graph-search-row">
     <label>
       <svg class="g" viewBox="0 0 24 24" style="width:14px;height:14px" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
