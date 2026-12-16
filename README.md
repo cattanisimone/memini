@@ -1,6 +1,7 @@
+<!-- Cobalt 3D uses the same colors in both themes. On small screens the tagline wraps to two lines. -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/memini-dark.png">
-  <img alt="Memini — Open-source memory for your AI assistants" src="docs/brand/memini.png" width="100%">
+  <source media="(max-width: 640px)" srcset="docs/brand/memini-cobalt-3d-mobile.png">
+  <img alt="Memini — Open-source memory for your AI assistants" src="docs/brand/memini-cobalt-3d.png" width="100%">
 </picture>
 
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
