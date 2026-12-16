@@ -49,7 +49,7 @@ The optional Ideator compares related Wiki pages and proposes a next step. For A
 <details>
 <summary><strong>Inspect the agent checks and defer a decision</strong></summary>
 
-![Review history, automated checks and the Later action in dark mode](docs/screenshots/idea-checks.png)
+![Review history, automated checks and the Later action in light mode](docs/screenshots/idea-checks.png)
 
 </details>
 
