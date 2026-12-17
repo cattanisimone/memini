@@ -24,7 +24,7 @@ Optional tests can skip when dependencies or integration services are absent. Re
 
 ## Install icon
 
-The [Cobalt Territori master](brand/memini-cobalt-glass.png) adds static glass highlights to the [flat artwork](brand/memini-cobalt-app-icon.svg). Export the full opaque square at 180 px for the Apple touch icon and at 192 and 512 px for the web app manifest. Leave the corner mask to the operating system. The phone header has a separate asset, and the browser favicon and desktop brand remain unchanged.
+The [Cobalt Territori master](brand/memini-cobalt-glass.png) uses overlapping regions with softened corners. Use this PNG for install icons. The [original vector mark](brand/memini-cobalt-app-icon.svg) keeps its separate regions. Export the full opaque square at 180 px for the Apple touch icon and at 192 and 512 px for the web app manifest. Leave the corner mask to the operating system. The phone header has a separate asset, and the browser favicon and desktop brand remain unchanged.
 
 ## Architecture and retrieval checks
 
