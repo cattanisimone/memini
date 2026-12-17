@@ -144,7 +144,7 @@ The control room pairs the monochrome Territori symbol with the [Fraunces Bold](
 
 The Territori mark turns the neighboring regions of the Knowledge Map into a letter M. [Koto’s AWS identity](https://koto.com/projects/aws) inspired the use of one recurring visual unit. Memini uses its own cartographic shapes and artwork.
 
-The [Cobalt Home Screen icon](docs/brand/memini-cobalt-glass.png) uses a static highlight along two opposite corners, inspired by [Apple’s Liquid Glass app icons](https://developer.apple.com/design/human-interface-guidelines/app-icons). The five regions keep their original colors and positions. The browser serves ordinary PNGs without an Apple runtime dependency.
+The [Cobalt Home Screen icon](docs/brand/memini-cobalt-glass.png) adapts the layering in [Apple’s Liquid Glass icons](https://developer.apple.com/icon-composer/). Five translucent regions overlap to form the M. The web app serves static PNGs.
 
 [Hindsight mental models](https://hindsight.ai/oss/developer/mental-models) inspired standing questions with explicit scope and freshness checks. We adapted the [refresh logic](https://github.com/hindsightai/hindsight/blob/39803fb540f41e2ce3d6dde674acdf6329b504eb/hindsight-api-slim/hindsight_api/engine/mental_model_refresh.py) to assemble cited lines from one current Wiki revision on demand. No Hindsight code, service or model is required. See [setup](docs/setup.md#configure-a-mental-model) and [evaluation](benchmarks/README.md#mental-model-checks).
 
