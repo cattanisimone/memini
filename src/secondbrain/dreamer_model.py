@@ -53,7 +53,13 @@ one-off observations and speculative plans in prose. Avoid duplicate facts.
 During rotation check conflicting statements, broken links and missing direct
 citations. Preserve disagreements until evidence resolves them. Similarity alone
 cannot justify a merge or retirement.
-Review each review_with pair together. A memory referring to the original
+Review each review_with pair together. Check project links against both
+bodies. Add a typed link only for a documented connection, never just a tag.
+On title_collision compare the supplied page with the source. Update the same
+subject in place. Give distinct subjects specific titles grounded in evidence.
+If the page is unavailable, do not invent a variant to bypass this check.
+For retirement preserve all source records on the successor, including those
+supporting distinct details. If impossible keep both pages and link when justified. A memory referring to the original
 conversation in evidence_ids is a retelling, not independent confirmation.
 Prefer updating the existing canonical page for the same fact, preserving
 the evidence, dates, attribution and uncertainty. Compare source content

@@ -249,6 +249,46 @@ def publish_relations(pages, pending, substitutions, supplied, retired):
             pages[path] = {**meta, "semantic_links": dict(sorted(links.items()))}, body
 
 
+def check_new_titles(initial, pages, moved):
+    """Ask for comparison or disambiguation. Never merge by title."""
+    from .dreamer_inputs import normalized_words
+
+    def identity(meta):
+        return (meta.get("context", "general"), meta.get("type") == "todo",
+                tuple(normalized_words(str(meta.get("title") or ""))))
+
+    new = {p for p, (meta, _) in pages.items()
+           if meta.get("type") != "index" and not p.endswith("/index.md")
+           and (moved.get(p, p) not in initial
+                or identity(meta) != identity(initial[moved.get(p, p)][0]))}
+    if not new:
+        return
+    occupied = {}
+    for path in sorted(pages.keys() - new):
+        meta = pages[path][0]
+        if meta.get("type") != "index" and not path.endswith("/index.md"):
+            occupied.setdefault(identity(meta), path)
+    for path in sorted(new):
+        key = identity(pages[path][0])
+        if not key[-1]:
+            continue
+        if key in occupied:
+            # A derived page may cite the snapshot of a document being moved
+            # in this proposal. Its dependency is required by provenance.
+            origin = occupied[key]
+            if origin in moved:
+                pid = page_id(origin, pages[origin][0])
+                meta = pages[path][0]
+                if pid in meta.get("depends_on", []) and any(
+                        isinstance(src, dict) and src.get("wiki_page_id") == pid
+                        and src.get("path") == moved[origin] for src in meta.get("sources", [])):
+                    continue
+            raise ProposalRejected("title_collision",
+                                   "Compare the existing page. Update it or give a distinct subject a specific title.",
+                                   path=occupied[key], proposed=path)
+        occupied[key] = path
+
+
 def apply_actions(response, pages, editable, sources, entries, redirects, max_actions=14):
     actions = response.get("actions")
     if not isinstance(actions, list) or len(actions) > max_actions:
@@ -411,11 +451,19 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
     known_ids = {page_id(p, m) for p, (m, _) in pages.items()}
     if len(known_ids) != len(pages):
         raise ProposalRejected("duplicate_page_ids", "duplicate wiki page ids")
+    check_new_titles(initial, pages, moved)
     substitutions = {}
     for previous_path, previous_id, replacement in retirements:
         result = resolve_redirect(replacement, redirects)
         if result not in pages or result in {NAV, TODO_INDEX}:
             raise ProposalRejected("missing_retirement_successor", "retirement requires an existing successor")
+        previous, target = initial[previous_path][0], pages[result][0]
+        if previous.get("context", "general") != target.get("context", "general"):
+            raise ProposalRejected("merge_context", "Keep different contexts separate")
+        retained = target.get("sources") or []
+        if any(source not in retained for source in previous.get("sources") or []):
+            raise ProposalRejected("merge_evidence", "Retain every source record or leave both pages active",
+                                   path=previous_path, replacement=result)
         manual = manual_body(*initial[previous_path])
         if manual and manual not in pages[result][1]:
             raise ProposalRejected("manual_content_missing", "a merge must retain the predecessor's hand-written content")
@@ -457,6 +505,18 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
                     managed = body.split(MANAGED_START, 1)[1].split(MANAGED_END, 1)[0].strip()
                     meta = {**meta, "dreamer_body_sha256": digest(managed)}
         pages[path] = meta, body
+    # Use the same Markdown semantics as the reader, after resolving moves.
+    # An existing broken link must not block an unrelated repair.
+    from .wiki_index import resolved_links
+    for path in cited_pages:
+        old = moved.get(path, path)
+        prior = set(resolved_links(old, initial.get(old, ({}, ""))[1]))
+        missing = {dest for dest in resolved_links(path, pages[path][1])
+                   if dest.startswith("wiki/") and dest not in pages
+                   and dest not in (NAV, TODO_INDEX) and dest not in prior}
+        if missing:
+            raise ProposalRejected("missing_link_target", "Link to an existing wiki page",
+                                   path=path, target=min(missing))
     # Only explicit, validated source keys on changed pages. Exclude inherited
     # dependencies, the rest of the batch and writes superseded in this pass.
     return {item["id"] for path, evidence in cited_pages.items()
