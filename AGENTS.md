@@ -25,3 +25,9 @@ Run `python tests/control_ui_browser.py` with the test dependencies and Chromium
 ## Publishing Memini
 
 Use fictional examples for tests, screenshots and public documentation. Mark illustrative collectors and reference schedules as examples. Keep private repository names, credentials, operator notes, local paths, model binaries and deployment automation out of this checkout. Review the rendered diagrams, stage the intended files and run `python3 scripts/check_public.py --history` from a full clone. See [development checks](docs/development.md).
+
+## Maintainer review across deployments
+
+For every change, maintainers who also manage another deployment should check both directions. When work starts here, adapt applicable changes in the other checkout during the same task. When it starts downstream, bring back the reusable part with fictional fixtures. Keep deployment-specific work separate. Check compatibility, test each affected checkout and verify each authorized release independently. Record the revisions, test results and any exclusions in the operator's private handoff.
+
+Contributors only need access to this repository. Never put private deployment details in public issues, commit messages, pull requests or logs.
