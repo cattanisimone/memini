@@ -5,6 +5,17 @@ import {explainPage, modelSection, passageRefs, projectPage, searchOptions, topi
 const sizeLimit = 1024 * 1024;
 const githubPage = (repo,path,sha) =>
   "https://github.com/" + repo + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
+// Strip only a recognized question frame. Keep the entire reference and any
+// supplied title words. No stemming, partial numeric match or embedding call.
+function referenceQuestion(input) {
+  const text=input.trim();
+  if(text.length>180 || /\b(?:AND|OR|NOT)\b/.test(text)) return null;
+  const intro=/^(?:(?:che )?cosa sai di|parlami di|qual è lo stato di|what do you know about|tell me about|what is the status of|¿?qué sabes de|o que sabes sobre|o que você sabe sobre) +/iu;
+  if(!intro.test(text)) return null;
+  const subject=text.replace(intro,"").replace(/[?.!?]+$/u,"").trim();
+  return /^[a-z]{1,10}-?[0-9]{1,10}(?:\.[0-9]{1,6}){0,3}(?: +[\p{L}]{2,32}){0,6}$/iu.test(subject)?subject:null;
+}
+
 function frontmatter(markdown, parseYaml) {
   const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/);
   if (!match) return {};
@@ -209,13 +220,25 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
       reason="profile_mismatch";
       data=await searchDB({...params,p_embedding:null,p_profile:null});
     }
+    let recovered=false;
+    if(precise && !dated && !options.include_indexes && options.group_by!=="passage" &&
+       data?.wiki_sha===active.sha && data.metadata_ready===true &&
+       Array.isArray(data.results) && data.results.length===0) {
+      const subject=referenceQuestion(query);
+      if(subject) {
+        const retry=await searchDB({...params,p_query:subject});
+        if(retry?.wiki_sha!==data.wiki_sha) throw new Problem(409,"Refresh the search after an index change.");
+        data=retry;
+        recovered=true;
+      }
+    }
     const rows=Array.isArray(data)?data:data?.results;
     if (!Array.isArray(rows) || (!Array.isArray(data) && !hexSHA(data.wiki_sha)) ||
         rows.some(r=>!object(r)||!wikiPath(r.path)||!hexSHA(r.wiki_sha)||
           (data.wiki_sha && r.wiki_sha!==data.wiki_sha))) throw new Problem(503,"Invalid search response.");
     const current=await stillCurrent(active);
     const diagnostics={requested_mode:mode,mode:vector?.embedding && !reason?"hybrid":"lexical",
-      fallback_reason:reason,relaxed:data.relaxed===true,metadata_ready:data.metadata_ready};
+      fallback_reason:reason,relaxed:recovered||data.relaxed===true,metadata_ready:data.metadata_ready};
     report({...diagnostics,result_count:rows.length});
     const complete=current&&data.wiki_sha===active.sha&&diagnostics.mode==="hybrid"&&data.relaxed===false&&
       data.metadata_ready===true&&!dated&&!precise&&options.group_by!=="passage"&&!options.include_indexes;

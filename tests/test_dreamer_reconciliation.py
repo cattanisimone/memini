@@ -3,7 +3,7 @@ import unittest
 from secondbrain.dreamer import run_pending
 from secondbrain.dreamer_inputs import context_pages
 from secondbrain.dreamer_policy import markdown, render
-from secondbrain.dreamer_publish import apply_actions, ProposalRejected
+from secondbrain.dreamer_publish import apply_actions, navigation, ProposalRejected
 from test_dreamer import MemoryGit, capture, write
 
 
@@ -84,6 +84,49 @@ class Reconciliation(unittest.TestCase):
         with self.assertRaises(ProposalRejected) as caught:
             apply_actions({"actions":[action]}, {}, set(), {"s":{"id":"s","resource":"url"}}, [], {})
         self.assertEqual(caught.exception.rule, "missing_link_target")
+
+    def test_different_titles_with_overlapping_prose_are_only_review_hints(self):
+        tags = {"project": ["aurora"]}
+        fact = "A research station tested radio reception during winter storms near sheltered islands."
+        pages = {"wiki/a.md": ({"id": "a", "title": "Polar forecast", "classification": tags}, fact),
+                 "wiki/b.md": page("b", "Unrelated"),
+                 "wiki/z.md": ({"id": "z", "title": "Polar field trial", "classification": tags}, fact + " New details.")}
+        self.assertEqual(choices(pages)["review_with"]["reason"], "check overlapping evidence")
+        self.assertEqual(len(pages), 3)
+        pages["wiki/z.md"] = (pages["wiki/z.md"][0], "[^archive]: " + fact)
+        self.assertNotIn("review_with", choices(pages))
+
+    def test_move_preserves_a_broken_manual_link(self):
+        old, new = "wiki/concepts/backup.md", "wiki/archive/backup.md"
+        pages = {old: ({"id": "backup"}, "[Legacy](missing.md#summary)")}
+        action = {**write("s", new), "from": old}
+        apply_actions({"actions": [action]}, pages, {old}, {"s": {"id": "s", "resource": "urn:s"}}, [], {})
+        self.assertIn("[Legacy](missing.md#summary)", pages[new][1])
+
+    def test_move_does_not_exempt_another_new_broken_link(self):
+        old, new = "wiki/concepts/backup.md", "wiki/archive/backup.md"
+        pages = {old: ({"id": "backup"}, "[Legacy](missing.md)")}
+        action = {**write("s", new), "from": old}
+        action["body"] += "\n[New](other.md)"
+        with self.assertRaises(ProposalRejected) as caught:
+            apply_actions({"actions": [action]}, pages, {old}, {"s": {"id": "s", "resource": "urn:s"}}, [], {})
+        self.assertEqual(caught.exception.feedback["target"], "wiki/archive/other.md")
+
+    def test_overviews_use_existing_inbound_links_and_keep_the_catalog(self):
+        hub = "wiki/projects/coast.md"
+        pages = {hub: ({"id": "coast", "title": "Coast", "type": "project"}, ""),
+                 "wiki/index.md": ({"type": "index"}, "# Notes\n\nKeep this.")}
+        for i in range(3):
+            pages[f"wiki/{i}.md"] = page(str(i), f"Radio {i}", semantic_links={"coast": "related_to"})
+        meta, body = navigation(pages)
+        self.assertIn("Keep this.", body)
+        self.assertIn("## Project overviews\n\n- [Coast](projects/coast.md)", body)
+        self.assertEqual(body.count("](projects/coast.md)"), 1)
+        self.assertEqual(body.count("](0.md)"), 1)
+        pages["wiki/index.md"] = meta, body
+        self.assertEqual(navigation(pages)[1], body)
+        pages["wiki/2.md"][0]["context"] = "work"
+        self.assertNotIn("## Project overviews", navigation(pages)[1])
 
     def test_merge_keeps_both_sources_and_redirect(self):
         first, second = {"id":"a","resource":"urn:a"}, {"id":"b","resource":"urn:b"}

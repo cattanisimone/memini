@@ -1,6 +1,7 @@
 """Validate and apply the agent's bounded edit proposals to a pinned wiki tree."""
 from __future__ import annotations
 
+from collections import Counter
 import posixpath
 import re
 from datetime import date
@@ -101,9 +102,26 @@ def navigation_item(path, meta, index):
 
 def navigation(pages):
     meta, text = pages.get(NAV, ({"id": "brain-index", "type": "index", "title": "Wiki"}, "# Wiki"))
-    paths = [TODO_INDEX] if TODO_INDEX in pages else []
-    paths.extend(path for path in sorted(pages) if path != NAV and not path.startswith(TODO_PREFIX))
-    return meta, navigation_block(text, [navigation_item(path, pages[path][0], NAV) for path in paths])
+    paths = [p for p in sorted(pages) if p != NAV and not p.startswith(TODO_PREFIX)]
+    items = [navigation_item(TODO_INDEX, pages[TODO_INDEX][0], NAV)] if TODO_INDEX in pages else []
+    # The fallback is derived from existing navigation links only. It never
+    # changes a classification, an evidence edge or a project's membership.
+    incoming = Counter((pages[p][0].get("context", "general"), target)
+                       for p in paths for target in page_relations(pages[p][0])
+                       if target != page_id(p, pages[p][0]))
+
+    def count(path):
+        fields = pages[path][0]
+        return incoming[fields.get("context", "general"), page_id(path, fields)]
+
+    hubs = sorted((p for p in paths if pages[p][0].get("type") == "project" and count(p) >= 3),
+                  key=lambda p: (-count(p), p))[:12]
+    if hubs:
+        items.extend(["", "## Project overviews", ""])
+        items.extend(navigation_item(p, pages[p][0], NAV) for p in hubs)
+        items.extend(["", "## Other pages", ""])
+    items.extend(navigation_item(p, pages[p][0], NAV) for p in paths if p not in hubs)
+    return meta, navigation_block(text, items)
 
 
 def todo_navigation(pages):
@@ -510,7 +528,14 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
     from .wiki_index import resolved_links
     for path in cited_pages:
         old = moved.get(path, path)
-        prior = set(resolved_links(old, initial.get(old, ({}, ""))[1]))
+        previous = initial.get(old, ({}, ""))[1]
+        # An untouched manual link moves with its page. Only destinations
+        # that were actually missing can qualify for the exemption.
+        prior = set()
+        for original, relocated in zip(resolved_links(old, previous),
+                                       resolved_links(path, previous), strict=True):
+            if original.startswith("wiki/") and original not in initial and original not in (NAV, TODO_INDEX):
+                prior.update((original, relocated))
         missing = {dest for dest in resolved_links(path, pages[path][1])
                    if dest.startswith("wiki/") and dest not in pages
                    and dest not in (NAV, TODO_INDEX) and dest not in prior}

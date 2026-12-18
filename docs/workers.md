@@ -120,7 +120,10 @@ The two timers do not start MCP, the encoder, UI, monitoring refresh, extractors
 An exact episode or capture takes precedence. An explicit title and semantic
 candidates can outrank a shared export identifier. Idle review also compares
 reordered titles with a common project or multiple rare terms on untagged
-pages. It offers missing project links for review.
+pages. A distinctive title match can also invite comparison of overlapping
+prose within the first 3,000 characters, excluding generated references.
+These hints never trigger an automatic merge. The worker also offers missing
+project links for review.
 A project tag alone never creates a link. The existing window, provider,
 retry limit, Git stores and worker permissions stay the same.
 
@@ -136,3 +139,13 @@ retry. Exhaustion leaves the checkpoint unchanged.
 Run `python -m unittest discover -s tests -p test_dreamer_reconciliation.py`
 with the package installed. These scripted cases measure selection and
 publication safeguards. Evaluate factual equivalence and search separately.
+
+### Wiki navigation without vector search
+
+The generated section of `wiki/index.md` lists up to twelve project pages
+with at least three incoming semantic links from other non-task pages in the
+same context. The remaining catalog follows, with each page listed once.
+The task index stays separate. This uses the current Wiki tree and adds no
+model calls, services, permissions or scheduled jobs. On moves, an existing
+broken link in preserved text no longer blocks publication. New broken
+destinations still fail validation.
