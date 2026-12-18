@@ -935,3 +935,43 @@ test("Model discovery and reads use only the existing read-scoped fetch",async()
   const result=await (await handler(rpc(call))).json();
   assert.ok(result.result.structuredContent.text.includes(notice));
 });
+
+test("reference questions retry only an empty current lexical result with identical scope",async()=>{
+  const calls=[];
+  const row={path:"wiki/radio.md",wiki_sha:head,title:"Polar radio",context:"field",score:1};
+  const svc=service({embed:async()=>assert.fail("no vectors"),searchDB:async p=>{
+    calls.push(p);
+    return {wiki_sha:head,metadata_ready:true,results:p.p_query==="R4.2 Polar Radio"?[row]:[]};
+  }});
+  const result=await svc.search({query:"Che cosa sai di R4.2 Polar Radio?",
+    filters:{project:"station",type:"concept",context:"field",limit:3}});
+  assert.equal(result.results[0].path,row.path);
+  assert.equal(result.mode,"lexical");
+  assert.equal(result.relaxed,true);
+  assert.equal(result.results[0].direct_refs,undefined);
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[1],{...calls[0],p_query:"R4.2 Polar Radio"});
+  for(const query of ["R4.2",'What do you know about "R4.2"?',"Tell me about R4.2 OR B5",
+                      "Tell me about 2019","Tell me about R4.2 and R5","Tell me about R4.2-rc",
+                      "Tell me about R4.2 on 2025-01-01"]) {
+    calls.length=0;
+    await svc.search({query});
+    assert.equal(calls.length,1,query);
+  }
+  for(const filters of [{kind:"decision"},{valid_at:"2020-12-01"},{group_by:"passage"},{include_indexes:true}]){
+    calls.length=0;
+    await svc.search({query:"Tell me about R4.2",filters});
+    assert.equal(calls.length,1);
+  }
+});
+
+test("reference question preserves original hits and refuses to mix revisions",async()=>{
+  const query="Tell me about B-74";
+  let calls=0;
+  const svc=service({searchDB:async()=>({wiki_sha:head,metadata_ready:true,
+    results:[{path:"wiki/a.md",wiki_sha:head,score:++calls}]})});
+  assert.equal((await svc.search({query})).relaxed,false);
+  assert.equal(calls,1);
+  const changing=service({searchDB:async p=>({wiki_sha:p.p_query===query?head:old,metadata_ready:true,results:[]})});
+  await assert.rejects(changing.search({query}),/index change/);
+});

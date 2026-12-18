@@ -273,6 +273,20 @@ def review_pairs(pages, sweep):
     glue = {"the", "of", "a", "in", "di", "e", "il", "la", "del", "della", "da", "su", "per"}
     signatures = {p: sorted(w for w in title if w not in glue)
                   for p, (_, title, _, _) in groups.items()}
+    # Compare bounded prose only for candidates with a distinctive title
+    # term. Exclude headings, generated source URLs and citation labels.
+    prose = {}
+
+    def overlapping(a, b):
+        for path in (a, b):
+            if path not in prose:
+                lines = (line for line in pages[path][1][:3000].splitlines()
+                         if not line.lstrip().startswith(("#", "[^", "<!--")))
+                text = re.sub(r"\[\^[^\]]+\]|https?://\S+", "", " ".join(lines))
+                prose[path] = {w for w in normalized_words(text) if len(w) >= 4}
+        both = len(prose[a] & prose[b])
+        return both >= 8 and both * 2 >= min(len(prose[a]), len(prose[b]))
+
     pairs = {}
     for seed in sweep:
         if seed not in groups:
@@ -288,6 +302,12 @@ def review_pairs(pages, sweep):
             elif (len(signatures[seed]) >= 3 and shared and signatures[seed] == signatures[path]
                   and (projects & memberships or (not projects and not memberships and len(shared) >= 2))):
                 reason = "check reordered title"
+            elif (shared and (len(shared) >= 2 or projects & memberships)
+                  and (pages[seed][0].get("type") == "todo") == (pages[path][0].get("type") == "todo")
+                  and page_id(path, pages[path][0]) not in page_relations(pages[seed][0])
+                  and page_id(seed, pages[seed][0]) not in page_relations(pages[path][0])
+                  and overlapping(seed, path)):
+                reason = "check overlapping evidence"
             elif (projects & memberships and path.startswith("wiki/projects/")
                   and PurePosixPath(path).stem in projects & memberships
                   and page_id(path, pages[path][0]) not in page_relations(pages[seed][0])
@@ -298,7 +318,7 @@ def review_pairs(pages, sweep):
                 reason = "check project membership"
             else:
                 continue
-            priority = ({"same title": 0, "check reordered title": 1,
+            priority = ({"same title": 0, "check reordered title": 1, "check overlapping evidence": 1,
                          "check project membership": 2, "check project link": 3}[reason],
                         -len(shared), seed, reason)
             if path not in pairs or priority < pairs[path]:

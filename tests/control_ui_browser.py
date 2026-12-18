@@ -891,6 +891,7 @@ def check_browser():
 def check_architecture_map(page, views):
     page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
     expect(page.locator(".arch-inspector")).to_contain_text("New title collisions")
+    expect(page.locator(".arch-inspector")).to_contain_text("index highlights project overviews")
     page.get_by_role("button", name="Close details").click()
     direction = page.get_by_role("group", name="Reading direction")
     expect(views.locator("button")).to_have_text(["Memory", "Ideas", "Deployment"])
@@ -1001,6 +1002,7 @@ def check_architecture_map(page, views):
     expect(drawer).to_contain_text("offers 13 tools")
     expect(drawer).to_contain_text("named mental model")
     expect(drawer).to_contain_text("Explain reads dated Wiki claims")
+    expect(drawer).to_contain_text("retry once with the exact code and title")
     expect(drawer).to_contain_text("omit unused Git source definitions")
     expect(drawer).to_contain_text("no background searches")
     expect(drawer).to_contain_text("filters by effective date before the 24-claim limit")
