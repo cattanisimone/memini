@@ -125,7 +125,7 @@ Start with the [deployment guide](docs/deployment.md) for the deployment view, a
 
 | Goal | Guide |
 | --- | --- |
-| Keep capture and search available while the worker sleeps | [Supabase gateway and index](docs/supabase.md) · [Optional Edge E5](docs/supabase.md#optional-edge-e5) |
+| Keep capture and search available while the worker sleeps | [Supabase gateway and index](docs/supabase.md) · [Auth0 with GitHub sign-in](docs/auth0.md) · [Optional Edge E5](docs/supabase.md#optional-edge-e5) |
 | Serve MCP and the index from a Mac | [Local bootstrap with Keycloak and Docker Compose](deploy/local/README.md) |
 | Use an existing model subscription | [Local Codex login, Claude quota fallback and job scheduling](docs/workers.md) |
 | Inspect the graph, runs and usage | [Control room, local receipts and optional Grafana Cloud](docs/monitoring.md) |
