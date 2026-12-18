@@ -12,6 +12,8 @@ python -m pytest -q tests deploy/local
 node --test mcp/*.test.mjs
 ```
 
+The [CLI tests](../tests/test_cli.py) exercise the real MCP handler on loopback with synthetic stores and identities. Install a recent Node.js release to include these checks. Run `memini demo` to check a citation in a fresh Python installation.
+
 For the independent browser suite, install Playwright and its Chromium build. Keep loopback port 8765 free. The suite supplies synthetic responses. Set `CHROMIUM_PATH` to an existing Chromium executable if needed.
 
 ```sh

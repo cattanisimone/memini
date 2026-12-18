@@ -2,6 +2,8 @@
 
 Choose a [deployment path](deployment.md) and start from a Memini checkout. These examples assume a fresh account on the worker host. Keep each installation’s data, credentials and schedules isolated.
 
+For an offline trial or to connect a terminal to a running gateway, use the [Memini CLI](cli.md).
+
 For an existing instance, follow the [index upgrade steps](deployment.md#upgrading-an-existing-index) to enable typed links in MCP context.
 
 ## Evidence selection upgrade

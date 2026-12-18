@@ -327,6 +327,7 @@ def check_phone(browser, route_request, record_page_error):
     page.get_by_role("button", name="List", exact=True).tap()
     nodes = page.locator(".phone-group [data-act=archInspect]").evaluate_all("ns=>ns.map(n=>n.dataset.arg)")
     assert len(set(nodes)) == len(nodes)
+    assert "cli" in nodes
     page.locator('.phone-group [data-arg="api"]').tap()
     expect(page.locator(".arch-inspector")).to_contain_text("Shared MCP gateway")
     page.get_by_role("button", name="Close details").tap()
@@ -586,7 +587,7 @@ def check_browser():
         expect(stages).to_have_count(4)
         vertical_order = stages.evaluate_all("(labels) => labels.slice(0,4).map(n=>n.getBoundingClientRect().top)")
         assert vertical_order == sorted(set(vertical_order))
-        agent_names = ("ChatGPT","Claude.ai","Codex","Claude Code")
+        agent_names = ("ChatGPT","Claude.ai","Memini CLI","Codex","Claude Code")
         for agent in agent_names:
             card = components.get_by_role("button", name=agent, exact=True)
             expect(card).to_be_visible()
@@ -892,13 +893,13 @@ def check_architecture_map(page, views):
     expect(views.locator("button")).to_have_text(["Memory", "Ideas", "Deployment"])
     expect(page.locator(".arch-filters, [data-flow]")).to_have_count(0)
     hosts = {
-        "Agents and identity": "chatgpt claudeai codex claudecode auth review",
+        "Agents and identity": "chatgpt claudeai cli codex claudecode auth review",
         "Mac worker": "ext mail imports portfolio dream index hooks bridge mirror ideator",
         "Private GitHub": "raw wiki projects observer ideas",
         "Supabase": "encoder mcp db api",
     }
     host_by_id = {key: host for host, keys in hosts.items() for key in keys.split()}
-    shared = set("chatgpt claudeai codex claudecode mcp raw wiki db".split())
+    shared = set("chatgpt claudeai cli codex claudecode mcp raw wiki db".split())
     expected = {
         "Memory": shared | set("mail imports portfolio ext capture hooks encoder projects observer index dream".split()),
         "Ideas": shared | set("review bridge api ideas mirror pairs ideator draft gates".split()),
@@ -939,7 +940,7 @@ def check_architecture_map(page, views):
             expect(legend.locator('[data-arg="worker"]')).to_have_attribute("aria-pressed", "true")
             edges = diagram.locator(".arch-edge").evaluate_all(
                 "es=>es.map(e=>[e.dataset.from,e.dataset.to])")
-            assert set(required[view].split()) <= {a + ":" + b for a, b in edges}
+            assert {"cli:mcp", *required[view].split()} <= {a + ":" + b for a, b in edges}
             connected = {"mcp"}
             for _ in keys:
                 for a, b in edges:
@@ -976,6 +977,14 @@ def check_architecture_map(page, views):
     views.get_by_role("button", name="Memory").click()
 
     drawer = page.get_by_role("region", name="Component details")
+    cli = page.locator('.arch-node[data-arg="cli"]')
+    cli.press("Enter")
+    expect(drawer).to_contain_text("Check search separately")
+    expect(drawer.locator('.arch-peers [data-arg="mcp"]')).to_contain_text("MCP")
+    for job in ("dream", "index"):
+        expect(drawer.locator(f'.arch-peers [data-arg="{job}"]')).to_contain_text("Local supervisor")
+    page.keyboard.press("Escape")
+    expect(cli).to_be_focused()
     for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                         ("wiki", "groups directly cited passages"),

@@ -6,7 +6,7 @@
 
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
 
-[Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
+[CLI](docs/cli.md) · [Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
 
 ## A decision you can trace
 
@@ -105,6 +105,19 @@ The gateway checks the Wiki’s current forget ledger before returning results. 
 | [MCP gateway](mcp/) | How clients search, fetch and capture with separate permissions |
 | [Atlas](src/secondbrain/control_relational.py) and [control room](src/secondbrain/ui/) | How relationships turn into a navigable map |
 | [Ideator](docs/ideas.md) | How the optional worker proposes ideas for human review |
+
+## Try the CLI
+
+From a checkout with Python 3.11+ on macOS or Linux, follow one fictional observation from Raw to a cited Wiki passage.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+memini demo
+```
+
+The demo runs offline with a scripted model reply. [Connect the CLI to your instance](docs/cli.md) to search, pipe notes into Raw, inspect sources and review ideas from a terminal.
 
 ## Try a single pipeline test
 
