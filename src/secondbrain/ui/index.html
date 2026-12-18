@@ -2323,6 +2323,7 @@ function archLayout(){
 // Direct relationships stay visible in the inspector even when the map bundles
 // multiple operations between the same two hosts into one arrow.
 const ARCH_LINKS = [
+  ['dream','docChecks','Send approved lookup'], ['docChecks','dream','Return untrusted excerpt'],
   ['ext','chatgpt','Drive Chrome'], ['ext','raw','Publish export'], ['mail','raw','Write selected facts'],
   ['imports','raw','Import'], ['observer','portfolio','Read inventory'], ['portfolio','raw','Write changes'],
   ['raw','dream','Read evidence'], ['projects','dream','Read references'], ['dream','wiki','Publish citations and capture outcomes'],
@@ -2343,6 +2344,7 @@ const ARCH_LINKS = [
   ['db','benchmark','Read snapshot'], ['benchmark','reports','Save scores'], ['reports','quality','Read scores']
 ];
 const archDetails = {
+  dream: ['docChecks'],
   db: ['rank','sampler','benchmark'],
   mcp: ['capture','rank'],
   ideator: ['pairs','draft','gates'],
@@ -2364,6 +2366,7 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
+  docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. A Raw reference can lead to a document or an approved public search. The external service receives the selected argument. The model receives a bounded excerpt. Wiki citations retain the Raw source and the observed URL. An unavailable page leaves its status unknown.'],
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
   pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
   draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it.'],
@@ -2396,7 +2399,7 @@ const ARCH_NODES = {
   raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints.', ['raw'], 'raw'],
   projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
-  dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Idle reviews use short-lived local page hashes to vary optional choices. The rotating window and top two available matches keep priority. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
+  dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. Optional document checks use read-only MCP tools during ingestion. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Idle reviews use short-lived local page hashes to vary optional choices. The rotating window and top two available matches keep priority. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
   wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. Capture outcomes stay outside pages and search. The Inspector groups directly cited passages, separates unresolved citations from unknown origins and shows dated decisions. Other page references stay folded. Pinned external links open in GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
   index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. The Indexer pairs citations with source records on complete pages. A local Wiki checkout can supply matching blobs for a bounded metadata refresh. Search can return direct citations for complete passages in the first three current strict hybrid results. Clients still check the statement and open the source for ambiguity or higher stakes. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
@@ -2650,7 +2653,7 @@ document.addEventListener('keydown',e=>{
 });
 
 // The same type is used by the diagram, mobile list, inspector and legend.
-const apiIds=new Set(['api','mcp','encoder','capture','bridge','management']);
+const apiIds=new Set(['docChecks','api','mcp','encoder','capture','bridge','management']);
 const workerIds=new Set(['dream','index','ext','mail','portfolio','imports','hooks','ideator','pairs','draft','gates','benchmark','sampler','rank']);
 function nodeKind(id){
  return ARCH_STORES.has(id)?'storage':apiIds.has(id)?'api':workerIds.has(id)?'worker':'plain';

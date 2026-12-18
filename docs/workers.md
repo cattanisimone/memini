@@ -6,6 +6,8 @@ Run these steps as the OS user that will own the scheduled jobs. Use a dedicated
 
 ## 1. Sign in on the worker
 
+For optional [document and public reference checks](dreamer-sources.md), configure the Dreamer job only. Dry runs may contact those services. The same three lookup rounds cover Git and external documents.
+
 Install the official [Codex CLI](https://developers.openai.com/codex/cli/) and, if you intend to use fallback, [Claude Code](https://code.claude.com/docs/en/setup). Use each provider's interactive login on this host. Check the active account and plan privately.
 
 ```sh

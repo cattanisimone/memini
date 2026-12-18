@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from . import telemetry
+from .dreamer_documents import GUIDANCE as DOCUMENT_GUIDANCE
 from .dreamer_projects import PROJECT_GUIDANCE
 from .dreamer_subscriptions import (
     CLAUDE_BASE, SubscriptionQuotaExhausted, codex_exhausted, require_claude_subscription,
@@ -260,6 +261,8 @@ def call_subscription(payload: dict, *, provider: str, model: str) -> dict:
                "TMPDIR", "XDG_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR")
     env = {key: os.environ[key] for key in allowed if key in os.environ}
     instructions = INSTRUCTIONS + (PROJECT_GUIDANCE if "project_access" in payload else "")
+    if "document_access" in payload:
+        instructions += DOCUMENT_GUIDANCE
     if payload.get("mode") == "ideation":
         from .ideator import INSTRUCTIONS as instructions
     if payload.get("mode") == "classification-backfill":
