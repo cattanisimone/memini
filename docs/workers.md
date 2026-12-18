@@ -37,6 +37,8 @@ The [adapter](../src/secondbrain/dreamer_model.py) and [login checks](../src/sec
 
 ## 2. Run once
 
+The [Memini CLI](cli.md#run-workers-on-their-host) can run Dreamer and Indexer with the same private settings and supervisor locks. Use `memini dream --dry-run` with the worker settings to preview a pass.
+
 Complete [setup](setup.md) and provision one database first. From the checkout, activate the installed virtual environment. Pick **one** configuration. The following example uses the hybrid worker. For the Mac bootstrap replace the `JOBS` line with `JOBS="$PWD/deploy/local/.runtime/jobs.json"`.
 
 ```sh

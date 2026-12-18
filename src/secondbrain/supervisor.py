@@ -5,13 +5,13 @@ import argparse
 import fcntl
 import json
 import os
-from pathlib import Path
 import plistlib
 import re
 import stat
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 JOBS = ("dreamer", "indexer")
 PREFIX = "com.memini."
@@ -33,9 +33,11 @@ def private_settings(path: Path) -> dict[str, str]:
     return settings
 
 
-def run_job(job: str, config: Path, state: Path) -> int:
+def run_job(job: str, config: Path, state: Path, *, dry_run: bool = False) -> int:
+    if dry_run and job != "dreamer":
+        raise ValueError("Only Dreamer supports a dry run")
     state.mkdir(parents=True, mode=0o700, exist_ok=True)
-    env = os.environ.copy()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MEMINI_TOKEN")}
     env.update(private_settings(config))
     with (state / f"supervisor-{job}.lock").open("a") as lock:
         try:
@@ -45,7 +47,7 @@ def run_job(job: str, config: Path, state: Path) -> int:
             return 0
         # The child retains the advisory lock if the supervisor itself is interrupted.
         result = subprocess.run(
-            [sys.executable, "-m", f"secondbrain.{job}"], env=env,
+            [sys.executable, "-m", f"secondbrain.{job}"] + (["--dry-run"] if dry_run else []), env=env,
             stdin=subprocess.DEVNULL, pass_fds=(lock.fileno(),), check=False,
         )
         return result.returncode if result.returncode >= 0 else 128 - result.returncode

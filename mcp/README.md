@@ -30,6 +30,8 @@ Expose the gateway over HTTPS and configure the OAuth authorization server to is
 
 ## Check discovery
 
+From a [configured CLI profile](../docs/cli.md#connect-a-gateway), run `memini doctor` for discovery and authenticated listing. Add `--query "tidal buoy"` to test search separately.
+
 A connected client with a usable grant can see the seven enabled Ideas descriptors before consent. Calling them requires `brain:ideas`. Missing permission returns HTTP 403 with an `insufficient_scope` challenge in both `WWW-Authenticate` and the MCP result metadata. No proposal is returned or modified. A deployment without Ideas advertises none of these tools.
 
 Run this read-only check from the checkout against your own gateway. Replace the sample URL with the canonical HTTPS resource URL. Omit `BRAIN_EXPECT_IDEAS` when Ideas is optional. Set it to 1 to catch a missing deployment.
