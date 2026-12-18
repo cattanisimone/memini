@@ -2,6 +2,8 @@
 
 This optional example packages instructions and the Memini icon for a workspace that supports plugin uploads. It does not create an OAuth client, register a gateway, grant permissions or install anything. Start with a separate [MCP deployment](../../docs/deployment.md).
 
+Using Auth0? [Connect ChatGPT and verify a private read](../../docs/auth0.md) before packaging. To enable writes or review, [add the permission to the active connection](../../docs/auth0.md#add-a-permission-later).
+
 | Included instructions | What they use |
 | --- | --- |
 | [Memory](../../skills/brain-memory/SKILL.md) | Search, fetch a cited section, follow context and review changes with `brain:read`. |

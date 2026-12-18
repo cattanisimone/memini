@@ -10,6 +10,8 @@ Deno.serve(createHandler((key) => Deno.env.get(key)));
 
 ## Authentication
 
+For a Supabase deployment, follow [Auth0 with GitHub sign-in](../docs/auth0.md) from API creation through the first private read. For an existing connection, [diagnose a missing scope](../docs/auth0.md#troubleshooting).
+
 Expose the gateway over HTTPS and configure the OAuth authorization server to issue signed JWT access tokens with an expiration, issuer, audience, stable subject, and space-separated `scope` claim (or an `scp` array). Grant `brain:read` for wiki and optional project reads, `brain:capture` for Raw capture and `brain:ideas` for all proposal reads and decisions. Every reader can read every wiki context. The caller cannot choose its capture path. Modern MCP discovery and tool listings expose public descriptors. Each descriptor declares its OAuth scopes. A legacy `initialize` request without a token returns an HTTP 401 challenge pointing to the protected resource metadata. A well-formed tool call without a token returns HTTP 401 with the protected resource URL and the tool's required scope. The JSON-RPC result also carries the tool-level OAuth challenge used by ChatGPT. An unauthenticated, bodyless connection probe requests all enabled tool scopes. Invalid bearer tokens are rejected with HTTP 401. A connection probe or authenticated tool list needs at least one usable tool grant. A token carrying identity scopes alone receives HTTP 403 with an insufficient-scope challenge.
 
 | Environment variable | Purpose |

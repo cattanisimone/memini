@@ -48,9 +48,13 @@ Set the writer password interactively with `\password brain_indexer` in psql. Pu
 
 ## 2. Separate the three identities
 
+**Using Auth0?** Complete [steps 1–4 of the GitHub sign-in guide](auth0.md) once, then continue here with the four gateway settings. The login OAuth App and the repository GitHub App have different jobs.
+
+### Gateway credentials
+
 | Connection | Configuration and verification |
 | --- | --- |
-| Assistant → MCP | Register a client at an OAuth issuer such as Auth0. Use authorization code with PKCE S256, the exact callback URI shown by the client, restricted sign-in and a dedicated API audience. Use the complete public function URL as the audience where supported. Issue signed JWTs with issuer, audience, subject, expiration and scopes. Start with `brain:read`. |
+| Assistant → MCP | Use automatic registration or register the exact redirect URI shown by your client. Use authorization code with PKCE S256, restricted sign-in and a dedicated API audience. Use the complete public function URL as the audience where supported. Issue signed JWTs with issuer, audience, subject, expiration and scopes. Start with `brain:read`. |
 | MCP → PostgREST | Use a project publishable key as `BRAIN_POSTGREST_API_KEY` and an expiring JWT with role `brain_reader` as `BRAIN_POSTGREST_TOKEN`. Configure a [supported signing arrangement](https://supabase.com/docs/guides/auth/signing-keys) first. Use a trusted issuer or an operator-held active imported signing key. Keep private signing material out of Edge secrets. Schedule renewal before expiry. |
 | MCP → GitHub | Use the App installed on the selected private repositories. Configure its PEM value on the gateway. The worker uses a local PEM file path. Do not copy model sessions, database passwords or the GitHub App key into client settings. |
 
@@ -98,8 +102,12 @@ supabase functions deploy memini-mcp --project-ref "$PROJECT_REF" --workdir "$ST
 
 ## 5. Test the boundaries
 
+For Auth0, [check discovery and connect your first assistant](auth0.md#5-verify-the-gateway). After the first private read, check the remaining boundaries below.
+
+### Access checks
+
 - Check the function URL followed by `/.well-known/oauth-protected-resource`. Verify the resource and issuer. If the gateway returns 404, compare the function slug, public path and forwarded path.
-- Use an MCP client. An unauthenticated tool call and a token for the wrong audience must fail. A reader can fetch `wiki/index.md` and must be denied capture. Grant `brain:capture` to a test writer and run the [round trip](deployment.md#first-end-to-end-check).
+- Use an MCP client. An unauthenticated tool call and a token for the wrong audience must fail. A reader can fetch `wiki/index.md` and must be denied capture. To test writes, [grant `brain:capture` to a test writer](auth0.md#add-a-permission-later) and run the [round trip](deployment.md#first-end-to-end-check) in a disposable instance.
 - Confirm that anonymous and ordinary authenticated Data API clients cannot execute the reader RPCs and that the reader cannot read index tables. If fetch works but search fails, check writer publication, reader expiry, grants, schema cache and the current forget ledger.
 - Start without `BRAIN_EMBED_URL` or `BRAIN_ENABLE_EDGE_E5`. Search will report lexical mode. To enable hybrid search provide a reachable HTTPS `/embed` endpoint and `BRAIN_EMBED_TOKEN`. Match the Indexer's embedding profile and 384 dimensions. A hosted function cannot reach the Mac through its own loopback address. Protect the endpoint and verify the returned search mode.
 - Add [Ideas](ideas.md) only after the core flow works. Keep a last-known-good stage and a secure record of secret versions for rollback. Recheck access after every deployment.
