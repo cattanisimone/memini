@@ -57,7 +57,9 @@ class CaptureOutcomes(unittest.TestCase):
     def test_no_op_or_two_pages_count_each_fragment_once(self):
         def two(payload):
             key = payload["episodes"][0]["source"]["id"]
-            return {"actions": [write(key), write(key, "wiki/concepts/other.md", "other")]}
+            other = write(key, "wiki/concepts/other.md", "other")
+            other["title"] = "Replication schedule"
+            return {"actions": [write(key), other]}
         self.step(two)
         self.assertEqual(self.record()["handling"], "referenced")
         self.step()
