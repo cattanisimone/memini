@@ -197,7 +197,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 wiki_rows, editable, sources = context_pages(
                     pages, wiki_sha, wiki, state, rows, page_limit, body_limit, blocked=bool(entries),
                     requested_paths=[item["path"] for item in validation_feedback
-                                     if item["rule"] == "page_not_editable"],
+                                     if item["rule"] in ("page_not_editable", "title_collision")],
                     candidate_lookup=candidate_lookup,
                     covered={page for batch in batches for page in batch["pages"]})
                 sources.update((row["source"]["id"], row["source"]) for row in rows)

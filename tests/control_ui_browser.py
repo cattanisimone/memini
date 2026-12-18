@@ -889,6 +889,9 @@ def check_browser():
 
 
 def check_architecture_map(page, views):
+    page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
+    expect(page.locator(".arch-inspector")).to_contain_text("New title collisions")
+    page.get_by_role("button", name="Close details").click()
     direction = page.get_by_role("group", name="Reading direction")
     expect(views.locator("button")).to_have_text(["Memory", "Ideas", "Deployment"])
     expect(page.locator(".arch-filters, [data-flow]")).to_have_count(0)

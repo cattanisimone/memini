@@ -248,7 +248,7 @@ def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
 
 def normalized_words(text):
     # Ignore invisible formatting and normalize compatibility characters in
-    # retrieval only. Preserve original source text and canonical page titles.
+    # comparison only. Preserve original source text and canonical page titles.
     normalized = unicodedata.normalize("NFKC", text).casefold()
     normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
     return re.findall(r"\w+", normalized)
@@ -268,6 +268,11 @@ def review_pairs(pages, sweep):
         anchors = {t for t in tags.get("domain", []) if "/" in t}
         groups[path] = (meta.get("context", "general"), title, anchors, set(tags.get("project", [])))
     frequency = Counter(w for _, title, _, _ in groups.values() for w in set(title))
+    # Reordering and function words can hide equivalent titles. Require rare
+    # anchors without project context. This is a review hint only.
+    glue = {"the", "of", "a", "in", "di", "e", "il", "la", "del", "della", "da", "su", "per"}
+    signatures = {p: sorted(w for w in title if w not in glue)
+                  for p, (_, title, _, _) in groups.items()}
     pairs = {}
     for seed in sweep:
         if seed not in groups:
@@ -280,12 +285,22 @@ def review_pairs(pages, sweep):
             shared = terms.intersection(other)
             if title == other:
                 reason = "same title"
+            elif (len(signatures[seed]) >= 3 and shared and signatures[seed] == signatures[path]
+                  and (projects & memberships or (not projects and not memberships and len(shared) >= 2))):
+                reason = "check reordered title"
+            elif (projects & memberships and path.startswith("wiki/projects/")
+                  and PurePosixPath(path).stem in projects & memberships
+                  and page_id(path, pages[path][0]) not in page_relations(pages[seed][0])
+                  and page_id(seed, pages[seed][0]) not in page_relations(pages[path][0])):
+                reason = "check project link"
             elif (bool(projects) != bool(memberships) and shared and
                   (tags & domains or any(shared.intersection(p.split("-")) for p in projects | memberships))):
                 reason = "check project membership"
             else:
                 continue
-            priority = (int(title != other), -len(shared), seed, reason)
+            priority = ({"same title": 0, "check reordered title": 1,
+                         "check project membership": 2, "check project link": 3}[reason],
+                        -len(shared), seed, reason)
             if path not in pairs or priority < pairs[path]:
                 pairs[path] = priority
     return pairs
@@ -315,6 +330,9 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
     phrases = [" " + " ".join(episode) + " " for episode in episode_words]
     ids = {ref for row in evidence_rows for ref in row["source"]["evidence_ids"]}
     episodes = {key for key in ids if re.search(r"#[CM]\d{1,5}$", key)}
+    # A container ID from a multi-episode export is weak evidence. Keep
+    # individual captures and explicitly referenced episodes ahead of titles.
+    direct = {row["source"].get("evidence_id") for row in evidence_rows} - {None}
     pairs = review_pairs(pages, sweep)
 
     def rank(path):
@@ -328,9 +346,9 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
         # A likely canonical title is a retrieval candidate, never a merge
         # decision. Keep the existing rotation and evidence-origin priority.
         refs = references(meta)
-        return (-bool(refs & episodes), -bool(refs & ids), -int(exact),
+        return (-bool(refs & episodes), -bool(refs & direct), -int(exact),
                 path not in semantic_rank, semantic_rank.get(path, 0),
-                pairs.get(path, (2,))[:2],
+                -bool(refs & ids), pairs.get(path, (4,))[:2],
                 -len(title_terms & words), -len(terms & words), path)
 
     # After validation rejected an edit to an existing page outside the window,

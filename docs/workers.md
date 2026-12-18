@@ -114,3 +114,25 @@ Check `dreamer.log`, `indexer.log` and the corresponding `*.error.log` under the
 - **Other hosts?** Use a POSIX scheduler with the same user, absolute virtual-environment Python path, config and state. Validate login persistence, locking and permissions. Native Windows and system service installation are outside this runbook.
 
 The two timers do not start MCP, the encoder, UI, monitoring refresh, extractors or Ideator. See [Mac services](../deploy/local/README.md), [monitoring](monitoring.md) and [Ideas](ideas.md).
+
+## Reconciliation checks
+
+An exact episode or capture takes precedence. An explicit title and semantic
+candidates can outrank a shared export identifier. Idle review also compares
+reordered titles with a common project or multiple rare terms on untagged
+pages. It offers missing project links for review.
+A project tag alone never creates a link. The existing window, provider,
+retry limit, Git stores and worker permissions stay the same.
+
+For new or renamed pages, a normalized title collision in the same context and task
+category triggers validation feedback, including collisions within a proposal.
+The next attempt can inspect the existing page when it fits. Distinguish
+homonyms in the title. A page derived from a moved document may keep its
+title with an explicit citation to that document. New unresolved Markdown
+links inside the wiki are rejected after moves and redirects. A retirement must preserve the predecessor's source
+records in the same context. A rejected proposal can consume an existing
+retry. Exhaustion leaves the checkpoint unchanged.
+
+Run `python -m unittest discover -s tests -p test_dreamer_reconciliation.py`
+with the package installed. These scripted cases measure selection and
+publication safeguards. Evaluate factual equivalence and search separately.
