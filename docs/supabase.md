@@ -48,7 +48,7 @@ Set the writer password interactively with `\password brain_indexer` in psql. Pu
 
 ## 2. Separate the three identities
 
-**Using Auth0?** Complete [steps 1–4 of the GitHub sign-in guide](auth0.md) once, then continue here with the four gateway settings. The login OAuth App and the repository GitHub App have different jobs.
+For Auth0, follow [steps 1–4 of the GitHub sign-in guide](auth0.md), then continue below with the four gateway settings.
 
 ### Gateway credentials
 
@@ -102,7 +102,7 @@ supabase functions deploy memini-mcp --project-ref "$PROJECT_REF" --workdir "$ST
 
 ## 5. Test the boundaries
 
-For Auth0, [check discovery and connect your first assistant](auth0.md#5-verify-the-gateway). After the first private read, check the remaining boundaries below.
+For Auth0, [connect your assistant and read a private page](auth0.md#5-connect-your-assistant) before running the checks below.
 
 ### Access checks
 
