@@ -313,6 +313,8 @@ def check_phone(browser, route_request, record_page_error):
         settings.tap()
     visit("Architecture")
     page.locator('.phone-group [data-arg="dream"]').tap()
+    page.locator('.arch-peers[aria-label="Related operations"] [data-arg="docChecks"]').tap()
+    expect(page.locator(".arch-inspector")).to_contain_text("Optional · external MCP")
     expect(page.locator(".arch-inspector")).to_be_visible()
     fits(".arch-inspector")
     page.get_by_role("button", name="Close details").tap()
@@ -989,6 +991,20 @@ def check_architecture_map(page, views):
         expect(drawer.locator(f'.arch-peers [data-arg="{job}"]')).to_contain_text("Local supervisor")
     page.keyboard.press("Escape")
     expect(cli).to_be_focused()
+    for view in ("Deployment", "Memory"):
+        views.get_by_role("button", name=view, exact=True).click()
+        worker = page.locator('.arch-node[data-arg="dream"]')
+        worker.press("Enter")
+        drawer.get_by_role("region", name="Related operations").locator('[data-arg="docChecks"]').click()
+        expect(drawer.get_by_role("heading", name="Document checks", exact=True)).to_be_visible()
+        expect(drawer).to_contain_text("Mac worker discovers configured read-only tools")
+        expect(drawer).to_contain_text("An unavailable page leaves its status unknown")
+        peers = drawer.locator('.arch-peers [data-arg="dream"]')
+        expect(peers).to_have_count(2)
+        expect(peers.first).to_contain_text("Send approved lookup")
+        expect(peers.last).to_contain_text("Return untrusted excerpt")
+        page.keyboard.press("Escape")
+        expect(worker).to_be_focused()
     for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                         ("wiki", "groups directly cited passages"),

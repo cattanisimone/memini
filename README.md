@@ -67,6 +67,8 @@ The Ideator reads related pages. The Ideas API records reviews in a private Git 
 
 Start with the collectors. They write new evidence to **Raw**. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
 
+During ingestion, Dreamer can [check an existing Raw reference](docs/dreamer-sources.md) through a configured read-only MCP service. The Wiki keeps both the original account and a dated reference to the document.
+
 [![Memory view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
 
 Open **Architecture** in the control room. **Memory** traces evidence and search. Switch to [**Ideas**](docs/screenshots/architecture-ideas.png) to follow proposal generation and review. Shared components stay in place. **Deployment** groups services by host. Select Storage, API / MCP or Worker to highlight a type, or open a card to follow its connections. The screenshots use a sample installation with optional collectors and synthetic status data.

@@ -1,8 +1,10 @@
-"""Bound project lookups inside one Dreamer pass. Only citation metadata can be published."""
+"""Coordinate optional Git and document reads inside one Dreamer pass."""
 from __future__ import annotations
 
 import re
+from contextlib import ExitStack
 
+from .dreamer_documents import DocumentChecks, check_anchors
 from .dreamer_policy import digest
 
 
@@ -49,7 +51,7 @@ def project_source(reply):
 
 
 def expand_project_targets(entries):
-    """An exact project citation can suppress its file or unchanged blob across revisions."""
+    """Expand a citation to stable identities before the worker applies the forget ledger."""
     for entry in entries:
         previous = entry.get("evidence_ids", [])
         extra = set()
@@ -57,6 +59,9 @@ def expand_project_targets(entries):
             match = re.fullmatch(r"project-([0-9a-f]{32})-([0-9a-f]{40})-[0-9a-f]{20}", value)
             if match:
                 extra.update(("project-file-" + match[1], "project-blob-" + match[2]))
+            document = re.fullmatch(r"doc-([0-9a-f]{32})-[0-9a-f]{24}-src-[0-9a-f]{20}", value)
+            if document:
+                extra.add("document-" + document[1])
         if extra.difference(previous):
             entry["evidence_ids"] = sorted(set(previous) | extra)
 
@@ -108,34 +113,47 @@ def prevent_excerpt_copy(actions, excerpts):
             words = re.findall(r"\w+", normalized)
             if (any(line in normalized for line in lines)
                     or any(tuple(words[pos:pos + 12]) in passages for pos in range(len(words) - 11))):
-                raise ValueError("synthesize project evidence instead of copying source text")
+                raise ValueError("synthesize evidence instead of copying source text")
 
 
 def model_actions(model, payload, projects, sources, entries):
     """Negotiate optional lookups before accepting a single final edit proposal."""
-    if projects is None:
-        result = model(payload)
-        if result.get("project_lookups"):
-            raise ValueError("project lookup requires the read-only project reader")
-        return result, False
-
-    replies, excerpts = [], []
     forbidden = {identifier for entry in entries for identifier in entry["evidence_ids"]}
+    with ExitStack() as stack:
+        documents = DocumentChecks(payload, forbidden, stack)
+        return _propose(model, payload, projects, sources, forbidden, documents)
+
+
+def _propose(model, payload, projects, sources, forbidden, documents):
+    replies, excerpts = [], []
     for round_number in range(MAX_ROUNDS + 1):
-        access = {"remaining_rounds": MAX_ROUNDS - round_number,
-                  "remaining_requests": MAX_REQUESTS - len(replies), "results": replies}
-        result = model({**payload, "project_access": access})
+        remaining = {"remaining_rounds": MAX_ROUNDS - round_number,
+                     "remaining_requests": MAX_REQUESTS - len(replies) - len(documents.results)}
+        context = dict(payload)
+        if projects is not None:
+            context["project_access"] = {**remaining, "results": list(replies)}
+        if documents.options or documents.results:
+            context["document_access"] = {**remaining, **documents.access()}
+        result = model(context)
         if not isinstance(result, dict) or not isinstance(result.get("actions"), list):
             raise ValueError("invalid model response")
         requests = result.get("project_lookups", [])
-        if not isinstance(requests, list):
-            raise ValueError("project_lookups must be an array")
-        if not requests:
+        checks = result.get("document_lookups", [])
+        if not isinstance(requests, list) or not isinstance(checks, list):
+            raise ValueError("project_lookups and document_lookups must be arrays")
+        if requests and projects is None:
+            raise ValueError("project lookup requires the read-only project reader")
+        count = len(requests) + len(checks)
+        if not count:
             prevent_excerpt_copy(result["actions"], excerpts)
+            check_anchors(result["actions"], sources)
             return result, bool(replies)
-        if (result["actions"] or round_number == MAX_ROUNDS or len(requests) > 2
-                or len(replies) + len(requests) > MAX_REQUESTS):
-            raise ValueError("project lookup budget exceeded or actions mixed with lookups")
+        if (result["actions"] or round_number == MAX_ROUNDS or count > 2
+                or count > remaining["remaining_requests"]):
+            raise ValueError("shared lookup budget exceeded or actions mixed with lookups")
+        documents.validate(checks)
+        for request in checks:
+            documents.lookup(request, sources, excerpts)
         for request in requests:
             if not isinstance(request, dict) or request.get("tool") not in {
                     "project_list", "project_tree", "project_fetch", "project_history"}:

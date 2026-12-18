@@ -2323,6 +2323,7 @@ function archLayout(){
 // Direct relationships stay visible in the inspector even when the map bundles
 // multiple operations between the same two hosts into one arrow.
 const ARCH_LINKS = [
+  ['dream','docChecks','Send approved lookup'], ['docChecks','dream','Return untrusted excerpt'],
   ['ext','chatgpt','Drive Chrome'], ['ext','raw','Publish export'], ['mail','raw','Write selected facts'],
   ['imports','raw','Import'], ['observer','portfolio','Read inventory'], ['portfolio','raw','Write changes'],
   ['raw','dream','Read evidence'], ['projects','dream','Read references'], ['dream','wiki','Publish citations and capture outcomes'],
@@ -2343,6 +2344,7 @@ const ARCH_LINKS = [
   ['db','benchmark','Read snapshot'], ['benchmark','reports','Save scores'], ['reports','quality','Read scores']
 ];
 const archDetails = {
+  dream: ['docChecks'],
   db: ['rank','sampler','benchmark'],
   mcp: ['capture','rank'],
   ideator: ['pairs','draft','gates'],
@@ -2364,6 +2366,7 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
+  docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. A Raw reference can lead to a document or an approved public search. The external service receives the selected argument. The model receives a bounded excerpt. Wiki citations retain the Raw source and the observed URL. An unavailable page leaves its status unknown.'],
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
   pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
   draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it.'],
@@ -2650,7 +2653,7 @@ document.addEventListener('keydown',e=>{
 });
 
 // The same type is used by the diagram, mobile list, inspector and legend.
-const apiIds=new Set(['api','mcp','encoder','capture','bridge','management']);
+const apiIds=new Set(['docChecks','api','mcp','encoder','capture','bridge','management']);
 const workerIds=new Set(['dream','index','ext','mail','portfolio','imports','hooks','ideator','pairs','draft','gates','benchmark','sampler','rank']);
 function nodeKind(id){
  return ARCH_STORES.has(id)?'storage':apiIds.has(id)?'api':workerIds.has(id)?'worker':'plain';

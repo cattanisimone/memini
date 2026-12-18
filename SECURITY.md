@@ -5,6 +5,7 @@ Treat each installation as a single trust boundary. All readers with Wiki access
 - Keep Raw, Wiki and optional Ideas private. Store credentials outside the checkout. Use separate GitHub App installations with access limited to the required repositories.
 - Keep the control room on loopback. It has no general user login. The optional Ideas bridge has its own device checks. Do not expose the control room to the internet.
 - Authenticate MCP clients and verify scope grants in your own OAuth tenant. A capture permission allows writes. Review source permissions before attaching any project reader.
+- Give each [Dreamer document reader](docs/dreamer-sources.md) a scoped read-only identity. Allow only destinations and material approved for this Wiki and its model provider.
 - For the [CLI](docs/cli.md), verify the selected gateway and use a separate credential per profile. Keep tokens out of command arguments and send sensitive notes by file or stdin.
 - Start with invented notes. Check provider data handling before enabling model calls or transcript capture. Redaction can miss sensitive content.
 - A forget request controls what Memini presents. Git history, existing clones, provider logs and backups may retain older data.
