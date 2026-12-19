@@ -796,6 +796,12 @@ function phoneNodes(layout){
 const railCollapsed=()=>!phoneMedia.matches&&(railPreference??railMedia.matches);
 let N = [], E = [], byId = Object.create(null), lastAtlasTarget = null;
 let graph = null, health = null, runData = null;
+// Both read endpoints carry the same startup configuration. Keep it across failed refreshes.
+let monitoring = null, grafanaUrl = null;
+const monitoringViews = () => ['raw','cloud','costs','quality','health'].filter(
+  key => !['cloud','costs'].includes(key) || monitoring?.[key] === true
+);
+const runMonitor = () => monitoring?.costs ? runData?.monitor : null;
 const emptyClusters = { groups: [], byPath: new Map(), eligible: 0 };
 let clusters = {};
 const isClassificationMode = mode => mode === 'classification' || mode.startsWith('class:');
@@ -958,6 +964,10 @@ async function refresh() {
       }
       loading.delete(name);
       if (name === 'graph') setGraph(value);
+      if ((name === 'status' || name === 'runs') && value?.monitoring) {
+        monitoring = value.monitoring;
+        grafanaUrl = /^https:\/\//.test(value.grafanaUrl || '') ? value.grafanaUrl : null;
+      }
       if (name === 'status') health = value;
       if (name === 'runs') runData = value;
       route();
@@ -1022,7 +1032,7 @@ const ICON = {
   architecture:'<path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
   runs:'<rect x="2" y="3" width="20" height="17" rx="3"/><path d="M2 12h5l2.7-5.2L14 16l2.5-4H22"/>'
 };
-const VIEW_TITLE = { raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge Map', architecture: 'Architecture', runs: 'Monitoring' };
+const VIEW_TITLE = { monitoring:'Monitoring', raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge Map', architecture: 'Architecture', runs: 'Monitoring' };
 
 function sidebar() {
   const navItem = (v, extra = '') => `<a class="nav-i" title="${esc(VIEW_TITLE[v])}" href="#${v === 'runs' ? 'monitoring' : v}"${S.view === v ? ' aria-current="page"' : ''}><svg class="g" viewBox="0 0 24 24" style="width:16px;height:16px" aria-hidden="true">${ICON[v]}</svg><span class="rail-label" style="flex:1">${esc(VIEW_TITLE[v])}</span>${extra ? `<span class="rail-status">${extra}</span>` : ''}</a>`;
@@ -1040,7 +1050,7 @@ function sidebar() {
   <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">
     <div class="cap" style="padding:0 10px 6px">Workspace</div>
     ${navItem('graph')}${navItem('ideas')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
-    <div class="dm-subnav">${['raw','cloud','costs','quality','health'].map(k=>'<a class="nav-i" href="#monitoring/'+k+'" title="'+VIEW_TITLE[k]+'" aria-label="'+VIEW_TITLE[k]+'" '+(S.view===k?'aria-current="page"':'')+'><span>'+VIEW_TITLE[k]+'</span></a>').join('')}</div>
+    <div class="dm-subnav">${monitoringViews().map(k=>'<a class="nav-i" href="#monitoring/'+k+'" title="'+VIEW_TITLE[k]+'" aria-label="'+VIEW_TITLE[k]+'" '+(S.view===k?'aria-current="page"':'')+'><span>'+VIEW_TITLE[k]+'</span></a>').join('')}</div>
   </nav>
   <div class="rail-footer" style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:12px 6px 0;border-top:1px solid var(--line)">
     <div class="mono rail-note" style="display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);white-space:nowrap"><i class="st st-off"></i>Private control room</div>
@@ -1059,8 +1069,10 @@ function topbar() {
     return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b>'+VIEW_TITLE[S.view]+'</b></span><span>'+(at?source+' snapshot · '+dTime(at)+' Rome':'Waiting for '+source+' snapshot')+'</span></header>';
   }
   if(S.view==='costs'||S.view==='health'){
-    const m=runData?.monitor;
-    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b style="color:var(--ink)">'+VIEW_TITLE[S.view]+'</b></span><span>'+(m?'Grafana snapshot · '+dTime(m.at)+' Rome':'Waiting for Grafana')+'</span></header>';
+    const m=runMonitor();
+    const stamp = !monitoring?.costs ? observed() : m ? 'Grafana snapshot · '+dTime(m.at)+' Rome'
+      : failures.has('runs') ? 'Run history unavailable' : 'Waiting for Grafana';
+    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b style="color:var(--ink)">'+VIEW_TITLE[S.view]+'</b></span><span>'+stamp+'</span></header>';
   }
   const behind = health?.revisions.index && health.revisions.wiki && health.revisions.index !== health.revisions.wiki;
   const index = `<a href="#architecture" class="chip" style="text-decoration:none">${health?.indexEvidence === 'worker_log' ? 'indexer log' : behind ? 'stale index' : 'index'} <b>${P()}</b></a>`;
@@ -1326,7 +1338,10 @@ function nodeInspector(S0) {
 
 /* ------------------------------------------------------------------ system status */
 
-function dreamerCosts(executions, grafana) {
+function grafanaLink(css, arrow) {
+  return grafanaUrl ? `<a class="${css}" href="${esc(grafanaUrl)}" target="_blank" rel="noopener noreferrer">Open Grafana ${arrow}</a>` : '';
+}
+function dreamerCosts(executions) {
   const receipts = executions.filter(run => run.job === 'Dreamer');
   const calls = receipts.flatMap(run => run.calls || []);
   const formatSeconds = seconds => `${seconds.toLocaleString(undefined, { maximumFractionDigits: 1 })} s`;
@@ -1342,7 +1357,7 @@ function dreamerCosts(executions, grafana) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(call);
   }
-  const link = `<a class="arrow-link" href="${esc(grafana)}" target="_blank" rel="noopener noreferrer">Open Grafana ${ARROW}</a>`;
+  const link = grafanaLink('arrow-link', ARROW);
   const metric = (name, value, detail) => `<div style="border:1px solid var(--line);border-radius:0;padding:10px 12px"><dt class="cap">${name}</dt><dd style="margin:5px 0;font-size:19px;font-weight:600">${esc(value)}</dd><dd style="margin:0;font-size:11.5px;color:var(--muted)">${esc(detail)}</dd></div>`;
   const period = receipts.length
     ? `${receipts.length} finished Dreamer ${receipts.length === 1 ? 'receipt' : 'receipts'} · UTC start times ${receipts.at(-1).time} to ${receipts[0].time}${runData?.state === 'Partial' ? ' · Some receipts could not be read' : ''}`
@@ -1378,7 +1393,7 @@ const dDate=(day,opt={day:'numeric',month:'short'})=>new Date(day+'T12:00Z').toL
 const dTime=secs=>new Date(secs*1000).toLocaleString('en-GB',{timeZone:'Europe/Rome',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dDuration=n=>!Number.isFinite(n)?'—':n>=3600?`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`:n>=60?`${Math.floor(n/60)}m ${Math.floor(n%60)}s`:n.toFixed(1)+'s';
 const dFailed=rs=>rs.filter(r=>r.state==='error');
-const dRows=()=>runData?.monitor?.runs||[];
+const dRows=()=>runMonitor()?.runs||[];
 const dBadge=(label,tone)=>`<span class="dm-badge ${tone}">${esc(label)}</span>`;
 const dState=r=>r?dBadge(r.state==='ok'?'Success':r.state==='setup-required'?'Setup needed':'Failed',r.state==='ok'?'pass':r.state==='setup-required'?'setup':'fail'):'—';
 function dWindow(n,now){
@@ -1395,12 +1410,12 @@ function dTable(headers,body){
   return `<div class="dm-scroll"><table><thead><tr>${headers.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function dTitle(title,description,controls){
-  const m=runData?.monitor;
+  const m=runMonitor();
   const stale=m&&Date.now()/1000-m.at>900;
   const notes=m?[stale?'Stale snapshot':'',m.read!=='OK'?'Grafana read unavailable':'',m.export!=='OK'?'Export unavailable':'',m.limited?'Partial Grafana results':'',m.skipped?m.skipped+' unreadable receipts':'',m.pending?m.pending+' pending uploads':'',m.local?m.local+' local-only runs':''].filter(Boolean):[];
   return `<div class="dm-heading"><div><h1>${title}</h1><p>${esc(description)} · Europe/Rome</p></div><div class="dm-actions">${controls}<button class="btn hov" ${act('refresh')}>Refresh</button></div></div>
     ${notes.length?`<p class="dm-warning" role="status">${esc(notes.join(' · '))}</p>`:''}
-    ${!m?'<p role="status" class="dm-warning">No Grafana snapshot available. Check the worker or open Dreamer history.</p>':''}`;
+    ${monitoring?.costs&&!m?`<p role="status" class="dm-warning">${failures.has('runs')?'Run history unavailable. Try refreshing.':'Waiting for a Grafana snapshot.'}</p>`:''}`;
 }
 function dTotals(rs){
   let usd=0,priced=0,n=0,bad=0,tokens=0,calls=0;
@@ -1446,13 +1461,16 @@ function dFresh(){
    delayed=!!schedule&&through<dWindow(2,+now/1000)[rome>=schedule?1:0];
  }
  const last=job=>dRows().filter(r=>r.job===job&&r.state==='ok').sort((a,b)=>b.end-a.end)[0];
+ const history=!!runMonitor();
  const cards=[['ChatGPT export',through?'Through '+dDate(through):'Unverified',through?'Window end · '+dTime(Date.parse(f.windowEnd)/1000)+' · best effort':'No current Raw checkpoint',delayed?'Delayed':through?'Recorded':'Unknown'],
- ['Dreamer',last('Dreamer')?dTime(last('Dreamer').end):'—','Last successful run',signal('checkpoint')?.state||'Unverified'],
- ['Search index',last('Indexer')?dTime(last('Indexer').end):'—','Last successful run · '+(health?.indexEvidence==='worker_log'?'worker log':'database check'),signal('index')?.state||'Unverified']];
+  history?['Dreamer',last('Dreamer')?dTime(last('Dreamer').end):'—','Last successful run',signal('checkpoint')?.state||'Unverified']:
+   ['Dreamer',health?.revisions?.checkpoint?.slice(0,7)||'—','Raw checkpoint',signal('checkpoint')?.state||'Unverified'],
+  history?['Search index',last('Indexer')?dTime(last('Indexer').end):'—','Last successful run · '+(health?.indexEvidence==='worker_log'?'worker log':'database check'),signal('index')?.state||'Unverified']:
+   ['Search index',health?.revisions?.index?.slice(0,7)||'—','Indexed Wiki revision',signal('index')?.state||'Unverified']];
  const warning=delayed?'ChatGPT export has not reached the expected window. Check the source before relying on the latest Wiki.':signal('extractor')?.tone==='fail'?'The last ChatGPT extraction failed. Verify the export window before relying on a later Dreamer run.':'';
  return {warning,html:`<section class="dm-panel dm-fresh"><h2>Data freshness</h2>${warning?`<p class="dm-warning">${warning}</p>`:''}
  <div>${cards.map(([name,value,detail,state],i)=>`<article><div class="dm-row"><b>${name}</b><small class="${i===0?(delayed?'setup':through?'pass':''):({ok:'pass',warn:'setup',fail:'fail'}[signal(i===1?'checkpoint':'index')?.tone]||'')}">${esc(state)}</small></div><strong>${esc(value)}</strong><small>${esc(detail)}</small></article>`).join('')}</div>
- <p>Run times indicate execution success. Revision checks show whether published data has caught up.</p></section>`};
+ <p>${history?'Run times indicate execution success. ':''}Revision checks show whether published data has caught up.</p></section>`};
 }
 function dRunStrip(job,days){
  const rs=dRows().filter(r=>r.job===job).sort((a,b)=>b.end-a.end);
@@ -1632,6 +1650,7 @@ function cloudComponent(id,drawer=false){
    <small>${esc(explain)}</small><small class="${(showDB&&db?.stale)||(showLogs&&logs?.stale)?'dm-warning':''}">${observations.join(' · ')} · Rome</small></section>`;
 }
 function cloudDetail(id){
+ if(!monitoring?.cloud)return '';
  if(id.startsWith('signal:quota-'))return '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/cloud">Open Cloud →</a></div>';
  return cloudComponent(id==='signal:search'?'db':id.replace(/^signal:/,''),true);
 }
@@ -1728,6 +1747,7 @@ function qualityView(){
 
 
 function cloudView(){
+ if(failures.has('status'))return empty('Cloud','Supabase usage unavailable. Try refreshing.');
  return `<div class="dm"><div class="dm-heading"><div><h1>Cloud</h1><p>Project usage · Sampled every six hours · Europe/Rome</p></div>
    <button class="btn hov" ${act('refresh')}>Refresh</button></div>
    ${quotaPanel()}${cloudStorage()}${cloudHistory()}
@@ -1735,7 +1755,9 @@ function cloudView(){
 }
 
 function costView(){
-  const m=runData?.monitor,now=m?.at||Date.now()/1000,today=dDay(now),month=today.slice(0,7);
+  const m=runMonitor();
+  if(!m)return `<div class="dm">${dTitle('Costs','API-equivalent estimates in USD','')}${dmLinks()}</div>`;
+  const now=m.at,today=dDay(now),month=today.slice(0,7);
   const data=dRows().map(r=>({...r,date:dDay(r.end)})).concat(m?.daily||[]);
   const names=[...new Set(['Dreamer','Dreamer dry run','ChatGPT','External profile','Indexer','Mail','Portfolio',...data.map(r=>r.job)])];
   const rows=data.filter(r=>!dash.job||dash.job===r.job);
@@ -1769,13 +1791,13 @@ function costView(){
 }
 
 function dmLinks(){
- const url=/^https:\/\//.test(health?.grafanaUrl||'')?health.grafanaUrl:'https://grafana.com/';
- return `<div class="dm-actions"><a class="dm-link" href="#runs">Dreamer history →</a><a class="dm-link" href="${esc(url)}" target="_blank" rel="noopener">Open Grafana ↗</a></div>`;
+ return `<div class="dm-actions"><a class="dm-link" href="#runs">Dreamer history →</a>${grafanaLink('dm-link','↗')}</div>`;
 }
 function dChecks(){
- const m=runData?.monitor;
- const list=(health?.signals||[]).filter(s=>s.tone!=='off'&&!(s.key?.startsWith('quota-')&&s.tone==='ok')).map(s=>({...s}));
+ const m=runMonitor();
+ const list=(health?.signals||[]).filter(s=>s.tone!=='off'&&(!s.key?.startsWith('quota-')||(monitoring?.cloud&&s.tone!=='ok')));
  if(!health)list.push({label:'Control room',state:'Unavailable',tone:'warn',detail:'Service checks could not be loaded.'});
+ if(!monitoring?.costs)return list;
  const broken=!m||m.read!=='OK'||m.export!=='OK'||Date.now()/1000-m.at>900||m.pending||m.skipped||m.limited;
  list.push({label:'Grafana',tone:broken?'warn':'ok',state:broken?'Check snapshot':'Connected',detail:m?`${m.remote} remote · ${m.local} local only · ${m.pending||0} pending · updated ${dTime(m.at)}`:'Waiting for the first snapshot.'});
  for(const name of ['Mail','Portfolio','Indexer','Ideator']){
@@ -1793,7 +1815,7 @@ function dChecks(){
  return list;
 }
 function healthView(){
- const now=runData?.monitor?.at||Date.now()/1000,days=dWindow(dash.healthDays,now),all=dRows().filter(r=>!dash.healthJob||r.job===dash.healthJob),a=all.filter(r=>dDay(r.end)>=days[0]);
+ const now=runMonitor()?.at||Date.now()/1000,days=dWindow(dash.healthDays,now),all=dRows().filter(r=>!dash.healthJob||r.job===dash.healthJob),a=all.filter(r=>dDay(r.end)>=days[0]);
  const failed=dFailed(a),done=a.filter(r=>r.state!=='setup-required'),successful=done.length-failed.length;
  const checks=dChecks(),issues=checks.filter(s=>s.tone!=='ok'),setup=issues.filter(x=>x.tone==='setup'),open=issues.filter(x=>x.tone!=='setup'),ok=checks.filter(s=>s.tone==='ok');
  const jobs=dash.healthJob?[dash.healthJob]:[...new Set(['Dreamer','Dreamer dry run','ChatGPT','External profile','Indexer','Mail','Portfolio',...all.map(r=>r.job)])];
@@ -1808,6 +1830,8 @@ function healthView(){
    ${alerts}
    ${unknown.length?`<details><summary>Unobserved · ${esc(unknown.map(s=>s.label).join(', '))}</summary>${unknown.map(s=>`<p>${esc(s.label)} · ${esc(s.detail||s.state)}</p>`).join('')}</details>`:''}
  </section>`;
+ const healthy=`<section class="dm-panel"><h2>Healthy checks</h2><div class="dm-list">${ok.map(x=>`<div class="dm-row" title="${esc(x.detail)}"><span>${esc(x.label)}</span>${dBadge(x.state,'pass')}</div>`).join('')||'<p>No successful checks available.</p>'}</div></section>`;
+ if(!runMonitor())return `<div class="dm">${dTitle('Health','Latest checks','')}${status}${fresh.html}${healthy}${dmLinks()}</div>`;
  const series=jobs.map(j=>{
     const rs=a.filter(r=>r.job===j),completed=rs.filter(r=>r.state!=='setup-required');
     const bad=dFailed(rs).length,latest=all.filter(r=>r.job===j).sort((a,b)=>b.end-a.end)[0];
@@ -1831,14 +1855,14 @@ function healthView(){
       const label=j+' · '+dDate(d)+' · '+(n?(n-e-blocked)+' passed · '+e+' failed · '+blocked+' setup':'No runs');
       return `<button ${act('dmHistory','cell|'+j+'|'+d)} ${n?'':'disabled'} class="dm-cell ${tone}" aria-label="${esc(label)}">${!n?'–':e===n?'×':e?'!':blocked?'·':'✓'}</button>`;
     }).join('')}</div><span class="dm-rate ${bad===count&&bad?'danger':bad?'setup':''}" title="${bad} failures in ${count} completed runs">${rate==null?'—':dPct(rate)}</span>
-    <span class="dm-last" title="${latest?dTime(latest.end):'No runs'}">${j==='Mail'&&runData?.monitor?.googleAuthorized===false?dBadge('Setup needed','setup'):latest?.state==='ok'&&bad?dBadge('Recovered','pass'):dState(latest)}</span></div>`).join('')}
+    <span class="dm-last" title="${latest?dTime(latest.end):'No runs'}">${j==='Mail'&&runMonitor()?.googleAuthorized===false?dBadge('Setup needed','setup'):latest?.state==='ok'&&bad?dBadge('Recovered','pass'):dState(latest)}</span></div>`).join('')}
   <div class="dm-key"><i class="pass">✓ Passed</i><i class="setup">! Mixed</i><i class="danger">× Failed</i><i class="setup">· Setup</i><i>– No runs</i></div>
   <p class="dm-readout">${caption}</p></section>`;
  return `<div class="dm">${dTitle('Health','Latest checks · period applies to runs only',dSelect('dmHealthJob','Health component',dash.healthJob,[['','All components'],...[...new Set([...Object.values(componentJobs),...dRows().map(r=>r.job),dash.healthJob].filter(Boolean))].map(j=>[j,j])])+dSelect('dmHealthDays','Health period',dash.healthDays,[[1,'Today'],[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days']]))}
  ${status}${fresh.html}${stats}${dash.healthJob&&days.length<=7?dRunStrip(dash.healthJob,days):''}${heat}
  <div class="dm-pair half"><section class="dm-panel"><div class="dm-row"><h2>Recent failures</h2><button class="dm-link" ${act('dmHistory','failed|')}>See all ${failed.length} →</button></div>
  <div class="dm-list">${failed.slice(0,5).map(r=>`<button class="dm-row" ${act('dmHistory','run|'+r.id)}><b>${esc(r.job)}</b><small>${dTime(r.end)}</small>${all.some(x=>x.job===r.job&&x.end>r.end&&x.state==='ok')?dBadge('Later run passed','pass'):dBadge('Inspect','fail')}</button>`).join('')||'<p>No failed runs in this period.</p>'}</div></section>
- <section class="dm-panel"><h2>Healthy checks</h2><div class="dm-list">${ok.map(x=>`<div class="dm-row" title="${esc(x.detail)}"><span>${esc(x.label)}</span>${dBadge(x.state,'pass')}</div>`).join('')||'<p>No successful checks available.</p>'}</div></section></div>${dmLinks()}</div>`;
+ ${healthy}</div>${dmLinks()}</div>`;
 }
 
 // Thin only axis labels, preserving each interval and its inspection target.
@@ -1868,7 +1892,7 @@ function bindSeries(){
  }
 }
 function dmHistory(arg){
- const [kind,value,date]=arg.split('|'),cost=S.view==='costs',now=runData?.monitor?.at||Date.now()/1000;
+ const [kind,value,date]=arg.split('|'),cost=S.view==='costs',now=runMonitor()?.at||Date.now()/1000;
  const start=dWindow(cost?dash.days:dash.healthDays,now)[0],month=dash.month||dDay(now).slice(0,7);
  const selected=dRows().filter(r=>{
    const d=dDay(r.end);
@@ -1894,9 +1918,8 @@ function dmHistory(arg){
 }
 function runsView() {
   const RUNS = runs();
-  const grafana = /^https:\/\//.test(health?.grafanaUrl || '') ? health.grafanaUrl : 'https://grafana.com/';
   const heading = `<div class="title-row"><div><h1>Monitoring</h1><p>Worker ${esc(runData?.worker || 'Unobserved')} · receipts appear when the run finishes</p></div><button class="hov btn" type="button" ${act('refresh')}>Refresh</button></div>`;
-  const summary = dreamerCosts(RUNS, grafana);
+  const summary = dreamerCosts(RUNS);
   const r = RUNS[S.run] || RUNS[0];
   if (!r) return `${heading}${summary}<p role="status">${esc(runState())}</p>`;
   const spanIdx = S.span < r.spans.length ? S.span : 0;
@@ -2445,7 +2468,7 @@ const archDot = tone => '<i class="arch-dot ' + archTone(tone) + '" aria-hidden=
 function archNodeSignals(id) {
   if (id==='mail' || id==='portfolio') {
     const job=ARCH_NODES[id][0];
-    const r=runData?.monitor?.runs?.find(row=>row.job===job);
+    const r=dRows().find(row=>row.job===job);
     if (!r) return [];
     const stale=Date.now()/1000-r.end>93600;
     const [state,tone]=r.state==='error'?['Last run failed','fail']:r.state==='setup-required'?['Setup required','warn']:stale?['Overdue','warn']:['Published','ok'];
@@ -2767,8 +2790,8 @@ function archHistory(id){
 
 function dComponent(id){
  const job=componentJobs[id];
- if(!job)return '';
- const m=runData?.monitor;
+ if(!job||!monitoring?.costs)return '';
+ const m=runMonitor();
  if(!m)return '<p>No run snapshot available.</p>';
  const now=m.at,days=dWindow(7,now),prev=dWindow(14,now).slice(0,7);
  const rows=dRows().filter(r=>r.job===job).sort((a,b)=>b.end-a.end).map(r=>({...r,date:dDay(r.end)}));
@@ -2810,7 +2833,7 @@ function archInspector() {
     '<div class="dm dm-mini"><a class="dm-link" href="#ideas">Open Ideas →</a></div>':'';
   const usage=cloudDetail(id==='rank'?'db':id);
   const counters=health?.supabase?.metrics||[];
-  const cloud=['management','sampler','usage','cloud'].includes(id)?
+  const cloud=monitoring?.cloud&&['management','sampler','usage','cloud'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/cloud">Open Cloud →</a><small>'+
     (counters.length?'Latest sample · '+dTime(Math.max(...counters.map(m=>m.at)))+' Rome':'No capacity sample')+'</small></div>':'';
   const otherViews=Object.entries(ARCH_LAYOUTS).filter(([k,view])=>k!==S.archLayout&&Object.hasOwn(view.lr.positions,id));
@@ -2871,7 +2894,10 @@ function architectureView() {
 
 /* ------------------------------------------------------------------ render, routing, events */
 const app = document.getElementById('app');
-const VIEWS = { raw:rawView, ideas:ideasView, costs:costView, health:healthView, cloud:cloudView, quality:qualityView, graph: graphView, runs: runsView, architecture: architectureView };
+const VIEWS = {
+  monitoring: () => empty('Monitoring', loading.has('status') || loading.has('runs')
+    ? 'Loading monitoring settings…' : 'Monitoring settings unavailable. Try refreshing.'),
+  raw:rawView, ideas:ideasView, costs:costView, health:healthView, cloud:cloudView, quality:qualityView, graph: graphView, runs: runsView, architecture: architectureView };
 // Keep only complete entries in the collapsed key, including for keyboard users.
 let legendResize;
 function fitLegend(){
@@ -2952,7 +2978,13 @@ function route() {
   }
   else if(v==='ideas'){S.view='ideas';if(prev!=='ideas')loadIdeas()}
   else if (v === 'monitoring') {
-    S.view = !id||id==='raw'?'raw':id==='health'?'health':id==='cloud'?'cloud':id==='quality'?'quality':'costs';
+    // Keep a bookmarked route intact until configuration is known.
+    if (!monitoring && ['cloud','costs'].includes(id)) {
+      S.view = 'monitoring';
+    } else {
+      S.view = monitoringViews().includes(id) ? id : 'raw';
+      if (id && S.view !== id) history.replaceState(null, '', '#monitoring/raw');
+    }
     let job='';
     try{job=decodeURIComponent(pageId||'')}catch{}
     if(S.view==='health'){dash.healthJob=job;if(job)dash.healthDays=7}

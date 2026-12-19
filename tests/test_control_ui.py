@@ -301,6 +301,60 @@ def test_observe_supervisor_tracks_current_worker_without_creating_a_lock(tmp_pa
     assert worker_state(path) == "Idle"
 
 
+@pytest.mark.parametrize("costs,cloud", [(False, False), (True, False), (False, True), (True, True)])
+def test_monitoring_follows_settings_across_snapshot_failures(tmp_path, monkeypatch, costs, cloud):
+    from secondbrain.control_ui import Reader
+
+    settings = {"BRAIN_UI_BACKLOG_FILE": str(tmp_path / "backlog.json"),
+                "BRAIN_STATE_DIR": str(tmp_path), "BRAIN_OTEL_ENABLED": "1",
+                "BRAIN_UI_GRAFANA_URL": "https://grafana.example.test/d/overview",
+                "BRAIN_UI_RUN_MONITOR_ENABLED": str(int(costs)),
+                "BRAIN_UI_SUPABASE_USAGE_ENABLED": str(int(cloud))}
+    reader = Reader(settings)
+    monkeypatch.setattr(reader, "probe", lambda name: None)
+    expected = {"costs": costs, "cloud": cloud}
+    monitor = tmp_path / "monitoring.json"
+    usage = tmp_path / "supabase-usage.json"
+    for content in [None, "{", "{}", json.dumps({"at": 1, "read": "Timeout", "runs": []})]:
+        if content is not None:
+            monitor.write_text(content)
+            usage.write_text("{")
+        runs, status = reader.runs(), reader.status()
+        assert runs["monitoring"] == status["monitoring"] == expected
+        assert ("monitor" in runs) == (costs and content is not None and "Timeout" in content)
+        assert any(s["key"].startswith("quota-") for s in status["signals"]) == (cloud and content is not None)
+        assert runs["grafanaUrl"] == status["grafanaUrl"] == settings["BRAIN_UI_GRAFANA_URL"]
+    monitor.unlink()
+    assert Reader(settings).runs()["monitoring"] == expected
+
+
+def test_standard_run_monitor_configuration_is_scoped_to_its_instance(tmp_path, monkeypatch):
+    from secondbrain import control_ui
+
+    monkeypatch.setattr(control_ui, "DEFAULT_STATE", tmp_path)
+    monkeypatch.setattr(control_ui, "DEFAULT_CONFIG", tmp_path / "control-ui.json")
+    config = tmp_path / "grafana-read.env"
+    config.touch()
+    settings = {"BRAIN_UI_BACKLOG_FILE": str(tmp_path / "control-ui" / "backlog.json")}
+    reader = control_ui.Reader(settings)
+    assert reader.monitoring["costs"]
+    assert not control_ui.Reader({"BRAIN_UI_BACKLOG_FILE": str(tmp_path / "other.json")}).monitoring["costs"]
+    assert not control_ui.Reader({**settings, "BRAIN_UI_RUN_MONITOR_ENABLED": "0"}).monitoring["costs"]
+    config.unlink()
+    assert reader.runs()["monitoring"]["costs"]
+
+
+def test_monitoring_defaults_do_not_infer_history_from_export_or_dashboard(tmp_path):
+    from secondbrain.control_ui import Reader
+
+    settings = {"BRAIN_UI_BACKLOG_FILE": str(tmp_path / "backlog.json"), "BRAIN_OTEL_ENABLED": "1",
+                "BRAIN_UI_GRAFANA_URL": "https://grafana.example.test/d/overview?private=yes"}
+    (tmp_path / "monitoring.json").write_text('{"at": 1, "runs": []}')
+    result = Reader(settings).runs()
+    assert result["monitoring"] == {"costs": False, "cloud": False}
+    assert result["grafanaUrl"] is None and "monitor" not in result
+
+
 def test_health_accepts_only_expected_ip_and_configured_dns_name():
     name = "mac.example.ts.net"
     with Server("127.0.0.1", 0, None, dns_name=name) as server:

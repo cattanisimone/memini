@@ -36,7 +36,7 @@ The same set of pages can be explored as a graph. Follow links across projects o
 <details>
 <summary><strong>See how worker costs change over time</strong></summary>
 
-The control room groups runs by component. These illustrative estimates use generated records and do not represent a bill or a pricing forecast.
+The control room groups runs by component when you [enable run history](docs/monitoring.md#choose-monitoring-sources). Local Health checks and Dreamer receipts remain available without Grafana. These illustrative estimates use generated records and do not represent a bill or a pricing forecast.
 
 ![Cost breakdown and changes by component using synthetic run data](docs/screenshots/costs.png)
 </details>
