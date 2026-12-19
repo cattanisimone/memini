@@ -504,6 +504,12 @@ def check_browser():
         drawer.get_by_role("button", name="Close inspector").click()
         expect(drawer).to_have_count(0)
 
+        assert page.evaluate("""() => {
+            const nodes=[{title:"Aurora update",path:"wiki/a.md"},
+              {title:"Alix Marie Nève",type:"person",aliases:["Lex"],path:"wiki/people/alix.md"},
+              {title:"Coast",type:"project",aliases:["Aurora"],path:"wiki/projects/coast.md"}];
+            return ["Alix Neve","Lex","Aurora","wiki/people/"].map(q=>pageMatches(nodes,q)[0].title);
+        }""") == ["Alix Marie Nève", "Alix Marie Nève", "Coast", "Alix Marie Nève"]
         search.fill("synthetic.json")
         expect(page.locator("#matches")).to_have_text("No page or path matches.")
         search.fill("Synthetic dependency")
@@ -973,6 +979,7 @@ def check_monitoring_configuration(context, record_page_error):
 
 def check_architecture_map(page, views):
     page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
+    expect(page.locator(".arch-inspector")).to_contain_text("People and project backfill")
     expect(page.locator(".arch-inspector")).to_contain_text("New title collisions")
     expect(page.locator(".arch-inspector")).to_contain_text("index highlights project overviews")
     page.get_by_role("button", name="Close details").click()

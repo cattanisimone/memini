@@ -155,6 +155,8 @@ Memini is a personal project shared for technical review. See the [development n
 
 ## Design influences
 
+[People and project review](docs/people-and-projects.md) adapts selective contact creation from [Attio](https://attio.com/help/reference/email-calendar/email-and-calendar-syncing), conservative identity resolution from [Zep](https://help.getzep.com/v4/how-graph-creation-works), connected memory pages from [Jurnie](https://jurnie.ai/help/memory-pages) and dated project updates from [Linear](https://linear.app/docs/initiative-and-project-updates). Dreamer uses cited Markdown, independent episodes and same-context links. These are design references with no shared code or runtime dependency.
+
 The control room pairs the monochrome Territori symbol with the [Fraunces Bold](https://github.com/undercasetype/Fraunces) wordmark. The navigation stays fixed across views. Color distinguishes data and status while the Knowledge Map uses a plain background.
 
 The Territori mark turns the neighboring regions of the Knowledge Map into a letter M. [Koto’s AWS identity](https://koto.com/projects/aws) inspired the use of one recurring visual unit. Memini uses its own cartographic shapes and artwork.

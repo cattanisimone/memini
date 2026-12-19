@@ -151,3 +151,7 @@ The task index stays separate. This uses the current Wiki tree and adds no
 model calls, services, permissions or scheduled jobs. On moves, an existing
 broken link in preserved text no longer blocks publication. New broken
 destinations still fail validation.
+
+## People and projects
+
+Dreamer skills 8 and 9 maintain cited person profiles and project overviews during intake and rotation. Use one canonical person page in `wiki/people/` when independent episodes establish a role, or when the owner explicitly introduces a durable personal connection. Keep a project overview separate from dated milestones. Link related people, concepts and projects within their own context. See [eligibility, privacy, quota, backfill and workbenches](people-and-projects.md).

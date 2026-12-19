@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from . import telemetry
+from .dreamer_entities import AUDIT, GUIDANCE
 from .dreamer_documents import GUIDANCE as DOCUMENT_GUIDANCE
 from .dreamer_projects import PROJECT_GUIDANCE
 from .dreamer_subscriptions import (
@@ -28,7 +29,7 @@ conversation was spoken unless its evidence establishes that. Output exactly one
 You have no tools, shell or filesystem work to perform. A separate program validates
 and publishes your result. Return {"actions":[]} when no change is warranted.
 
-Apply these seven skills together.
+Apply these nine skills together.
 1. Derivation: capture who said what and distinguish explicit facts from deductions.
 Never count copies of one episode as independent support. Repeated fingerprints or origin_ids identify one source. Use dates if available.
 2. Synthesis: connect related material across topics. Hypotheses must state their
@@ -143,6 +144,7 @@ semantic duplicates, accidental spelling variants and contradictory or
 unsupported claims, and use existing merge/retire/redirect operations only when
 identity is supported. Do not discard distinct entities or genuine knowledge.
 Never alter the raw evidence.
+""" + GUIDANCE + """
 
 A create/update/move action has these keys:
 {"op":"write","path":"wiki/concepts/example.md","from":"existing/path/on/move.md",
@@ -285,6 +287,11 @@ actually concerns a specific project. Keep tags concise and consistent.
 Use {} only when no meaningful classification is supportable. Never invent
 facts or sensitive personal inferences. The publisher validates all results.
 """
+    if payload.get("mode") == "entity-audit":
+        instructions = AUDIT
+    if payload.get("mode") == "entity-backfill":
+        from .dreamer_entity_backfill import BACKFILL
+        instructions = GUIDANCE + BACKFILL
     prompt = instructions + "\n\nINPUT JSON\n" + json.dumps(payload, ensure_ascii=False, default=str)
     if provider not in {"claude", "codex"}:
         raise ValueError("unknown subscription provider")

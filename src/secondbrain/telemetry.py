@@ -97,7 +97,7 @@ class _Span:
 @contextmanager
 def run(*, dry_run, kind="scheduled"):
     """Reuse the CLI's root across retries, or start one for a library invocation."""
-    if kind not in {"ideator", "scheduled", "classification-backfill", "external-profile"}:
+    if kind not in {"ideator", "scheduled", "entity-backfill", "classification-backfill", "external-profile"}:
         raise ValueError("Invalid Dreamer run kind")
     previous = _RUN.get()
     if previous is not None or not any(os.getenv(v) == "1" for v in ("BRAIN_DREAM_RUN_RECEIPTS", "BRAIN_OTEL_ENABLED")):
