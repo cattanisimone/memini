@@ -70,7 +70,7 @@ Follow the [local subscription and scheduling guide](workers.md). Sign in to Cod
 - **Hybrid.** Follow the [Supabase instructions](supabase.md) to create the database roles, configure OAuth and package the MCP handler.
 - **Local on a separate Mac.** Follow the [local runbook](../deploy/local/). Pass the new Raw and Wiki names and the new App to `manage.py init`. The local bootstrap writes the configuration used by `manage.py run`; use that file for this path. Use this instance's HTTPS URLs, OAuth realm and databases. The standard local stack uses fixed ports, Compose name and LaunchAgent labels, which suit a separate host.
 
-Run the [synthetic acceptance exercise](deployment.md#first-end-to-end-check) and set up [monitoring](monitoring.md). Verify a capture, Wiki citation and indexed search with your own credentials. All readers of an instance share the same trust boundary. Keep a second installation completely separate.
+Run the [synthetic acceptance exercise](deployment.md#first-end-to-end-check) and choose the [monitoring sources](monitoring.md#choose-monitoring-sources) installed on your worker. Verify a capture, Wiki citation and indexed search with your own credentials. All readers of an instance share the same trust boundary. Keep a second installation completely separate.
 
 ## Search with citations
 

@@ -37,6 +37,22 @@ The Atlas layout uses a bounded list of strong mutual neighbors from the private
 
 If placement looks stale, compare the snapshot revision and forgetting policy with the Wiki. Older snapshots still provide groups until the Indexer refreshes them. The control room uses the local pairs for layout and returns a layout identifier to invalidate cached maps. It does not expose the pair list through the graph response.
 
+## Choose monitoring sources
+
+Raw, Quality, local Health checks and [Dreamer history](http://127.0.0.1:8787/#runs) work independently of Grafana and the Supabase sampler. Dreamer history includes usage estimates from receipts. Architecture describes the reference deployment and only links to enabled views.
+
+Set the following strings in the private control UI JSON and restart the service. When upgrading an existing deployment with the capacity sampler, add its switch explicitly.
+
+| Setting | Effect |
+| --- | --- |
+| `BRAIN_UI_RUN_MONITOR_ENABLED` | `"1"` enables Costs and run history in Health and Architecture. `"0"` disables them. If omitted, the standard worker directory uses the presence of the standard `grafana-read.env` configuration. The UI never reads its contents. Set this switch explicitly for other paths. |
+| `BRAIN_UI_SUPABASE_USAGE_ENABLED` | Set to `"1"` when you configure the capacity sampler. Cloud and quota alerts are off by default. |
+| `BRAIN_UI_GRAFANA_URL` | Optional HTTPS dashboard URL for Open Grafana. Omit credentials, query and fragment. This link is independent of historical data. |
+
+These settings describe the installed readers. They start no jobs and grant no service access. OTLP export and the database probe have their own settings. Keep all service tokens with the workers.
+
+The control room exposes the same `monitoring` flags in `/api/runs` and `/api/status`. Missing or stale snapshots, failed reads and timeouts leave configured views visible. A saved link to a disabled view opens Raw. A temporary failure to load configuration preserves the link for retry.
+
 ## Cloud and Quality
 
 Open **Architecture → Memory → Search index** and choose **Capacity sampler** or **Benchmark** under **Related operations**. Follow the connections to each local history and its control room view. The [deployment diagram](deployment.md#reference-topology) shows the hosts for the source services. The example schedules require separate setup.

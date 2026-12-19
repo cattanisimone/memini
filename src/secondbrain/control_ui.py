@@ -47,7 +47,7 @@ OBSERVATION_MAX_AGE_SECONDS = 7 * 60
 SETTINGS = ("BRAIN_WIKI_REPO", "BRAIN_RAW_REPO", "BRAIN_STATE_DIR", "BRAIN_UI_BACKLOG_FILE",
             "BRAIN_UI_WIKI_CHECKOUT", "BRAIN_UI_DATABASE_URL", "BRAIN_UI_MCP_HEALTH_URL",
             "BRAIN_UI_ENCODER_HEALTH_URL", "BRAIN_UI_INDEXER_LOG", "BRAIN_UI_GRAFANA_URL",
-            "BRAIN_OTEL_ENABLED")
+            "BRAIN_UI_RUN_MONITOR_ENABLED", "BRAIN_UI_SUPABASE_USAGE_ENABLED", "BRAIN_OTEL_ENABLED")
 
 
 def retrieval_reports(path):
@@ -455,6 +455,21 @@ class Reader:
         self.extractor_dir = DEFAULT_STATE / "extractor-chatgpt"
         self.checkout = checkout
         self.backlog_file = Path(settings["BRAIN_UI_BACKLOG_FILE"]) if settings.get("BRAIN_UI_BACKLOG_FILE") else None
+        # Configuration is fixed at startup. No observation or probe can toggle a view.
+        history = settings.get("BRAIN_UI_RUN_MONITOR_ENABLED")
+        if history is None and self.backlog_file and self.backlog_file.parent == DEFAULT_STATE / "control-ui":
+            # Existing standard installs pair this directory with the reader config.
+            # Only check for the configuration file, never open the credential.
+            history = "1" if DEFAULT_CONFIG.with_name("grafana-read.env").is_file() else "0"
+        self.monitoring = {
+            "costs": history == "1",
+            "cloud": settings.get("BRAIN_UI_SUPABASE_USAGE_ENABLED") == "1",
+        }
+        grafana = settings.get("BRAIN_UI_GRAFANA_URL")
+        try:
+            self.grafana_url = grafana if grafana and external_https(grafana) else None
+        except ValueError:
+            self.grafana_url = None
         self._wiki = None
         if checkout is not None and settings.get("BRAIN_WIKI_REPO") and settings.get("BRAIN_RAW_REPO"):
             self._wiki = WikiReader(Checkout(checkout, settings["BRAIN_WIKI_REPO"]),
@@ -512,12 +527,17 @@ class Reader:
             return self._wiki.page_preview(revision, identifier)
 
     def runs(self):
-        result = {**recent_runs(self.receipts), "worker": worker_state(self.dreamer_lock)}
-        if self.backlog_file:
+        result = {**recent_runs(self.receipts), "worker": worker_state(self.dreamer_lock),
+                  "monitoring": self.monitoring, "grafanaUrl": self.grafana_url}
+        if self.monitoring["costs"] and self.backlog_file:
             try:
                 path = self.backlog_file.with_name("monitoring.json")
                 if not path.is_symlink() and path.stat().st_size < 16000000:
-                    result["monitor"] = json.loads(path.read_bytes())
+                    snapshot = json.loads(path.read_bytes())
+                    if (isinstance(snapshot, dict) and isinstance(snapshot.get("runs"), list)
+                            and isinstance(snapshot.get("daily", []), list)
+                            and numeric(snapshot.get("at")) and snapshot["at"] < 253402300800):
+                        result["monitor"] = snapshot
             except (OSError, ValueError):
                 pass
         return result
@@ -719,10 +739,10 @@ class Reader:
         export = self.settings.get("BRAIN_OTEL_ENABLED") == "1"
         emit("telemetry", "Trace export", "Configured" if export else "Disabled", "off", "Worker settings",
              "Delivery has no live probe." if export else "Local receipts can still be available.")
-        grafana = self.settings.get("BRAIN_UI_GRAFANA_URL")
-        quotas, capacity = control_usage.report(
-            self.backlog_file.with_name(control_usage.FILENAME) if self.backlog_file else None)
-        signals.extend(capacity)
+        quotas = {"metrics": []}
+        if self.monitoring["cloud"] and self.backlog_file:
+            quotas, capacity = control_usage.report(self.backlog_file.with_name(control_usage.FILENAME))
+            signals.extend(capacity)
         reports = retrieval_reports(self.backlog_file.with_name("retrieval-quality.json")
                                     if self.backlog_file else None)
         return {"observedAt": observed, "signals": signals, "revisions": revs, "supabase": quotas,
@@ -731,7 +751,7 @@ class Reader:
                 "rawMonitor": sample.get("raw_dashboard") if observation else None,
                 "schedules": schedules, "extractorHistory": history, "exportCheckpoint": export_checkpoint,
                 "indexEvidence": "database" if index else "worker_log" if revs["index"] else None,
-                "grafanaUrl": grafana if grafana and external_https(grafana) else None}
+                "monitoring": self.monitoring, "grafanaUrl": self.grafana_url}
 
 
 CSP = ("default-src 'none'; manifest-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; "

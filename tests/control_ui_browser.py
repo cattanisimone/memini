@@ -59,6 +59,7 @@ GRAPH = {
 
 HOUR_NOW = int(time.time() // 3600) * 3600
 STATUS = {
+    "monitoring": {"costs": True, "cloud": True},
     "quality": [{"sha": "a"*40, "suite": "b"*12, "ranker": "c"*12, "elapsed": 125, "at": HOUR_NOW, "missing": 0, "improved": 20,
                  "passages": {"n": 6, "marked": 5, "simple": 2, "missing": 1, "suite": "d"*12,
                               "short": {"page": [4,5], "markers": [3,4], "cited": [2,3], "strict": [1,2]},
@@ -884,10 +885,90 @@ def check_browser():
         expect(page.get_by_role("status")).to_have_text("The current wiki and forget policy could not be verified.")
         expect(page.get_by_role("heading", name=re.compile("^Synthetic decision"))).to_have_count(0)
         failed_endpoints.clear()
+        check_monitoring_configuration(context, record_page_error)
         check_phone(browser, route_request, record_page_error)
         check_production_scale(context, record_page_error)
         assert not page_errors, page_errors
         assert not unexpected_requests, unexpected_requests
+
+
+def check_monitoring_configuration(context, record_page_error):
+    page = context.new_page()
+    page.on("pageerror", record_page_error)
+    config = {"costs": False, "cloud": False}
+    status = {**STATUS, "monitoring": config, "grafanaUrl": None,
+              "signals": [s for s in STATUS["signals"] if not s["key"].startswith("quota-")]}
+    runs = {**RUNS, "monitoring": config, "grafanaUrl": None}
+    outage = False
+
+    def serve(route):
+        if outage:
+            route.fulfill(status=503, json={"error": "Synthetic outage"})
+        else:
+            route.fulfill(json=runs if route.request.url.endswith("/runs") else status)
+
+    page.route("**/api/runs", serve)
+    page.route("**/api/status", serve)
+    menu = page.locator(".dm-subnav a")
+    page.goto(ORIGIN + "/#monitoring/costs/Dreamer")
+    expect(page).to_have_url(ORIGIN + "/#monitoring/raw")
+    expect(menu).to_have_text(["Raw", "Quality", "Health"])
+    expect(page.locator("body")).not_to_contain_text("Grafana")
+    page.goto(ORIGIN + "/#monitoring/cloud")
+    expect(page).to_have_url(ORIGIN + "/#monitoring/raw")
+    page.goto(ORIGIN + "/#monitoring/health/Dreamer")
+    expect(page.locator(".dm-now")).to_contain_text("Dreamer worker")
+    expect(page.locator(".dm-fresh")).to_contain_text("Indexed Wiki revision")
+    expect(page.locator(".dm-matrix, [data-act=dmHealthJob]")).to_have_count(0)
+    expect(page.locator("body")).not_to_contain_text("Grafana")
+    page.get_by_role("link", name=re.compile("^Dreamer history")).click()
+    expect(page.get_by_role("region", name="Dreamer costs")).to_contain_text("$0.12500")
+    expect(page.get_by_role("link", name=re.compile("Grafana"))).to_have_count(0)
+    page.goto(ORIGIN + "/#architecture")
+    page.locator('.arch-graph .arch-node[data-arg="index"]').press("Enter")
+    drawer = page.locator(".arch-inspector")
+    expect(drawer.get_by_role("link", name="Open Quality")).to_be_visible()
+    expect(drawer.get_by_role("link", name=re.compile("Open (Cloud|Costs)"))).to_have_count(0)
+    expect(drawer).not_to_contain_text("No run snapshot")
+    page.get_by_role("button", name="Close details").click()
+    page.set_viewport_size({"width": 390, "height": 850})
+    page.get_by_role("button", name="Open menu").click()
+    expect(menu).to_have_text(["Raw", "Quality", "Health"])
+    page.set_viewport_size({"width": 1400, "height": 960})
+
+    config["cloud"] = True
+    status["supabase"] = {"metrics": []}
+    page.reload()
+    expect(menu).to_have_text(["Raw", "Cloud", "Quality", "Health"])
+    page.goto(ORIGIN + "/#monitoring/cloud")
+    expect(page.get_by_role("heading", name="Cloud", exact=True)).to_be_visible()
+    expect(page.locator(".quota-grid")).to_contain_text("Waiting for a sample")
+
+    config.update(costs=True, cloud=False)
+    page.reload()
+    expect(menu).to_have_text(["Raw", "Costs", "Quality", "Health"])
+    page.goto(ORIGIN + "/#monitoring/costs/Dreamer")
+    expect(menu).to_have_text(["Raw", "Costs", "Quality", "Health"])
+    expect(page.locator(".dm-warning")).to_contain_text("Waiting for a Grafana snapshot")
+    expect(page.locator(".dm-chart")).to_have_count(0)
+    runs["monitor"] = {"at": time.time() - 1800, "read": "Timeout", "export": "OK",
+                       "runs": [], "remote": 0, "local": 0}
+    page.reload()
+    expect(page.locator(".dm-warning")).to_contain_text("Grafana read unavailable")
+    expect(page.locator(".dm-warning")).to_contain_text("Stale snapshot")
+    expect(page).to_have_url(re.compile(r"#monitoring/costs/Dreamer$"))
+    outage = True
+    page.get_by_role("button", name="Refresh", exact=True).click()
+    expect(page.locator(".dm-warning")).to_contain_text("Run history unavailable")
+    expect(menu).to_have_text(["Raw", "Costs", "Quality", "Health"])
+    expect(page).to_have_url(re.compile(r"#monitoring/costs/Dreamer$"))
+    page.reload()
+    expect(page.get_by_role("status")).to_contain_text("Monitoring settings unavailable")
+    expect(page).to_have_url(re.compile(r"#monitoring/costs/Dreamer$"))
+    outage = False
+    page.get_by_role("button", name="Refresh", exact=True).click()
+    expect(page.locator(".dm-warning")).to_contain_text("Grafana read unavailable")
+    page.close()
 
 
 def check_architecture_map(page, views):
