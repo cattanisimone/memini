@@ -354,6 +354,8 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
     # individual captures and explicitly referenced episodes ahead of titles.
     direct = {row["source"].get("evidence_id") for row in evidence_rows} - {None}
     pairs = review_pairs(pages, sweep)
+    from .dreamer_entities import entity_candidates, is_owner, aliases
+    entity_peers = entity_candidates(pages, sweep, evidence_rows)
 
     def rank(path):
         meta, body = pages[path]
@@ -366,7 +368,7 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
         # A likely canonical title is a retrieval candidate, never a merge
         # decision. Keep the existing rotation and evidence-origin priority.
         refs = references(meta)
-        return (-bool(refs & episodes), -bool(refs & direct), -int(exact),
+        return (-bool(refs & episodes), -bool(refs & direct), -int(exact), path not in entity_peers,
                 path not in semantic_rank, semantic_rank.get(path, 0),
                 -bool(refs & ids), pairs.get(path, (4,))[:2],
                 -len(title_terms & words), -len(terms & words), path)
@@ -395,6 +397,12 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
             vacancies -= 1
             if not vacancies:
                 break
+    # Preserve mandatory coverage, validation retries and reserved review slots.
+    if not evidence_rows and len(selected) < max_pages:
+        peers = [p for p in entity_peers if p not in selected and len(pages[p][1]) <= body_limit]
+        if peers:
+            selected.append(min(peers, key=lambda p: (pages[p][0].get("type") != "person",
+                                                       digest(p) in covered, rank(p))))
     remaining = sorted(set(paths) - set(selected), key=rank)
     if covered and not evidence_rows and not requested_paths:
         # Keep reserved slots, the first two available hits and the tier
@@ -445,6 +453,14 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
                "classification": page_classification(meta),
                "classification_reviewed": "classification" in meta,
                "classification_owner_managed": classification_owner_managed(meta)}
+        row.update(type=meta.get("type"), context=meta.get("context", "general"))
+        if is_owner(path, meta):
+            row["owner_profile"] = True
+        if names := aliases(meta, body):
+            row["aliases"] = names
+        if path in entity_peers and entity_peers[path][0]:
+            peer, reason = entity_peers[path]
+            row["review_with"] = {"path": peer, "reason": reason}
         if path in semantic_rank:
             row["retrieval_hint"] = "vector candidate, not confirmed identity or a duplicate"
         if path in pairs:

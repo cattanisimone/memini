@@ -7,6 +7,7 @@ import re
 from datetime import date
 from urllib.parse import quote, unquote
 
+from .dreamer_entities import PEOPLE, aliases, independent, is_owner, norm
 from .dreamer_policy import (
     KEY, NAV, TODO_INDEX, TODO_INDEX_ID, TODO_PREFIX, TODO_STATES,
     digest, page_id, string_list, wiki_path, checked_classification,
@@ -307,6 +308,35 @@ def check_new_titles(initial, pages, moved):
         occupied[key] = path
 
 
+def person_path(path, kind):
+    if path.startswith(PEOPLE) != (kind == "person") or (
+            kind == "person" and path.endswith("/index.md")):
+        raise ProposalRejected("invalid_person_path", "Use wiki/people/ exclusively for person pages")
+
+
+def person_claims(path, action, meta, body, evidence, initial):
+    if is_owner(path, meta):
+        if path not in initial and any(is_owner(p, m) for p, (m, _) in initial.items()):
+            raise ProposalRejected("invalid_person_path", "Preserve the existing owner profile")
+        return
+    title = action["title"]
+    for line in body.splitlines():
+        if line.strip() and line.strip() != "# " + title and not FOOTNOTE.search(line):
+            raise ProposalRejected("uncited_person_fact", "Cite every profile line including aliases")
+    if path not in initial and not independent(evidence) and not (
+            meta.get("context") == "personal" and action.get("explicit_relationship") is True
+            and re.search(r"(?m)^- \[relationship\] ", body)):
+        raise ProposalRejected("insufficient_person_evidence", "Use independent cited episodes or defer")
+    for p, (other, prose) in initial.items():
+        if p == path or other.get("type") != "person":
+            continue
+        if other.get("context", "general") != meta.get("context", "general") and not is_owner(p, other):
+            continue
+        if norm(title) in {norm(v) for v in [str(other.get("title", "")), *aliases(other, prose)]}:
+            raise ProposalRejected("title_collision", "Compare the existing person and reuse the canonical page",
+                                   path=p, proposed=path)
+
+
 def apply_actions(response, pages, editable, sources, entries, redirects, max_actions=14):
     actions = response.get("actions")
     if not isinstance(actions, list) or len(actions) > max_actions:
@@ -355,6 +385,9 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
                 raise ProposalRejected("invalid_retirement", "invalid retirement")
             if path.startswith(TODO_PREFIX) != replacement.startswith(TODO_PREFIX):
                 raise ProposalRejected("invalid_todo_path", "merge a todo into another todo")
+            if (path.startswith(PEOPLE) != replacement.startswith(PEOPLE)
+                    or is_owner(path, initial[path][0]) or is_owner(replacement, initial.get(replacement, ({},))[0])):
+                raise ProposalRejected("invalid_person_path", "Keep people and the owner distinct")
             del pages[path]
             redirects[path] = replacement
             retirements.append((path, page_id(path, initial[path][0]), replacement))
@@ -389,6 +422,10 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
         if (path.startswith(TODO_PREFIX) != (kind == "todo")
                 or (old in initial and old.startswith(TODO_PREFIX) != path.startswith(TODO_PREFIX))):
             raise ProposalRejected("invalid_todo_path", "use wiki/todos/ for individual todo pages")
+        person_path(path, kind)
+        if old in initial and old != path and (
+                old.startswith(PEOPLE) or kind == "person" or is_owner(old, meta)):
+            raise ProposalRejected("invalid_person_path", "Retain the canonical person path and ID")
         if pid == TODO_INDEX_ID:
             raise ProposalRejected("invalid_page_id", "reserved todo index id")
         if kind == "todo":
@@ -452,6 +489,11 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
                                   or (field in last_fields and last_fields[field] != meta[field])):
                 owned.add(field)
         fields.update({field: meta[field] for field in owned if field in fields and field in meta})
+        person_path(path, fields["type"])
+        if kind == "person":
+            if old in initial and meta.get("context", "general") != fields["context"]:
+                raise ProposalRejected("invalid_context", "Keep the person in the same context")
+            person_claims(path, action, {**meta, **fields, "id": pid}, body, evidence, initial)
         cited_pages[path] = evidence
         required_links[path] = required - {pid}
         meta.update(id=pid, **fields, dreamer_fields=fields,
@@ -470,6 +512,15 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
     if len(known_ids) != len(pages):
         raise ProposalRejected("duplicate_page_ids", "duplicate wiki page ids")
     check_new_titles(initial, pages, moved)
+    people = [(p, m, b) for p,(m,b) in pages.items() if m.get("type") == "person"]
+    for path, meta, body in people:
+        if path not in cited_pages or path in initial:
+            continue
+        label = norm(str(meta.get("title", "")))
+        for peer, m, other in people:
+            if (peer != path and meta.get("context", "general") == m.get("context", "general")
+                    and label in {norm(name) for name in aliases(m, other)}):
+                raise ProposalRejected("title_collision", "Check the existing cited alias", path=peer, proposed=path)
     substitutions = {}
     for previous_path, previous_id, replacement in retirements:
         result = resolve_redirect(replacement, redirects)
@@ -498,8 +549,8 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
         dependencies = set(string_list(meta.get("depends_on", []), "depends_on"))
         revisions = substitutions
         if path in required_links:
-            aliases = cited_page_aliases(cited_pages[path], pages, redirects, known_ids)
-            revisions = {**aliases, **substitutions}
+            past_ids = cited_page_aliases(cited_pages[path], pages, redirects, known_ids)
+            revisions = {**past_ids, **substitutions}
             required = {revisions.get(dep, dep) for dep in required_links[path]}
             unresolved = required - known_ids
             if unresolved:

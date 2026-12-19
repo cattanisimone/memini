@@ -16,7 +16,7 @@ from .indexer_telemetry import inherited_settings
 ROOT = DEFAULT_STATE / "control-ui"
 CONF = Path.home() / ".config/memini"
 DAY = 86400
-JOBS = ("Ideator", "Dreamer", "External profile", "Classification", "Dreamer dry run",
+JOBS = ("Ideator", "Dreamer", "External profile", "Classification", "People and projects", "Dreamer dry run",
         "ChatGPT", "Mail", "Portfolio", "Indexer")
 NUMBERS = ("duration", "input", "output", "usd", "calls", "priced", "records")
 STATES = ("ok", "error", "setup-required")
@@ -46,7 +46,7 @@ def event(data, source):
     from .control_ui import run_model, receipt_time
     if source in ("dream", "ideator"):
         r = run_model(data)
-        job = {"external-profile": "External profile", "classification-backfill": "Classification"}.get(r["kind"], "Dreamer")
+        job = {"external-profile": "External profile", "entity-backfill": "People and projects", "classification-backfill": "Classification"}.get(r["kind"], "Dreamer")
         if source == "ideator":
             job = "Ideator"
         if data.get("dry_run") is True:

@@ -14,13 +14,14 @@ from .atlas_clusters import link_communities
 from .control_support import page_support
 from .dreamer_policy import (REDIRECTS, markdown, page_id, references, page_classification,
                              checked_classification, classification_digest, classification_owner_managed)
+from .dreamer_entities import aliases
 from .dreamer_publish import FACT_PREFIX, manual_body, resolve_redirect
 from .gitstore import oid, valid_path
 from .raw_layout import raw_path_aliases
 from .wiki_index import Forget, LEDGER_PATH, parse_page, visible_pages
 
 REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
-TYPES = {"concept", "project", "decision", "playbook", "reference", "index"}
+TYPES = {"concept", "project", "person", "decision", "playbook", "reference", "index"}
 
 
 def node_id(value):
@@ -175,6 +176,8 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None):
                       "repo": repo, "rev": revision, "pid": page["id"], "age": age,
                       "when": changed.strftime("%Y-%m-%d %H:%M UTC") if changed else "Unknown",
                       "author": author, "classification": classification}
+        if names := aliases(meta, body):
+            nodes[key]["aliases"] = names
         flags = set()
         if page["context"] and kind != "index" and not path.endswith("/index.md"):
             for target, relation in page["relations"].items():

@@ -21,6 +21,7 @@ from .dreamer_inputs import (
     scheduled_batch_size,
 )
 from .dreamer_model import call_model
+from .dreamer_entities import review_profiles
 from .dreamer_policy import FORGET, REDIRECTS, STATE, expand_forget, markdown, packed, render, classification_catalog
 from .dreamer_policy import prune_relations
 from .dreamer_projects import expand_project_targets, model_actions
@@ -214,6 +215,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 result, consulted_projects = model_actions(model, payload, projects, sources, entries)
             with telemetry.span("dreamer.validate"):
                 referenced = apply_actions(result, pages, editable, sources, entries, links["paths"])
+                review_profiles(model, payload, result["actions"])
                 record_handling(rows, state_before, state, referenced)
                 if note_key and not result["actions"] and not consulted_projects:
                     reviewed = wiki_rows

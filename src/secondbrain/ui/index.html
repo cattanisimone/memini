@@ -873,7 +873,7 @@ const MINERAL_DOMAINS=Object.freeze({
 });
 const MINERAL_CATEGORIES=Object.freeze({
   context:{work:'blue',personal:'lavender',general:'jade',other:'slate',none:'slate'},
-  type:{concept:'blue',project:'jade',decision:'lavender',playbook:'amber',reference:'terracotta',todo:'rose',index:'slate',other:'slate',evidence:'slate'},
+  type:{concept:'blue',project:'jade',person:'rose',decision:'lavender',playbook:'amber',reference:'terracotta',todo:'rose',index:'slate',other:'slate',evidence:'slate'},
   source:{wiki:'jade',none:'slate'},
   author:{dreamer:'blue',hand:'terracotta',override:'lavender',raw:'slate'},
   fresh:{d1:'blue',d7:'jade',d30:'sage',old:'slate',unknown:'slate'}
@@ -982,7 +982,7 @@ const DIMS = {
   topic: { label: 'Embedding affinity', vals: [] },
   classification: { label: 'Classification', vals: [] },
   context: { label: 'Context', vals: [['work', 'Work', 'c1'], ['personal', 'Personal', 'c2'], ['general', 'General', 'c5'], ['other', 'Other context', 'cn'], ['none', 'Evidence · no context', 'cn']] },
-  type: { label: 'Page type', vals: [['concept', 'Concept', 'c1'], ['project', 'Project', 'c3'], ['decision', 'Decision', 'c4'], ['playbook', 'Playbook', 'c5'], ['reference', 'Reference', 'c2'], ['todo', 'Todo', 'c4'], ['index', 'Index', 'ink'], ['other', 'Other page type', 'cn'], ['evidence', 'Evidence', 'cn']] },
+  type: { label: 'Page type', vals: [['concept', 'Concept', 'c1'], ['project', 'Project', 'c3'], ['person', 'Person', 'c6'], ['decision', 'Decision', 'c4'], ['playbook', 'Playbook', 'c5'], ['reference', 'Reference', 'c2'], ['todo', 'Todo', 'c4'], ['index', 'Index', 'ink'], ['other', 'Other page type', 'cn'], ['evidence', 'Evidence', 'cn']] },
   source: { label: 'Wiki citations', vals: [['wiki', 'Cites a Wiki page', 'c3'], ['none', 'No Wiki citations', 'cn']] },
   author: { label: 'Authorship', vals: [['dreamer', 'Dreamer only', 'ink'], ['hand', 'Hand-edited text', 'c2'], ['override', 'Owner field override', 'c4'], ['raw', 'Immutable evidence', 'cn']] },
   fresh: { label: 'Last change', vals: [['d1', '≤ 1 day', 'f1'], ['d7', '≤ 7 days', 'f2'], ['d30', '≤ 30 days', 'f3'], ['old', 'Older', 'f4'], ['unknown', 'Unknown', 'cn']] }
@@ -1088,6 +1088,19 @@ function topbar() {
 }
 
 /* ------------------------------------------------------------------ knowledge graph */
+function pageMatches(nodes, query) {
+  const clean = s => s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();
+  const q = clean(query), words = q.split(/\s+/);
+  if (!q) return [];
+  return nodes.map(n => {
+    const title = clean(n.title), path = clean(n.path), aliases = (n.aliases || []).map(clean);
+    const tokens = title.split(/[^\p{L}\p{N}]+/u);
+    const score = title === q || path === q ? 0 : aliases.includes(q) ? 1 :
+      words.every(w=>tokens.includes(w)) ? 2 : title.startsWith(q) ? 3 :
+      title.includes(q) || aliases.some(a=>a.includes(q)) ? 4 : path.includes(q) ? 5 : 6;
+    return {n,score};
+  }).filter(x=>x.score<6).sort((a,b)=>a.score-b.score).slice(0,6).map(x=>x.n);
+}
 function graphView() {
   const sel=byId[S.sel];
   if (!sel || !atlasPages.length) return empty('Knowledge Map', loading.has('graph') ? 'Loading wiki…' : failures.has('graph')
@@ -1110,7 +1123,7 @@ function graphView() {
   const mapEdges = atlasEdges.filter(([a,b,k])=>pageIds.has(a) && pageIds.has(b) && (S.nav || k!=='nav'));
   const dimLabel = DIMS[S.colorBy].label;
   const q = S.q.trim().toLowerCase();
-  const results = q ? N.filter(n => (n.title + ' ' + n.path).toLowerCase().includes(q)).slice(0, 6) : [];
+  const results = pageMatches(N,q);
 
   const body = relational ? relationalAtlasView(mapPages,mapEdges) : !atlasLayout ? '<p role="status" class="atlas-loading">Positioning Wiki pages…</p>' : mapPages.length ? atlasSvg(mapPages,mapEdges) : '<p role="status" style="padding:16px">All pages are filtered out. Select a category below to show it.</p>';
   const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
@@ -2422,7 +2435,7 @@ const ARCH_NODES = {
   raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints.', ['raw'], 'raw'],
   projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
-  dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Idle reviews use short-lived local page hashes to vary optional choices. Review compares reordered titles, overlapping prose and project overviews. New title collisions trigger a comparison before publication. Retiring a page requires retaining its sources. The Wiki index highlights project overviews using existing links. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
+  dream: ['Dreamer', 'Scheduled worker', 'Reads Raw, the existing Wiki and project references. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Idle reviews use short-lived local page hashes to vary optional choices. Review pairs cited names and project overviews. People and project backfill uses existing Wiki citations. Review compares reordered titles, overlapping prose and project overviews. New title collisions trigger a comparison before publication. Retiring a page requires retaining its sources. The Wiki index highlights project overviews using existing links. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
   wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. Capture outcomes stay outside pages and search. The Inspector groups directly cited passages, separates unresolved citations from unknown origins and shows dated decisions. Other page references stay folded. Pinned external links open in GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
   index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. The Indexer pairs citations with source records on complete pages. A local Wiki checkout can supply matching blobs for a bounded metadata refresh. Search can return direct citations for complete passages in the first three current strict hybrid results. Clients still check the statement and open the source for ambiguity or higher stakes. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
@@ -2775,7 +2788,7 @@ function archDate(value){
 function archHistory(id){
   const job=id==='signal:dreamer'?'dream':id==='signal:extractor'?'ext':id;
   if(job!=='dream'&&job!=='ext')return '<section class="arch-history"><h3>History</h3><p class="arch-observation-source">No execution history is collected for this component. The observations above show its latest recorded state.</p></section>';
-  const entries=job==='dream'?(runData?.runs||[]).filter(r=>r.job==='Dreamer'&&r.kind!=='classification-backfill'&&r.kind!=='external-profile'&&r.label!=='Dreamer dry run'):(health?.extractorHistory||[]);
+  const entries=job==='dream'?(runData?.runs||[]).filter(r=>r.job==='Dreamer'&&r.kind!=='entity-backfill'&&r.kind!=='classification-backfill'&&r.kind!=='external-profile'&&r.label!=='Dreamer dry run'):(health?.extractorHistory||[]);
   const list=entries.slice(0,10).map(r=>{
     const time=archDate(r.finishedAt||r.time);
     const duration=Number.isFinite(r.duration)?r.duration.toLocaleString(undefined,{maximumFractionDigits:1})+' s':'';
