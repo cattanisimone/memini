@@ -23,6 +23,7 @@ jobs:
           python scripts/check_public.py
           python -m pytest -q tests deploy/local
           node --test mcp/*.test.mjs
+          npx --yes --package=deno@2.9.9 deno check --frozen mcp/mod.ts deploy/local/serve.ts deploy/supabase/functions/memini-mcp/index.ts
           python -m pip install --no-deps -e packages/mail
           python -m pytest -q packages/mail/tests
           python scripts/build_release.py "$RUNNER_TEMP/artifacts"

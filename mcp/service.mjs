@@ -47,7 +47,7 @@ function blocked(entries,path,meta,markdown) {
   );
 }
 
-export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=>{},parseYaml,projects,forgetWriters = [],sourceBase}) {
+export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=>{},parseYaml,projects,forgetWriters = [],sourceBase="https://github.com"}) {
   const origin=checkedBase(sourceBase);
   const sourcePage=(repo,path,sha) =>
     origin + "/" + repo + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
