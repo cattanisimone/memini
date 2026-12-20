@@ -19,7 +19,7 @@ from .dreamer_entities import aliases
 from .dreamer_publish import FACT_PREFIX, manual_body, resolve_redirect
 from .gitstore import oid, valid_path
 from .raw_layout import raw_path_aliases
-from .wiki_index import Forget, LEDGER_PATH, parse_page, visible_pages
+from .wiki_index import Forget, LEDGER_PATH, chunks, parse_page, visible_pages
 
 REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 TYPES = {"concept", "project", "person", "decision", "playbook", "reference", "index"}
@@ -99,7 +99,7 @@ def external_sources(meta, repo, raw_repo):
     return result
 
 
-def build_graph(repo, raw_repo, revision, files, read, changes=None):
+def build_graph(repo, raw_repo, revision, files, read, changes=None, *, layout_hashes=None):
     changes = changes or {}
     ledger = Forget.parse(read(LEDGER_PATH) if LEDGER_PATH in files else None)
     redirects = json.loads(read(REDIRECTS))["paths"] if REDIRECTS in files else {}
@@ -122,6 +122,12 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None):
                 page["sources"].extend(raw_path_aliases(pin[2]))
         pages[path], metadata[path], bodies[path] = page, meta, body
     visible = visible_pages(pages, ledger)
+    if layout_hashes is not None:
+        # Match the Indexer's exact passage keys only after applying withdrawals.
+        # Keep these keys off the nodes returned by the graph API.
+        for chunk in chunks(visible):
+            if not chunk.path.endswith("/index.md"):
+                layout_hashes.setdefault(chunk.path, set()).add(chunk.content_hash)
     path_by_id = {page["id"]: path for path, page in visible.items()}
     active_paths = {path: node_id("page:" + page["id"]) for path, page in visible.items()}
     nodes, edges = {}, set()
@@ -337,7 +343,10 @@ class WikiReader:
             return self.blobs[files[path]]
 
         changes = self.checkout.last_changes(revision, files)
-        graph = build_graph(self.checkout.repo, self.raw_repo, revision, files, read, changes)
+        hashes = {}
+        graph = build_graph(self.checkout.repo, self.raw_repo, revision, files, read, changes,
+                            layout_hashes=hashes)
+        graph["_layout_hashes"] = hashes
         graph["communities"] = link_communities(graph["nodes"], graph["edges"])
         if self.verified_head() != revision or self.checkout.head() != revision:
             raise ValueError("Wiki changed while assembling the graph")

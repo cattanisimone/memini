@@ -16,7 +16,7 @@ Memini gives your AI assistants a shared, private Markdown wiki. Save a note in 
 
 The buoy page cites a field note explaining that the weather station has the only radio slot at sunset. That leaves the dawn slot for the buoy. The original observation lives in **Raw**. The explanation and its references live in the **Wiki**.
 
-A single dawn reading and the tidal survey can each have a page. An [`instance_of` link](docs/workers.md#review-and-typed-links) lets you follow the reading to the survey or find individual readings from the survey. Atlas can also place similar notes closer together without adding a link. Open the Inspector to see which connections the Wiki records.
+A single dawn reading and the tidal survey can each have a page. An [`instance_of` link](docs/workers.md#review-and-typed-links) lets you follow the reading to the survey or find individual readings from the survey. Atlas can also place similar notes closer together without adding a link. Open **Inspector → Island placement** to see why territories sit together. The Inspector distinguishes recorded Wiki connections from similar content and shared classifications.
 
 <details>
 <summary><strong>See the Wiki page and its original source</strong></summary>

@@ -79,11 +79,12 @@ function rPlaceIslands(cache){
 function rSwitchIslands(mode){
   if(!relationalCache?.data?.islandLayout||mode===relationalIslands)return;
   const {features,coasts}=relationalCache;
+  const focus=relationalFocus;
   const overview=relationalCamera.zoom===1&&!S.inspect&&S.detail!=='dense';
   relationalIslands=mode;
   rPlaceIslands(relationalCache);
   rReset();
-  if(S.inspect&&S.sel)rFit(S.sel,true);
+  if(S.inspect)rFit(focus||S.sel,true);
   render();
   // Both projections have identical vertex order. Animate only the visible
   // overview, without regenerating geometry or animating thousands of pages.
@@ -96,6 +97,49 @@ function rSwitchIslands(mode){
   svg.querySelectorAll('.relational-country').forEach(el=>move(el,features.get(el.dataset.rId).path));
   for(const layer of svg.querySelectorAll('#r-arcs,#r-labels'))
     layer.animate([{opacity:0},{opacity:0,offset:.7},{opacity:1}],motion);
+}
+function rIslandExplanation(id){
+  const cache=relationalCache, f=cache?.features?.get(id);
+  if(!f||S.atlasStyle!=='relational'||!cache.data?.islandReasons)return '';
+  const here=f.kind==='country'?id:f.country;
+  const info=cache.data.islandReasons[cache.landOf.get(here)];
+  if(!info)return '';
+  const unmatched={
+    index:'This island contains only index pages. Navigation does not determine proximity.',
+    unavailable:'No matching page vectors or shared classification could place this island.',
+    weak:'No strong reciprocal match or specific shared classification was found.'
+  };
+  let content;
+  if(!cache.data.islandLayout||relationalIslands==='size'){
+    content=cache.data.islandLayout?'Size packs islands by area. Switch to Relations to see connections.':
+      'No cross-island match. The map uses compact placement.';
+  }else if(info.unmatched){
+    content=esc(unmatched[info.unmatched]||'No reliable match.')+' Position is independent of other topics.';
+  }else{
+    const peers=[...info.peers].sort((a,b)=>Number(b.from===here)-Number(a.from===here));
+    content=peers.map(p=>{
+      const source=cache.features.get(p.from),target=cache.features.get(p.to);
+      if(!source||!target)return '';
+      const reason={
+        wiki:p.detail+(p.detail===1?' explicit Wiki connection':' explicit Wiki connections'),
+        pages:'Mutual page similarity',content:'Mutual territory similarity',
+        domain:'Shared domain',subdomain:'Shared subdomain',project:'Shared project'
+      }[p.reason];
+      const detail=['project','subdomain','domain'].includes(p.reason)?' · '+rTitle(p.detail):'';
+      const visible=target.members.some(pid=>cache.visible.has(pid));
+      const title=esc(source.label)+' ↔ '+esc(target.label);
+      return '<button type="button" class="hov" '+act('relationalPick',target.id)+(visible?'':' disabled')+'>'+
+        '<b>'+title+'</b><span>'+esc(reason+detail)+(visible?'':' · Filtered')+'</span></button>';
+    }).join('');
+  }
+  return '<section class="island-why" aria-label="Island placement"><div class="cap">Island placement</div>'+content+'</section>';
+}
+function rTerritoryInspector(f){
+  const members=f.members.filter(id=>relationalCache.visible.has(id));
+  return '<div class="island-heading"><h2>'+esc(f.label)+'</h2>'+members.length+
+    (members.length===1?' page':' pages')+'</div>'+rIslandExplanation(f.id)+
+    '<section class="island-why" aria-label="Territory pages"><div class="cap">Pages</div>'+
+    members.map(id=>'<button type="button" class="hov" '+act('find',id)+'>'+esc(byId[id].title)+'</button>').join('')+'</section>';
 }
 function relationalLegend(pages){
   const counts=new Map();
@@ -145,6 +189,7 @@ function rRequest(){
       if(countryOf.size!==ids.size||data.pages.length!==ids.size)throw Error('Incomplete map');
       for(const p of data.pages)if(!features.has(p.country)||!features.has(p.region))throw Error('Invalid map hierarchy');
       cache.data=data;cache.original={features,coasts:data.lands.map(f=>rPath(f))};cache.countryOf=countryOf;
+      cache.landOf=new Map(data.lands.flatMap(land=>land.members.map(cid=>[cid,land.id])));
       rPlaceIslands(cache);
       if(relationalFocus&&!features.has(relationalFocus))relationalFocus=null;
       if(relationalPendingPage){rFit(relationalPendingPage,true);relationalPendingPage=null;}
@@ -503,7 +548,7 @@ function refreshRelational(svg){
   const arcs=rArcs(svg,v,cache),f=features.get(relationalFocus);
   document.getElementById('r-level').textContent=candidates.some(f=>f.kind==='page')?'PAGES / RELATIONAL':candidates.some(f=>f.kind==='region')?'REGIONS / RELATIONAL':'WORLD / RELATIONAL';
   document.getElementById('r-location').textContent=f?(f.kind==='page'?byId[f.id].title:f.label):'Whole wiki';
-  document.getElementById('atlas-density').textContent=Math.round(relationalCamera.zoom*100)+'% · '+html.length+' labels · '+arcs+' links';
+  document.getElementById('atlas-density').textContent=Math.round(relationalCamera.zoom*100)+'% · '+html.length+' labels · '+arcs+' visible links';
 }
 function bindRelationalAtlas(){
   relationalResize?.disconnect();

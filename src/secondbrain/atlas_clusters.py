@@ -187,7 +187,17 @@ def current_affinity(target: Path, graph: dict, *, for_layout=False):
             seen.add((a, b))
         if max(degrees.values(), default=0) > NEIGHBOR_LIMIT:
             return None
-        result["layout_id"] = hashlib.sha256(json.dumps(pairs).encode()).hexdigest()[:20]
+        # The local cache can arrive after the grouping snapshot or be removed.
+        # Only an opaque invalidation key leaves this process.
+        stamp = None
+        if graph.get("_layout_hashes"):
+            try:
+                info = target.with_suffix(".vectors.json").lstat()
+                stamp = (info.st_ino, info.st_size, info.st_ctime_ns)
+            except OSError:
+                pass
+        identity = (snapshot["profile"], snapshot["policy"], pairs, stamp)
+        result["layout_id"] = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:20]
         if for_layout:
             result["neighbors"] = pairs
         return result
@@ -233,6 +243,27 @@ def _cached_vectors(path, profile, policy):
         return result
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
         return {}
+
+
+def layout_vectors(target, graph, profile):
+    """Reconstruct visible page vectors from the existing private cache, on a map miss."""
+    import numpy as np
+
+    hashes = graph.get("_layout_hashes", {})
+    if not hashes:
+        return {}
+    cached = _cached_vectors(target.with_suffix(".vectors.json"), profile, graph["policy"])
+    result = {}
+    for path, keys in hashes.items():
+        if not keys or any(key not in cached for key in keys):
+            continue
+        # Same deduplication and normalization as embedding_affinity.
+        with np.errstate(over="ignore", invalid="ignore"):
+            mean = np.mean([json.loads(cached[k]) for k in sorted(keys)], axis=0, dtype=np.float64)
+            norm = np.linalg.norm(mean)
+        if np.isfinite(norm) and norm > 0:
+            result[path] = mean / norm
+    return result
 
 
 def publish_affinity(connection, generation: str, target: Path):

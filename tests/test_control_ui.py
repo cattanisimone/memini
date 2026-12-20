@@ -700,3 +700,46 @@ def test_atlas_inspector_rejects_withdrawn_evidence(target):
     reader = atlas_reader(EXTERNAL, {"evidence_ids": [target]})
     with pytest.raises(ValueError, match="unavailable"):
         reader.page_preview(SHA, page["id"], full=True)
+
+
+def test_private_layout_cache_uses_only_complete_visible_pages_and_never_leaves_server(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from secondbrain import control_ui
+    from secondbrain.atlas_clusters import TOPIC_FILE, _write_private
+    documents = {
+        "wiki/visible.md": b"# Radio\n\nSignal log.\n\n## Details\n\nChannel one.",
+        "wiki/index.md": b"# Index\n\nNavigation.",
+        "wiki/hidden.md": b"---\nid: hidden\n---\n# Hidden\n\nSecret.",
+        ".brain/forget.json": b'{"version":1,"entries":[{"id":"f","page_ids":["hidden"]}]}'
+    }
+    hashes = {}
+    raw = build_graph(WIKI, RAW, SHA, documents, documents.__getitem__, layout_hashes=hashes)
+    assert set(hashes) == {"wiki/visible.md"}
+    raw.update(communities={"groups":[]}, _layout_hashes=hashes)
+    reader = control_ui.Reader({})
+    reader._wiki = SimpleNamespace(graph=lambda:raw)
+    monkeypatch.setattr(control_ui, "DEFAULT_STATE", tmp_path)
+    target = tmp_path / TOPIC_FILE
+    profile = "fixture"
+    snapshot = {"version":TOPIC_VERSION, "revision":SHA, "policy":raw["policy"],
+                "profile":profile, "eligible":1, "groups":[], "distance_cut":None, "neighbors":[]}
+    _write_private(target, snapshot)
+    identity = reader.graph()["topics"]["layout_id"]
+    vector_path = target.with_suffix(".vectors.json")
+    keys = sorted(hashes["wiki/visible.md"])
+    assert len(keys) >= 2
+    payload = {"policy":raw["policy"], "profile":profile,
+               "vectors":{k:json.dumps([1]+[0]*383) for k in keys}}
+    _write_private(vector_path, payload)
+    public = reader.graph()
+    assert public["topics"]["layout_id"] != identity
+    assert "_load_vectors" not in public and all(k not in json.dumps(public) for k in keys)
+    private = reader.graph(for_layout=True)
+    assert set(private["_load_vectors"]()) == {"wiki/visible.md"}
+    vector_path.chmod(0o644)
+    assert not reader.graph(for_layout=True)["_load_vectors"]()
+    for change in ({"policy":"wrong"}, {"profile":"other"}, {"vectors":{keys[0]:payload["vectors"][keys[0]]}}):
+        _write_private(vector_path, dict(payload, **change))
+        assert not reader.graph(for_layout=True)["_load_vectors"]()
+    _write_private(target, dict(snapshot, revision="stale"))
+    assert "_load_vectors" not in reader.graph(for_layout=True)
