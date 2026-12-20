@@ -23,6 +23,8 @@ jobs:
           python scripts/check_public.py
           python -m pytest -q tests deploy/local
           node --test mcp/*.test.mjs
+          python -m pip install --no-deps -e packages/mail
+          python -m pytest -q packages/mail/tests
           python scripts/build_release.py "$RUNNER_TEMP/artifacts"
       - name: Install outside the source tree
         working-directory: ${{ runner.temp }}
@@ -32,6 +34,9 @@ jobs:
           python3 -m venv ../installed
           ../installed/bin/python -m pip install ./memini_workbench-*.whl
           ../installed/bin/memini demo
+          ../installed/bin/python -c 'import importlib.util as u; assert not u.find_spec("memini_collector_mail")'
+          ../installed/bin/python -m pip install ./memini_collector_mail-*.whl
+          ../installed/bin/python -I -c 'import memini_collector_mail'
           mkdir ../runtime
           tar -xzf memini-runtime-*.tar.gz -C ../runtime
           python3 ../runtime/deploy/supabase/stage.py ../edge

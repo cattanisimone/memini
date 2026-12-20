@@ -31,6 +31,10 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
                                  if p.name not in {"SHA256SUMS", "release.json"}}
     checks = (out / "SHA256SUMS").read_text().splitlines()
     assert sorted(checks) == sorted(f"{digest(p)}  {p.name}" for p in out.iterdir() if p.name != "SHA256SUMS")
+    plugin, = out.glob("memini_collector_mail-*.whl")
+    with zipfile.ZipFile(plugin) as z:
+        assert "memini_collector_mail/__init__.py" in z.namelist()
+        assert not any(n.startswith(("secondbrain/", "tests/")) for n in z.namelist())
     wheel, = out.glob("memini_workbench-*.whl")
     runtime, = out.glob("memini-runtime-*.tar.gz")
     with zipfile.ZipFile(wheel) as z:

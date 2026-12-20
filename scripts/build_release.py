@@ -36,7 +36,8 @@ def sha(data):
 
 
 def snapshot(revision, source):
-    paths = [*RUNTIME, "pyproject.toml", "MANIFEST.in", "src/secondbrain", "deploy/supabase/migrations"]
+    paths = [*RUNTIME, "pyproject.toml", "MANIFEST.in", "src/secondbrain", "deploy/supabase/migrations",
+             "packages/mail/pyproject.toml", "packages/mail/LICENSE", "packages/mail/src"]
     with tarfile.open(fileobj=io.BytesIO(git("archive", revision, "--", *paths))) as archive:
         for member in archive:
             if member.isdir():
@@ -81,6 +82,7 @@ def build(output):
         project = tomllib.loads((source / "pyproject.toml").read_text())["project"]
         version = project["version"]
         build_wheel(source, stage, epoch)
+        build_wheel(source / "packages/mail", stage, epoch)
         wheel, = stage.glob("memini_workbench-*.whl")
         schema = (source / SCHEMA).read_bytes()
         with zipfile.ZipFile(wheel) as z:

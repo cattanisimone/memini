@@ -32,7 +32,11 @@ your OS and enabled extras. Use a new environment on every upgrade.
 A build from the same unreleased version can still have a different commit.
 Never select a candidate by wheel filename alone.
 
-The wheel owns the Python worker, CLI, UI assets and schema. The matching
+The optional [Mail module](../packages/mail/README.md) has its own wheel.
+Install it only in environments that bind an approved reader. A build creates
+both wheels. No optional reader is installed by the core.
+
+The core wheel owns the Python worker, CLI, UI assets and schema. The matching
 runtime contains the gateway, local deployment templates, Edge staging
 utility, migrations and identical schema for Compose. Apply the relevant
 [deployment instructions](deployment.md) separately. Keep configuration,
