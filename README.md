@@ -69,7 +69,7 @@ An **extractor** reads one source and publishes evidence to **Raw**. The framewo
 
 MCP capture and account imports also feed Raw. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
 
-During ingestion, Dreamer can [check an existing Raw reference](docs/dreamer-sources.md) through a configured read-only MCP service. The Wiki keeps both the original account and a dated reference to the document.
+During ingestion, Dreamer can [check a reference in Raw](docs/dreamer-sources.md) through a read-only MCP endpoint configured for the worker. Connections in your chat client stay separate. The Wiki keeps the original account and a dated reference to the document.
 
 [![Memory view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
 
@@ -144,6 +144,7 @@ Start with the [deployment guide](docs/deployment.md) for the deployment view, a
 | --- | --- |
 | Keep capture and search available while the worker sleeps | [Supabase gateway and index](docs/supabase.md) · [Auth0 with GitHub sign-in](docs/auth0.md) · [Optional Edge E5](docs/supabase.md#optional-edge-e5) |
 | Serve MCP and the index from a Mac | [Local bootstrap with Keycloak and Docker Compose](deploy/local/README.md) |
+| Check a document mentioned in Raw | [Can Dreamer use my existing connector?](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector) |
 | Use an existing model subscription | [Local Codex login, Claude quota fallback and job scheduling](docs/workers.md) |
 | Inspect the graph, runs and usage | [Control room, local receipts and optional Grafana Cloud](docs/monitoring.md) |
 | Connect ChatGPT to your instance | [Package the optional plugin and verify Ideas consent](integrations/chatgpt-plugin/README.md) |

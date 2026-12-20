@@ -6,7 +6,7 @@ Run these steps as the OS user that will own the scheduled jobs. Use a dedicated
 
 ## 1. Sign in on the worker
 
-For optional [document and public reference checks](dreamer-sources.md), configure the Dreamer job only. Dry runs may contact those services. The same three lookup rounds cover Git and external documents.
+Signing in to a model CLI does not grant Dreamer access to that client’s MCP connections. For optional [document and public reference checks](dreamer-sources.md), use a compatible endpoint with credentials scoped to the Dreamer job. Keep reader tokens out of settings shared with Indexer. [Verify a read](dreamer-sources.md#verify-a-read) under the scheduled account. Dry runs may contact those services. Git and document lookups share three rounds.
 
 Install the official [Codex CLI](https://developers.openai.com/codex/cli/) and, if you intend to use fallback, [Claude Code](https://code.claude.com/docs/en/setup). Use each provider's interactive login on this host. Check the active account and plan privately.
 
@@ -39,7 +39,7 @@ The [adapter](../src/secondbrain/dreamer_model.py) and [login checks](../src/sec
 
 ## 2. Run once
 
-The [Memini CLI](cli.md#run-workers-on-their-host) can run Dreamer and Indexer with the same private settings and supervisor locks. Use `memini dream --dry-run` with the worker settings to preview a pass.
+The [Memini CLI](cli.md#run-workers-on-their-host) can run Dreamer and Indexer with the same private settings and supervisor locks. Start with a preview using a [fictional capture](deployment.md#first-end-to-end-check).
 
 Complete [setup](setup.md) and provision one database first. From the checkout, activate the installed virtual environment. Pick **one** configuration. The following example uses the hybrid worker. For the Mac bootstrap replace the `JOBS` line with `JOBS="$PWD/deploy/local/.runtime/jobs.json"`.
 
@@ -48,13 +48,17 @@ Complete [setup](setup.md) and provision one database first. From the checkout, 
 JOBS="$HOME/.config/memini/jobs.json"
 STATE="$HOME/Library/Application Support/Memini"
 chmod 600 "$JOBS"
+memini dream --config "$JOBS" --state "$STATE" --dry-run
+```
+
+The preview skips Git writes. It can still send evidence to a model or a configured document service and consume quota. A job with no pending evidence may exit without testing the model. For other preview options, the Mac bootstrap supports `python deploy/local/manage.py run dreamer --dry-run`. The direct command `python -m secondbrain.dreamer --dry-run` reads settings from the environment.
+
+**The next two commands write to the Wiki and index.** After reviewing the preview, run them with the same settings. Check the Wiki commit, then check the indexed revision.
+
+```sh
 python -m secondbrain.supervisor run dreamer --config "$JOBS" --state "$STATE"
 python -m secondbrain.supervisor run indexer --config "$JOBS" --state "$STATE"
 ```
-
-These commands **write** Wiki and the index. Use [the fictional capture](deployment.md#first-end-to-end-check) first. Check the Wiki commit, then check the indexed revision. A job with no pending evidence may exit without ever testing the CLI.
-
-For a preview before writing Wiki, the Mac bootstrap supports `python deploy/local/manage.py run dreamer --dry-run`. On other hosts inject the private job settings through your secret manager and run `python -m secondbrain.dreamer --dry-run`. The direct module reads environment variables. A dry run can still send evidence and consume quota.
 
 ### Review and typed links
 

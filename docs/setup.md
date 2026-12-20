@@ -43,7 +43,7 @@ Create a GitHub App for the new instance and install it only on its Raw and Wiki
 | [Optional extractor](extractors.md) | Read one authorized source, read and write only its private Raw destination |
 | Optional project reader | Read only selected project repositories through a separate App |
 
-Optional [document checks](dreamer-sources.md) use separate read-only credentials in the Dreamer job. Leave `BRAIN_DREAM_SOURCES_FILE` unset for an isolated installation.
+Leave `BRAIN_DREAM_SOURCES_FILE` unset for a standard installation. If you already use Notion or another MCP connector, [check whether the worker can use it](dreamer-sources.md#can-dreamer-use-my-existing-connector). A connector available only in Claude Code does not enable scheduled document checks. You can finish setup without adding a bridge.
 
 Start with project reading, passive capture and account imports disabled. Add the work sources individually after checking which repositories and accounts the instance can access.
 
