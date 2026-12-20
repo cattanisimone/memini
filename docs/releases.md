@@ -1,0 +1,45 @@
+# Installable releases
+
+Build from a reviewed commit in a full checkout. The command reads Git HEAD,
+including the dependency lock, and ignores local files and uncommitted edits.
+Run the public checks in [development](development.md) before publishing.
+Use the same Python and build tools when comparing artifact hashes.
+
+```sh
+python -m pip install 'setuptools>=77.0.3' wheel build
+python scripts/build_release.py ../release
+cd ../release
+shasum -a 256 -c SHA256SUMS
+python -m venv ../installed
+../installed/bin/python -m pip install ./memini_workbench-*.whl
+../installed/bin/memini demo
+mkdir ../runtime
+tar -xzf memini-runtime-*.tar.gz -C ../runtime
+cd ../runtime
+deno cache --frozen --lock=deno.lock mcp/mod.ts
+python deploy/supabase/stage.py ../edge
+```
+
+Choose new directories. Python 3.11+ is required. Install Deno 2 with v5
+lockfile support to prepare the MCP gateway. The demo uses a temporary
+fixture. Staging prepares files locally and starts no services.
+
+Keep the version, full commit ID and artifact digests from `release.json` in
+your installation. Compare them with your separately reviewed lock before
+installing. The checksums shipped next to a download only detect changes
+relative to that list. Pin transitive Python dependencies separately for
+your OS and enabled extras. Use a new environment on every upgrade.
+A build from the same unreleased version can still have a different commit.
+Never select a candidate by wheel filename alone.
+
+The wheel owns the Python worker, CLI, UI assets and schema. The matching
+runtime contains the gateway, local deployment templates, Edge staging
+utility, migrations and identical schema for Compose. Apply the relevant
+[deployment instructions](deployment.md) separately. Keep configuration,
+credentials, agent preferences, models, persistent stores and scheduled jobs
+outside the release directory. Stop writers during a switch and keep the
+previous environment and configuration. Changing code does not revert
+writes or database migrations.
+
+CI checks a build and clean installation. It does not publish artifacts,
+change any installation, start a model or migrate a database.
