@@ -370,6 +370,30 @@ The relay moved uphill. {ref}
                                 self.encoder.profile if hybrid else None,
                                 json.dumps(filters or {}))).fetchone()[0]
 
+    def test_name_lookup_beats_frequent_mentions_without_widening_scope(self):
+        for kind, name, stem, title in (
+            ("project", "Aurora Lab", "projects/aurora-lab", "Aurora Lab and the radio team"),
+            ("person", "Alix Neve", "people/pilot", "Alix Neve"),
+        ):
+            with self.subTest(kind=kind):
+                target = "wiki/" + stem + ".md"
+                pages = {target: f"---\nid: entity\ntype: {kind}\ncontext: work\ntitle: {title}\n---\nRadio tests."}
+                for n in range(55):
+                    pages[f"wiki/notes/item-{n}.md"] = (
+                        f"---\ntype: note\ncontext: work\n---\n# {name} item {n}\n" + (name + " ") * 20 + str(n)
+                    )
+                reconcile(self.db, Wiki(pages), self.encoder)
+                for hybrid in (False, True):
+                    found = self.recall(name.upper(), hybrid=hybrid, limit=1)["results"]
+                    self.assertEqual(found[0]["path"], target)
+                    self.assertEqual(self.recall(name, context="other")["results"], [])
+                    for filters in ({"type":"note"}, {"group_by":"passage"}, {"include_indexes":True}):
+                        sampled = self.recall(name, filters, hybrid=hybrid)["results"]
+                        self.assertTrue(sampled)
+                        self.assertNotEqual(sampled[0]["path"], target)
+                    self.assertFalse(self.recall(name, {"kind":"decision"}, hybrid=hybrid)["results"])
+                    self.assertNotEqual(self.recall(name + " item", hybrid=hybrid)["results"][0]["path"],target)
+
     def test_natural_questions_recover_without_widening_negative_controls(self):
         fixtures = Path(__file__).parent / "fixtures"
         cases = json.loads((fixtures / "bilingual_search.json").read_text(encoding="utf-8"))
