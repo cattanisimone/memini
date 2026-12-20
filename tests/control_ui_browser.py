@@ -1436,6 +1436,20 @@ def check_production_scale(context, record_page_error):
     # Reuse the response, including the paths used for clipping and hit testing.
     islands = page.get_by_label("Island layout", exact=True)
     expect(islands).to_have_value("relations")
+    # Keep room for platform-specific select widths without shrinking the map.
+    search = page.locator(".graph-search-row").bounding_box()
+    control = islands.bounding_box()
+    assert search["x"]+search["width"] <= control["x"]
+    assert search["y"] <= control["y"] < search["y"]+search["height"]
+    page.set_viewport_size({"width":390, "height":844})
+    settings = page.get_by_role("button", name="Map settings")
+    expect(settings).to_be_visible()
+    expect(islands).to_be_hidden()
+    settings.click()
+    expect(islands).to_be_visible()
+    settings.click()
+    page.set_viewport_size(original_size)
+    expect(islands).to_be_visible()
     def placement():
         return atlas.evaluate("""svg => {
             const path = sel => svg.querySelector(sel).getAttribute('d');
