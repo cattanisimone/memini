@@ -59,6 +59,20 @@ test("discovery is public; initialize and tools honor bearer scopes and trusted 
   assert.equal((await handler(rpc(message("ping"),{url:"https://internal/internal"}))).status,200);
 });
 
+test("discovery by Claude Code behind a rewritten path advertises the public issuer",async()=>{
+  const version="2026-07-28", prefix="io.modelcontextprotocol/";
+  const discover=(settings,agent,token=null)=>makeHandler({...settings,service:service()})(rpc(
+    message("server/discover",{_meta:{[prefix+"protocolVersion"]:version,[prefix+"clientCapabilities"]:{}}}),
+    {token,headers:{"MCP-Protocol-Version":version,"Mcp-Method":"server/discover","User-Agent":agent}}));
+  const agent="claude-code/1.0";
+  const initial=await discover(config,agent);
+  assert.equal(initial.status,401);
+  assert.ok(initial.headers.get("WWW-Authenticate").includes(base+"/.well-known/oauth-protected-resource"));
+  assert.equal((await discover({...config,innerPath:"/mcp"},agent)).status,200);
+  assert.equal((await discover(config,agent,"reader")).status,200);
+  assert.equal((await discover(config,"other/1")).status,200);
+});
+
 test("OAuth connection confirmation requires at least one usable tool grant",async()=>{
   const handler=makeHandler({...config,service:service()});
   const probe=headers=>handler(new Request(base,{method:"POST",headers:{Accept:"*/*","Content-Length":"0",...headers}}));
@@ -251,6 +265,28 @@ test("an inaccessible Git tree fails closed when looking up the current forget r
 });
 
 import {ideaService,withIdeas} from "./ideas.mjs";
+test("only the opted-in Ideas worker gets bounded feedback from a visible dismissal",async()=>{
+  const token=await digest("Bearer fixture");
+  let status="dismissed", enabled=false, revoked=false;
+  const api={tools:{idea_fetch:async({id})=>{
+    if(revoked)throw new Error("no longer visible");
+    return {id,status,events:[{action:"dismiss",feedback:"old"},{action:"dismiss",feedback:"a".repeat(900)},
+                              {action:"comment",feedback:"private"}]};
+  }}};
+  const gateway=withIdeas(()=>null,api,name=>name==="BRAIN_IDEATOR_FEEDBACK"?(enabled?"1":"0"):token);
+  const read=(role,method="dismissal")=>gateway(new Request(base,{method:"POST",
+    headers:{"x-brain-ideas":role,authorization:"Bearer fixture"},body:JSON.stringify({method,args:{id:"a".repeat(32)}})}));
+  assert.equal((await read("worker")).status,403);
+  enabled=true;
+  assert.equal((await read("ui")).status,403);
+  assert.equal((await read("worker","idea_fetch")).status,403);
+  assert.deepEqual(await (await read("worker")).json(),{feedback:"a".repeat(480)});
+  status="pending";
+  assert.deepEqual(await (await read("worker")).json(),{feedback:""});
+  revoked=true;
+  assert.equal((await read("worker")).ok,false);
+});
+
 test("Ideas isolate generation, deduplicate, require current versions, and repair interrupted acceptance",async()=>{
   const files={}, sent=new Set();
   let rev=0, interrupted=true,forget=null;

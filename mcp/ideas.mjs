@@ -137,6 +137,12 @@ export function withIdeas(handler,api,getenv){
       requireInput(object(args),"Invalid request.");
       let result;
       if(role==="worker"&&method==="publish")result=await api.publish(args);
+      else if(role==="worker" && method==="dismissal" && getenv("BRAIN_IDEATOR_FEEDBACK")==="1"){
+        // Use the ordinary visibility and withdrawal policy. No author or event log.
+        const item=await api.tools.idea_fetch({id:args.id});
+        const event=item.status==="dismissed" && item.events.findLast(e=>e.action==="dismiss");
+        result={feedback:typeof event?.feedback==="string" ? event.feedback.slice(0,480) : ""};
+      }
       else if(typeof method==="string"&&Object.hasOwn(api.tools,method)&&(role==="ui"||method==="ideas_list"))
         result=await api.tools[method](args,{issuer:"mac-ui",subject:"tailnet-owner"});
       else return new Response(null,{status:403});

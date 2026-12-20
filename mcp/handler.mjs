@@ -170,7 +170,14 @@ export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],auth
     } : data},status,headers);
     const unknown=()=>rpc(id,{error:err(-32601,"Method not found.")},modern?404:200);
     switch(method) {
-      case "server/discover": return result({supportedVersions:versions,capabilities:{tools:{}}});
+      case "server/discover":
+        // Supply the public resource metadata before the client caches an origin-wide
+        // issuer behind a path rewrite. This hint never changes authentication or grants.
+        if (!principal && innerPath && clean(innerPath)!==publicPath &&
+            req.headers.get("user-agent")?.toLowerCase().startsWith("claude-code/")) {
+          return jsonResponse({error:"Bearer access token required."},401,connectionChallenge);
+        }
+        return result({supportedVersions:versions,capabilities:{tools:{}}});
       case "initialize": {
         if (modern) return unknown();
         if (typeof params.protocolVersion!=="string" || !object(params.capabilities) ||
