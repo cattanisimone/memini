@@ -345,6 +345,12 @@ def extractor_history(folder, checkpoint):
     return sorted(rows, key=lambda row:receipt_time(row["finishedAt"]), reverse=True)[:30]
 
 
+def latest_extractor_run(history):
+    """Use a Raw publication as initial evidence only until the first worker receipt."""
+    return next((row for row in history if row["source"] == "Local execution receipt"),
+                history[0] if history else None)
+
+
 def daily_schedule(label):
     """Read the installed launchd calendar without exposing private plist data."""
     path = Path.home() / "Library" / "LaunchAgents" / (label + ".plist")
@@ -715,7 +721,7 @@ class Reader:
         emit("dreamer", "Dreamer worker", state, tone, "Supervisor lock and local receipts", detail)
         extractor_worker = worker_state(self.extractor_dir / "run.lock")
         history = extractor_history(self.extractor_dir / "receipts", checkpoint)
-        latest_export = history[0] if history else None
+        latest_export = latest_extractor_run(history)
         state, tone, detail, ended = job_health(latest_export, extractor_worker)
         if latest_export and latest_export["source"] == "Raw export checkpoint":
             if tone == "ok":
@@ -723,6 +729,8 @@ class Reader:
             detail = "Latest published export checkpoint. " + detail.replace("execution", "export")
             if not raw_current and tone == "ok":
                 state, tone = "Checkpoint stale", "warn"
+        elif history and history[0]["source"] == "Raw export checkpoint" and tone == "fail":
+            detail += " A newer export was published separately. The worker has not recorded a recovery."
         export_checkpoint = None
         if checkpoint:
             try:
