@@ -605,7 +605,8 @@ def check_browser():
         navigation.get_by_role("link", name="Ideas").click()
         expect(page.locator(".idea-page")).to_be_visible()
         expect(rail).to_have_css("width", f"{before['width']}px")
-        assert navigation.locator(".nav-i").first.bounding_box() == first_item
+        after = navigation.locator(".nav-i").first.bounding_box()
+        assert after == first_item, (first_item, after)
         rows = page.locator(".idea-row")
         expect(rows).to_have_count(3)
         expect(rows.nth(2).locator(".ir-kind")).to_have_text("Automation")
@@ -741,6 +742,7 @@ def check_browser():
         expect(dreamer.locator(".arch-dot.fail")).to_have_count(1)
         dreamer.press("Enter")
         expect(drawer).to_contain_text("Checks repeated cited statements")
+        expect(drawer).to_contain_text("Optional instance guidance")
         expect(drawer.get_by_role("region",name="Execution history").get_by_role("link",name=re.compile("Rome"))).to_have_count(1)
         expect(drawer.get_by_text("Informational backlog.")).to_be_visible()
         drawer.get_by_role("button",name="Close details").click()

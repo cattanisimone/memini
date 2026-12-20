@@ -66,12 +66,59 @@ memini dream --config "$JOBS" --state "$STATE" --dry-run
 
 The preview skips Git writes. It can still send evidence to a model or a configured document service and consume quota. A job with no pending evidence may exit without testing the model. For other preview options, the Mac bootstrap supports `python deploy/local/manage.py run dreamer --dry-run`. The direct command `python -m secondbrain.dreamer --dry-run` reads settings from the environment.
 
-**The next two commands write to the Wiki and index.** After reviewing the preview, run them with the same settings. Check the Wiki commit, then check the indexed revision.
+**The next two commands write to the Wiki and index.** For optional [Dreamer preferences](#personalize-dreamer), check the effective profile before running them. After reviewing the preview, run them with the same settings. Check the Wiki commit, then check the indexed revision.
 
 ```sh
 python -m secondbrain.supervisor run dreamer --config "$JOBS" --state "$STATE"
 python -m secondbrain.supervisor run indexer --config "$JOBS" --state "$STATE"
 ```
+
+### Personalize Dreamer
+
+The worker has a complete prompt and defaults. To add private preferences,
+keep `instance.toml` outside the software installation, next to an
+`agents/dreamer.md` file. Omit any setting you do not need.
+
+```toml
+format = 1
+
+[agents.dreamer]
+page_limit = 8
+review_when_idle = false
+guidance_file = "agents/dreamer.md"
+```
+
+For example, the fictional Aurora team might put this in the Markdown file.
+
+> For instrument changes, include the documented reason and rejected
+> alternatives. Keep tentative proposals distinct from completed work.
+
+Inspect the profile offline with a synthetic empty input. This command prints
+private instructions to the terminal. Keep its output out of logs.
+
+```sh
+python -m secondbrain.dreamer --instance ./instance.toml --show-profile
+```
+
+Set `BRAIN_INSTANCE_FILE` to an absolute path in the worker settings or pass
+`--instance` to select the file for one invocation. The explicit path takes
+priority. The command-line `--page-limit` overrides the file (2 to 16, default
+6). Idle organization is enabled by default. Disabling it still allows new
+evidence and withdrawals to be processed. An external scheduler can skip
+starting the process entirely when it has checked for both.
+
+Only ingestion and periodic organization receive these preferences. Entity
+checks, classification, backfills and idea generation keep their own rules.
+The additional input can increase token usage on each model call, including
+retries and any configured fallback. It grants no tools, permissions or
+access to new sources. Keep secrets out of instructions. Enforce exclusions
+before evidence reaches the worker.
+
+Use a nonempty UTF-8 Markdown file within the instance directory, up to 4096
+bytes. Invalid settings fail before the stores are opened. Keep the previous
+file and profile fingerprint alongside the pinned software revision. Changing
+guidance invalidates disposable idle-review hints only. Removing the setting
+restores the base prompt on the next run. No automatic replay takes place.
 
 ### Review and typed links
 

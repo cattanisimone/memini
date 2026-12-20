@@ -17,6 +17,8 @@ extractors.yaml
 extractors.yml
 instances.yaml
 instances.json
+instance.toml
+/agents/
 
 *.key
 *.p12

@@ -13,14 +13,15 @@ import subprocess
 import sys
 import tarfile
 from contextlib import closing, contextmanager, nullcontext
+from functools import partial
 from pathlib import Path
 
-from . import dreamer_notes, telemetry
+from . import dreamer_notes, dreamer_profile, telemetry
 from .dreamer_inputs import (
     collect_evidence, collect_requests, context_pages, evidence_units, raw_paths, record_handling,
     scheduled_batch_size,
 )
-from .dreamer_model import call_model
+from .dreamer_model import INSTRUCTIONS, call_model, render_prompt
 from .dreamer_entities import review_profiles
 from .dreamer_policy import FORGET, REDIRECTS, STATE, expand_forget, markdown, packed, render, classification_catalog
 from .dreamer_policy import prune_relations
@@ -104,18 +105,18 @@ def wiki_snapshot(wiki, sha, files, blobs):
 
 def run_once(raw, wiki, *, model=call_model, projects=None, dry_run=False, writers=(),
              batch_size=4, chunk_chars=5500, page_limit=6, body_limit=16000,
-             review_when_idle=True, validation_feedback=(), wiki_blobs=None, review_path=None, semantic=None):
+             review_when_idle=True, guidance="", validation_feedback=(), wiki_blobs=None, review_path=None, semantic=None):
     with telemetry.run(dry_run=dry_run) as monitor, telemetry.span("dreamer.attempt"):
         result = _pass(raw, wiki, model=model, projects=projects, dry_run=dry_run, writers=writers,
                        batch_size=batch_size, chunk_chars=chunk_chars, page_limit=page_limit,
-                       body_limit=body_limit, review_when_idle=review_when_idle,
+                       body_limit=body_limit, review_when_idle=review_when_idle, guidance=guidance,
                        validation_feedback=validation_feedback, wiki_blobs=wiki_blobs, review_path=review_path, semantic=semantic)
         telemetry.annotate_summary(result, monitor)
         return result
 
 
 def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_chars, page_limit,
-          body_limit, review_when_idle, validation_feedback, wiki_blobs, review_path, semantic):
+          body_limit, review_when_idle, guidance, validation_feedback, wiki_blobs, review_path, semantic):
     if not ((batch_size is None or 1 <= batch_size <= 16) and 256 <= chunk_chars <= 16000
             and 2 <= page_limit <= 16 and 256 <= body_limit <= 24000):
         raise ValueError("invalid Dreamer batch or context bounds")
@@ -184,6 +185,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     consulted_projects = False
     note_key, batches, reviewed = None, [], []
     if not forget_pass:
+        if guidance and model is call_model:
+            model = partial(call_model, guidance=guidance)
         with telemetry.span("dreamer.evidence"):
             rows = collect_evidence(raw, raw_sha, raw_files, state, entries, batch_size, chunk_chars)
             wiki_rows = []
@@ -194,6 +197,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                     candidate_lookup = lambda seeds: semantic.candidates(pages, wiki_files, forget_hash, rows, seeds)
                 if review_path and not rows and not validation_feedback:
                     note_key = dreamer_notes.scope(raw, raw_sha, wiki, wiki_files, page_limit, body_limit, writers)
+                    if guidance:
+                        note_key = hashlib.sha256((note_key + guidance).encode()).hexdigest()
                     batches = dreamer_notes.read(review_path, note_key)
                 wiki_rows, editable, sources = context_pages(
                     pages, wiki_sha, wiki, state, rows, page_limit, body_limit, blocked=bool(entries),
@@ -248,7 +253,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
 
 
 def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
-                project_scope=nullcontext, wiki_cache=None, **pass_options):
+                project_scope=nullcontext, wiki_cache=None, review_when_idle=True, **pass_options):
     """Publish successive passes until the current raw queue is empty."""
     if not 0 <= retries <= 5:
         raise ValueError("retries must be between 0 and 5")
@@ -266,7 +271,7 @@ def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
                     with project_scope() as projects:
                         result = run_once(
                             raw, wiki, dry_run=dry_run, batch_size=batch_size, projects=projects,
-                            review_when_idle=passes == 0, validation_feedback=validation_feedback, wiki_blobs=wiki_blobs,
+                            review_when_idle=review_when_idle and passes == 0, validation_feedback=validation_feedback, wiki_blobs=wiki_blobs,
                             **pass_options)
                     break
                 except ProposalRejected as rejection:
@@ -318,7 +323,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="plan a pass without a Git write")
     parser.add_argument("--batch-size", type=int, help="override automatic sizing with 1..16 chunks per pass")
-    parser.add_argument("--page-limit", type=int, default=6, help="wiki pages per model input (2..16)")
+    parser.add_argument("--instance", type=Path, default=os.getenv("BRAIN_INSTANCE_FILE"),
+                        help="read [agents.dreamer] from this private TOML file")
+    parser.add_argument("--show-profile", action="store_true", help="print private settings and sample prompt offline")
+    parser.add_argument("--page-limit", type=int, help="wiki pages per model input (2..16, default 6)")
     parser.add_argument("--body-limit", type=int, default=16000,
                         help="full-page edit context in characters (256..24000)")
     parser.add_argument("--chunk-chars", type=int, default=5500,
@@ -327,6 +335,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not 0 <= args.retries <= 5:
         parser.error("--retries must be between 0 and 5")
+    try:
+        profile = dreamer_profile.load(args.instance, page_limit=args.page_limit)
+    except (OSError, RuntimeError, ValueError):
+        parser.error("Invalid Dreamer profile, check the TOML options and local guidance file")
+    if args.show_profile:
+        sample = {"mode": "ingest-and-review", "episodes": [], "wiki_pages": []}
+        print(json.dumps({"page_limit": profile.page_limit, "review_when_idle": profile.review_when_idle,
+                          "fingerprint": profile.fingerprint(INSTRUCTIONS),
+                          "prompt": render_prompt(sample, guidance=profile.guidance)}, ensure_ascii=False))
+        return
     raw = GitStore.from_env("raw", wait_for_rate_limit=True)
     wiki = GitStore.from_env("wiki", wait_for_rate_limit=True)
     writers = [w.strip() for w in os.getenv("BRAIN_FORGET_WRITERS", "").split(",") if w.strip()]
@@ -338,7 +356,8 @@ def main(argv=None):
                                  project_scope=open_project_scope, writers=writers, semantic=semantic,
                                  review_path=review_path,
                                  wiki_cache=wiki_cache,
-                                 batch_size=args.batch_size, page_limit=args.page_limit,
+                                 batch_size=args.batch_size, page_limit=profile.page_limit,
+                                 review_when_idle=profile.review_when_idle, guidance=profile.guidance,
                                  body_limit=args.body_limit, chunk_chars=args.chunk_chars)
             print(json.dumps(result, sort_keys=True))
     except BlockingIOError:
