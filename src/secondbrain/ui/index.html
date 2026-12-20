@@ -478,16 +478,20 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 
 /* Compact atlas chrome; expanding the key never resizes the map. */
 .workspace-main>header b{font-weight:500}
-.graph-title{display:grid;gap:8px;margin-top:10px}
-.graph-title:has(>.ctl){grid-template-columns:minmax(0,1fr) auto;column-gap:6px}
-.graph-title>.ctl{box-sizing:border-box}
-.graph-title h1{grid-column:1/-1;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.015em;margin:0}
+.graph-title{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+.graph-title h1{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.015em;margin:0}
 
 .graph-config-row{gap:6px}
 .graph-config-row :is(.ctl,.btn),.arch-actions>.btn{height:32px;box-sizing:border-box;font-size:12px}
 .graph-config-row select{font-weight:500}
 .graph-config-row .ctl{padding-left:8px;gap:5px}
 .graph-config-row select{field-sizing:content;max-width:180px}
+.graph-toolbar:has([data-act=islandLayout]){container:island-tools / inline-size}
+@container island-tools (min-width:1060px) and (max-width:1210px){
+ .graph-config-row{column-gap:4px}
+ .graph-config-row .ctl{padding-inline:5px 1px;gap:3px}
+ .graph-config-row .btn{padding-inline:5px}
+}
 .map-frame{position:relative;display:flex;flex:1;min-height:0;overflow:hidden}
 .map-inspect.btn{position:absolute;right:9px;top:9px;z-index:4;display:flex;gap:6px;align-items:center;height:32px;background:var(--paper)}
 .map-inspect.btn:hover{background:var(--soft)}
@@ -662,7 +666,7 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .phone-nav .dm-subnav a.nav-i{font-size:14px}
  .phone-nav .rail-toggle{margin-left:auto}
  .workspace-shell :is(input:not([type=checkbox]),textarea,select),.graph-search-row input[type=search]{font-size:16px!important}
- .graph-title{margin-top:7px;grid-template-columns:minmax(0,1fr)}
+ .graph-title{margin-top:7px}
  .graph-search-row>label,.graph-config-row :is(.ctl,.btn){height:42px}
  .graph-config-row{display:none;max-height:42dvh;overflow:auto;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
  .phone-settings .graph-config-row{display:grid}
@@ -1189,19 +1193,18 @@ function graphView() {
       ${results.map(n => `<button type="button" class="hov" ${act('find', n.id)} style="width:100%;display:grid;grid-template-columns:12px minmax(0,1fr);gap:2px 8px;align-items:center;padding:6px 8px;border-radius:0;text-align:left">${ndot(n)}<span style="font-size:12.5px;font-weight:580">${esc(n.title)}</span><span></span><span class="mono" style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.path)}</span></button>`).join('')}
     </div>` : q ? `<div id="matches" role="status" style="position:absolute;z-index:5;left:0;top:38px;padding:8px 12px;border:1px solid var(--line);border-radius:0;background:var(--paper);font-size:12px;color:var(--muted)">No page or path matches.</div>` : ''}
     </div>
-    ${phoneMedia.matches?'':islandControl}
     </div>
     <div class="graph-config-row" role="group" aria-label="Visualization settings">
     <label class="ctl">Atlas style <select aria-label="Atlas style" ${act('atlasStyle')}>${opt('graph', 'Graph', S.atlasStyle)}${opt('relational', 'Relational cartography', S.atlasStyle)}</select></label>
     <label class="ctl">Group layout <select aria-label="Group layout" ${act('groupBy')}>
       ${opt('none', relational ? 'Affinity layout' : 'None', S.groupBy)}${opt('community', 'Link communities', S.groupBy)}${opt('topic', 'Embedding affinity', S.groupBy)}${opt('classification', 'Classification', S.groupBy)}
     </select></label>
+    ${islandControl}
     <label class="ctl">Color by <select aria-label="Color by" ${act('colorBy')}>
       <optgroup label="Main">${opt('class:domain', 'Domain', S.colorBy)}${opt('class:project', 'Project', S.colorBy)}</optgroup>
       <optgroup label="Alternative">${['context','type','source','author','fresh','community','topic',...Object.keys(DIMS).filter(key=>key.startsWith('class:')&&!['class:domain','class:project'].includes(key))].map(key=>opt(key,esc(DIMS[key].label),S.colorBy)).join('')}</optgroup>
     </select></label>
     <label class="ctl">Size by <select aria-label="Size by" ${act(relational?'relationalSizeBy':'sizeBy')}>${relational?opt('relevance','Relevance',S.relationalSizeBy):''}${opt('cites', 'Citations', relational?S.relationalSizeBy:S.sizeBy)}${opt('links', 'Page links', relational?S.relationalSizeBy:S.sizeBy)}${opt('uniform', 'Uniform', relational?S.relationalSizeBy:S.sizeBy)}</select></label>
-    ${phoneMedia.matches?islandControl:''}
     ${S.groupBy === 'classification' ? `<div class="ctl" role="group" aria-label="Classification dimensions" style="height:auto;min-height:32px;flex-wrap:wrap;padding:4px 8px;max-width:100%;box-sizing:border-box">
       <span>Dimensions</span>${availableClassDims.map(dim=>`<label style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap"><input type="checkbox" ${act('classDim',dim)}${S.classDims.includes(dim)?' checked':''}${S.classDims.length===1 && S.classDims.includes(dim)?' disabled':''}> ${esc(classLabel(dim))}</label>`).join('')}
       </div><label class="ctl">Tag depth <select aria-label="Tag depth" ${act('classDepth')}>${[1,2,3,4,5,6].map(d=>opt(d,d===6?'All levels':d,S.classDepth)).join('')}</select></label>` : ''}
