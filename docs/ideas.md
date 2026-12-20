@@ -19,6 +19,8 @@ Search the current queue or use **J** and **K** to move between proposals. Inspe
 | Dismiss | Record a decision and, optionally, a reason for future rounds. |
 | Accept | Save an opportunity to Raw. This creates no task and starts no work. |
 
+By default Ideator uses previous titles to avoid duplicates. If the operator enables [dismissal feedback](workers.md#optional-review-settings), the Ideas API also lets the authenticated worker read private dismissal reasons. Ideator can include up to three relevant reasons per proposal in the review model request. This setting adds no MCP tools or decision permissions.
+
 ![Light mode with the four checks and a revisit date awaiting confirmation](screenshots/idea-checks.png)
 
 ## Review by purpose
@@ -34,7 +36,7 @@ The independent reviewer infers purpose without seeing the proposed label. A mis
 
 The inbox shows purpose alongside category. Search for `exploratory` or `practical` to narrow the list. Older records keep their previous checks. Accepting a question saves a hypothesis for reflection. Neither action starts work. The original weekly and inbox limits apply across both purposes together.
 
-[Issue 2](https://github.com/cattanisimone/memini/issues/2) describes the cost of a broader reviewer in vault-engine. These checks reuse the two supplied pages and the same model turns. Test with `python -m pytest -q tests/test_ideator.py tests/test_memory_replay.py` and `node --test mcp/*.test.mjs`. Scripted reviewers check the acceptance logic. Measure usefulness separately from the owner’s subsequent reviews.
+[Issue 2](https://github.com/cattanisimone/memini/issues/2) describes the cost of a broader reviewer in vault-engine. By default these checks reuse the two supplied pages and the same model turns. Extended review can include additional Wiki passages and, with separate permission, prior dismissal reasons. Test with `python -m pytest -q tests/test_ideator.py tests/test_memory_replay.py` and `node --test mcp/*.test.mjs`. Scripted reviewers check the acceptance logic. Measure usefulness separately from the owner’s subsequent reviews.
 
 ## How Ideator selects passages
 

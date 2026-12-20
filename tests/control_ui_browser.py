@@ -1118,8 +1118,8 @@ def check_architecture_map(page, views):
     }
     required = {
         "Memory": "ext:chatgpt ext:raw raw:dream dream:wiki wiki:index index:db mcp:wiki mcp:db hooks:capture capture:raw",
-        "Ideas": "review:bridge bridge:api mcp:api api:ideas api:raw wiki:mirror db:pairs pairs:ideator ideator:draft draft:gates gates:api",
-        "Deployment": "raw:dream dream:wiki index:db mcp:api mcp:raw bridge:api ideator:api api:ideas api:raw",
+        "Ideas": "review:bridge bridge:api mcp:api api:ideas api:raw wiki:mirror db:pairs pairs:ideator ideator:draft api:draft draft:gates api:gates gates:api",
+        "Deployment": "raw:dream dream:wiki index:db mcp:api mcp:raw bridge:api ideator:api api:ideator api:ideas api:raw",
     }
     legend = page.get_by_role("group", name="Highlight component type")
     expect(legend.locator("button")).to_have_text(["Storage", "API / MCP", "Worker"])
@@ -1161,6 +1161,10 @@ def check_architecture_map(page, views):
             if view == "Ideas":
                 expect(diagram.locator('.arch-edge-label').filter(has_text="Only if accepted")).to_have_count(1)
                 expect(diagram.locator('.arch-edge-label').filter(has_text="7 tools")).to_have_count(1)
+            if view in ("Ideas", "Deployment"):
+                target = "gates" if view == "Ideas" else "ideator"
+                feedback = diagram.locator(f'.arch-edge[data-from="api"][data-to="{target}"] + .arch-edge-label')
+                expect(feedback).to_have_text("Opt-in feedback")
             errors = diagram.evaluate(ARCH_GEOMETRY)
             assert not errors, (view, orientation, errors)
             positions = diagram.evaluate("""svg=>{
@@ -1246,6 +1250,14 @@ def check_architecture_map(page, views):
     expect(drawer).to_contain_text("Exploratory ideas need a fresh perspective")
     expect(drawer).to_contain_text("Practical ideas need feasibility")
     expect(drawer).to_contain_text("Optional extended review")
+    for detail in ("BRAIN_EXTENDED_REVIEW=1", "BRAIN_IDEATOR_FEEDBACK=1", "Ideator and the gateway",
+                   "private dismissal reasons", "review model"):
+        expect(drawer).to_contain_text(detail)
+    feedback = drawer.locator('.arch-peers [data-arg="api"]').filter(has_text="Dismissal reasons (opt-in)")
+    expect(feedback).to_contain_text("← Ideas API")
+    feedback.click()
+    expect(drawer).to_contain_text("worker-only read")
+    expect(drawer.locator('.arch-peers [data-arg="gates"]').filter(has_text="Dismissal reasons (opt-in)")).to_contain_text("→ Proposal checks")
     page.keyboard.press("Escape")
     for key, text, url in [
         ("api", "Shared MCP gateway totals", "#ideas"),
