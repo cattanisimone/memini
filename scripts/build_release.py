@@ -16,7 +16,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "src/secondbrain/sql/schema.sql"
 RUNTIME = (
-    "LICENSE", "deno.lock", "requirements-control-ui.txt", "config/jobs.example.json", SCHEMA,
+    "LICENSE", "deno.lock", "requirements-control-ui.txt", "config/jobs.example.json", "config/capabilities.json", SCHEMA,
     "mcp/mod.ts", "mcp/github.mjs", "mcp/handler.mjs", "mcp/ideas.mjs", "mcp/projects.mjs",
     "mcp/retrieval.mjs", "mcp/service.mjs", "mcp/util.mjs",
     "deploy/local/README.md", "deploy/local/manage.py", "deploy/local/check.py",
@@ -90,6 +90,7 @@ def build(output):
                 raise ValueError("Worker schema differs from runtime")
         runtime(source, stage / f"memini-runtime-{version}.tar.gz", epoch)
         data = {"format": 1, "revision": revision, "version": version,
+                "capabilities": json.loads((source / "config/capabilities.json").read_bytes()),
                 "requires_python": project["requires-python"], "schema_sha256": sha(schema),
                 "artifacts": {p.name: sha(p.read_bytes()) for p in stage.iterdir()}}
         manifest = stage / "release.json"

@@ -32,6 +32,13 @@ your OS and enabled extras. Use a new environment on every upgrade.
 A build from the same unreleased version can still have a different commit.
 Never select a candidate by wheel filename alone.
 
+The source archive, runtime and manifest carry the same
+`config/capabilities.json` map (the manifest uses the `capabilities` field).
+Version 1 of `local_git_links`, `dreamer_profile` and `claude_json_fence`
+means those options are available. An absent key means the installation
+must keep its old adapter or stop before switching. Inspect capabilities
+from the pinned revision before applying patches. None enable a feature.
+
 The optional [Mail module](../packages/mail/README.md) has its own wheel.
 Install it only in environments that bind an approved reader. A build creates
 both wheels. No optional reader is installed by the core.

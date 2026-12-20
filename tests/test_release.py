@@ -27,6 +27,9 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
     subprocess.run([*command, out], cwd=tmp_path, check=True)
     data = json.loads((out / "release.json").read_text())
     assert data["revision"] == revision and data["format"] == 1
+    assert data["capabilities"]["local_git_links"] == 1
+    assert data["capabilities"]["dreamer_profile"] == 1
+    assert data["capabilities"]["claude_json_fence"] == 1
     assert data["artifacts"] == {p.name: digest(p) for p in out.iterdir()
                                  if p.name not in {"SHA256SUMS", "release.json"}}
     checks = (out / "SHA256SUMS").read_text().splitlines()
