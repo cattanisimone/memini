@@ -328,6 +328,10 @@ table{border-collapse:collapse}
 .dm-subnav{margin:0 0 3px 18px;border-left:1px solid var(--line);display:grid}
 .dm-subnav a.nav-i{min-height:26px;font-size:12px;padding:0 12px;color:var(--muted)}
 .dm-subnav a.nav-i[aria-current=page]{box-shadow:inset 2px 0 var(--atlas-focus);background:var(--sel);color:var(--atlas-focus);font-weight:500}
+.health-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-left:auto}
+.phone-top [data-act="phoneMenu"],.rail-collapsed .dm-subnav a.nav-i{position:relative}
+.phone-top .health-dot,.rail-collapsed .health-dot{position:absolute;top:6px;right:4px;box-shadow:0 0 0 2px var(--paper)}
+.rail-collapsed .health-dot{width:6px;height:6px;right:0;top:1px}
 .rail-collapsed .dm-subnav{margin:0;border:0}
 .rail-collapsed .dm-subnav a.nav-i{height:26px;font-size:11px;padding:0}
 .dm{--panel-line:color-mix(in srgb,var(--line) 75%,transparent);display:grid;gap:14px;padding:18px 0;max-width:1530px;margin:auto;min-width:0;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums}
@@ -766,9 +770,17 @@ let phoneControls=false, phoneDiagram=false;
 function brandName(){
   return '<span class="brand-name"><span class="sr">Memini</span><svg aria-hidden="true" viewBox="1220 0 3602 1000"><path fill="currentColor" d="M1480.5 368.5V728.5Q1480.5 746.0 1484.25 753.5Q1488.0 761.0 1496.5 764.5L1510.5 770.0Q1526.5 778.0 1526.5 793.5Q1526.5 820.0 1493.5 820.0H1286.0Q1269.5 820.0 1261.75 813.25Q1254.0 806.5 1254.0 795.0Q1254.0 786.5 1258.75 780.0Q1263.5 773.5 1273.5 769.5L1289.0 764.5Q1297.5 761.5 1301.0 753.75Q1304.5 746.0 1304.5 728.5V466.0Q1304.5 452.0 1300.5 445.75Q1296.5 439.5 1288.0 437.5L1269.5 435.0Q1259.5 432.0 1255.25 426.75Q1251.0 421.5 1251.0 413.0Q1251.0 403.0 1256.75 397.0Q1262.5 391.0 1277.5 385.0L1381.0 346.5Q1402.5 338.0 1416.25 334.25Q1430.0 330.5 1442.0 330.5Q1461.0 330.5 1470.75 341.25Q1480.5 352.0 1480.5 368.5ZM1464.0 485.0 1438.0 457.5 1455.0 442.0Q1522.0 379.5 1570.5 354.5Q1619.0 329.5 1661.5 329.5Q1727.0 329.5 1766.0 372.0Q1805.0 414.5 1805.0 484.5V728.0Q1805.0 746.0 1808.75 753.5Q1812.5 761.0 1821.0 764.5L1834.5 770.0Q1850.5 778.0 1850.5 793.5Q1850.5 820.0 1818.0 820.0H1615.5Q1583.0 820.0 1583.0 793.5Q1583.0 778.0 1598.5 770.0L1613.0 764.5Q1622.0 761.0 1625.5 753.25Q1629.0 745.5 1629.0 727.5V509.5Q1629.0 472.0 1612.0 453.0Q1595.0 434.0 1563.5 434.0Q1544.5 434.0 1523.75 442.5Q1503.0 451.0 1483.0 468.5ZM1788.5 485.0 1762.0 457.5 1779.5 442.0Q1844.5 381.5 1891.0 355.5Q1937.5 329.5 1978.0 329.5Q2041.0 329.5 2076.5 372.25Q2112.0 415.0 2118.5 484.5L2144.0 728.0Q2146.0 746.0 2149.0 753.75Q2152.0 761.5 2160.0 764.5L2174.5 769.5Q2185.0 774.0 2189.5 780.25Q2194.0 786.5 2194.0 795.0Q2194.0 806.5 2186.5 813.25Q2179.0 820.0 2162.0 820.0H1952.5Q1919.5 820.0 1919.5 793.5Q1919.5 778.0 1935.5 770.0L1950.0 764.5Q1958.5 761.0 1963.25 753.25Q1968.0 745.5 1966.0 727.5L1943.5 509.5Q1939.5 472.0 1924.75 453.0Q1910.0 434.0 1880.0 434.0Q1863.0 434.0 1844.5 443.0Q1826.0 452.0 1807.0 468.5Z M2667.5 521.0Q2667.5 551.5 2650.5 568.0Q2633.5 584.5 2602.0 584.5H2297.5V540.0H2466.5Q2492.5 540.0 2492.5 515.5Q2492.5 450.5 2473.25 419.75Q2454.0 389.0 2422.0 389.0Q2397.5 389.0 2378.75 405.0Q2360.0 421.0 2349.0 452.25Q2338.0 483.5 2338.0 529.0Q2338.0 623.0 2381.25 668.5Q2424.5 714.0 2497.5 714.0Q2536.5 714.0 2566.75 701.0Q2597.0 688.0 2619.0 660.0Q2630.5 649.0 2636.75 645.0Q2643.0 641.0 2649.0 641.0Q2658.0 641.0 2662.0 649.5Q2666.0 658.0 2666.0 670.0Q2665.0 713.5 2636.0 750.75Q2607.0 788.0 2556.25 810.5Q2505.5 833.0 2439.5 833.0Q2365.0 833.0 2306.75 803.0Q2248.5 773.0 2214.75 719.25Q2181.0 665.5 2181.0 593.0Q2181.0 514.5 2212.5 455.25Q2244.0 396.0 2303.25 362.75Q2362.5 329.5 2445.5 329.5Q2517.5 329.5 2567.0 354.25Q2616.5 379.0 2642.0 422.0Q2667.5 465.0 2667.5 521.0Z M2907.5 368.5V728.5Q2907.5 746.0 2911.25 753.5Q2915.0 761.0 2923.5 764.5L2937.5 770.0Q2953.5 778.0 2953.5 793.5Q2953.5 820.0 2920.5 820.0H2713.0Q2696.5 820.0 2688.75 813.25Q2681.0 806.5 2681.0 795.0Q2681.0 786.5 2685.75 780.0Q2690.5 773.5 2700.5 769.5L2716.0 764.5Q2724.5 761.5 2728.0 753.75Q2731.5 746.0 2731.5 728.5V466.0Q2731.5 452.0 2727.5 445.75Q2723.5 439.5 2715.0 437.5L2696.5 435.0Q2686.5 432.0 2682.25 426.75Q2678.0 421.5 2678.0 413.0Q2678.0 403.0 2683.75 397.0Q2689.5 391.0 2704.5 385.0L2808.0 346.5Q2829.5 338.0 2843.25 334.25Q2857.0 330.5 2869.0 330.5Q2888.0 330.5 2897.75 341.25Q2907.5 352.0 2907.5 368.5ZM2891.0 485.0 2865.0 457.5 2882.0 442.0Q2949.0 379.5 2997.5 354.5Q3046.0 329.5 3088.5 329.5Q3154.0 329.5 3193.0 372.0Q3232.0 414.5 3232.0 484.5V728.0Q3232.0 746.0 3235.75 753.5Q3239.5 761.0 3248.0 764.5L3261.5 770.0Q3277.5 778.0 3277.5 793.5Q3277.5 820.0 3245.0 820.0H3042.5Q3010.0 820.0 3010.0 793.5Q3010.0 778.0 3025.5 770.0L3040.0 764.5Q3049.0 761.0 3052.5 753.25Q3056.0 745.5 3056.0 727.5V509.5Q3056.0 472.0 3039.0 453.0Q3022.0 434.0 2990.5 434.0Q2971.5 434.0 2950.75 442.5Q2930.0 451.0 2910.0 468.5ZM3215.5 485.0 3189.0 457.5 3206.5 442.0Q3271.5 381.5 3318.0 355.5Q3364.5 329.5 3405.0 329.5Q3468.0 329.5 3503.5 372.25Q3539.0 415.0 3545.5 484.5L3571.0 728.0Q3573.0 746.0 3576.0 753.75Q3579.0 761.5 3587.0 764.5L3601.5 769.5Q3612.0 774.0 3616.5 780.25Q3621.0 786.5 3621.0 795.0Q3621.0 806.5 3613.5 813.25Q3606.0 820.0 3589.0 820.0H3379.5Q3346.5 820.0 3346.5 793.5Q3346.5 778.0 3362.5 770.0L3377.0 764.5Q3385.5 761.0 3390.25 753.25Q3395.0 745.5 3393.0 727.5L3370.5 509.5Q3366.5 472.0 3351.75 453.0Q3337.0 434.0 3307.0 434.0Q3290.0 434.0 3271.5 443.0Q3253.0 452.0 3234.0 468.5Z M3839.0 368.5V728.5Q3839.0 746.0 3842.75 753.75Q3846.5 761.5 3855.0 764.5L3870.0 769.5Q3880.5 773.5 3885.0 780.0Q3889.5 786.5 3889.5 795.0Q3889.5 806.5 3881.75 813.25Q3874.0 820.0 3857.5 820.0H3644.5Q3628.0 820.0 3620.25 813.25Q3612.5 806.5 3612.5 795.0Q3612.5 786.5 3617.25 780.25Q3622.0 774.0 3632.0 769.5L3647.5 764.5Q3656.0 761.5 3659.75 753.75Q3663.5 746.0 3663.5 728.5V466.0Q3663.5 452.0 3659.25 445.75Q3655.0 439.5 3646.5 437.5L3628.0 435.0Q3618.0 432.0 3613.75 426.75Q3609.5 421.5 3609.5 413.0Q3609.5 403.0 3615.25 397.0Q3621.0 391.0 3636.5 385.0L3739.5 346.5Q3762.5 338.0 3775.75 334.25Q3789.0 330.5 3799.0 330.5Q3819.0 330.5 3829.0 341.25Q3839.0 352.0 3839.0 368.5ZM3740.5 270.5Q3692.5 270.5 3664.25 247.25Q3636.0 224.0 3636.0 184.5Q3636.0 145.5 3664.25 122.75Q3692.5 100.0 3740.5 100.0Q3788.5 100.0 3816.75 122.75Q3845.0 145.5 3845.0 184.5Q3845.0 224.0 3816.75 247.25Q3788.5 270.5 3740.5 270.5Z M4122.5 368.5V728.5Q4122.5 746.0 4126.25 753.5Q4130.0 761.0 4138.0 764.5L4152.5 770.0Q4168.5 778.0 4168.5 793.5Q4168.5 820.0 4136.0 820.0H3928.0Q3911.5 820.0 3903.75 813.25Q3896.0 806.5 3896.0 795.0Q3896.0 786.5 3900.75 780.25Q3905.5 774.0 3915.5 769.5L3931.0 764.5Q3939.5 761.5 3943.0 753.75Q3946.5 746.0 3946.5 728.5V466.0Q3946.5 452.0 3942.5 445.75Q3938.5 439.5 3930.0 437.5L3911.5 435.0Q3901.5 432.0 3897.25 426.75Q3893.0 421.5 3893.0 413.0Q3893.0 403.0 3898.75 397.0Q3904.5 391.0 3919.5 385.0L4023.0 346.5Q4044.5 338.0 4058.25 334.25Q4072.0 330.5 4084.0 330.5Q4103.0 330.5 4112.75 341.25Q4122.5 352.0 4122.5 368.5ZM4106.0 485.0 4080.0 457.5 4097.0 442.0Q4163.5 381.0 4211.0 355.25Q4258.5 329.5 4299.5 329.5Q4362.5 329.5 4398.0 372.0Q4433.5 414.5 4440.0 484.5L4465.5 728.0Q4467.5 745.5 4470.5 753.5Q4473.5 761.5 4482.0 764.5L4496.5 769.5Q4506.5 774.0 4511.25 780.25Q4516.0 786.5 4516.0 795.0Q4516.0 806.5 4508.25 813.25Q4500.5 820.0 4484.0 820.0H4274.0Q4241.0 820.0 4241.0 793.5Q4241.0 778.0 4257.0 770.0L4272.0 764.5Q4280.5 761.0 4285.0 753.25Q4289.5 745.5 4287.5 728.0L4265.0 509.5Q4261.0 471.5 4246.25 452.75Q4231.5 434.0 4202.0 434.0Q4184.0 434.0 4164.25 442.75Q4144.5 451.5 4125.0 468.5Z M4733.5 368.5V728.5Q4733.5 746.0 4737.25 753.75Q4741.0 761.5 4749.5 764.5L4764.5 769.5Q4775.0 773.5 4779.5 780.0Q4784.0 786.5 4784.0 795.0Q4784.0 806.5 4776.25 813.25Q4768.5 820.0 4752.0 820.0H4539.0Q4522.5 820.0 4514.75 813.25Q4507.0 806.5 4507.0 795.0Q4507.0 786.5 4511.75 780.25Q4516.5 774.0 4526.5 769.5L4542.0 764.5Q4550.5 761.5 4554.25 753.75Q4558.0 746.0 4558.0 728.5V466.0Q4558.0 452.0 4553.75 445.75Q4549.5 439.5 4541.0 437.5L4522.5 435.0Q4512.5 432.0 4508.25 426.75Q4504.0 421.5 4504.0 413.0Q4504.0 403.0 4509.75 397.0Q4515.5 391.0 4531.0 385.0L4634.0 346.5Q4657.0 338.0 4670.25 334.25Q4683.5 330.5 4693.5 330.5Q4713.5 330.5 4723.5 341.25Q4733.5 352.0 4733.5 368.5ZM4635.0 270.5Q4587.0 270.5 4558.75 247.25Q4530.5 224.0 4530.5 184.5Q4530.5 145.5 4558.75 122.75Q4587.0 100.0 4635.0 100.0Q4683.0 100.0 4711.25 122.75Q4739.5 145.5 4739.5 184.5Q4739.5 224.0 4711.25 247.25Q4683.0 270.5 4635.0 270.5Z"/></svg></span>';
 }
+function healthAlert(){
+  const failed=dChecks().filter(check=>check.tone==='fail');
+  if(!failed.length)return {attributes:'',dot:''};
+  const description=esc('Active failures · '+failed.map(check=>check.label).join(', '));
+  return {attributes:`title="${description}" aria-description="${description}"`,
+          dot:'<i class="health-dot" aria-hidden="true"></i>'};
+}
 function phoneHeader(){
+  const alert=healthAlert();
   return `<div class="phone-top">
-    <button class="hov" aria-label="Open menu" aria-haspopup="dialog" ${act('phoneMenu')}><svg class="g" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+    <button class="hov" aria-label="Open menu" ${alert.attributes} aria-haspopup="dialog" ${act('phoneMenu')}><svg class="g" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>${alert.dot}</button>
     <img class="brand-icon" width="30" height="30" src="/assets/phone-brand-icon.png" alt="">
     <span>${brandName()}${S.view==='graph'?'<small>Knowledge Map</small>':''}</span>
     ${S.view==='graph'?`<button class="hov" aria-expanded="${phoneControls}" ${act('phoneSettings')}>Map settings</button>`:''}
@@ -1035,6 +1047,7 @@ const ICON = {
 const VIEW_TITLE = { monitoring:'Monitoring', raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge Map', architecture: 'Architecture', runs: 'Monitoring' };
 
 function sidebar() {
+  const alert=healthAlert();
   const navItem = (v, extra = '') => `<a class="nav-i" title="${esc(VIEW_TITLE[v])}" href="#${v === 'runs' ? 'monitoring' : v}"${S.view === v ? ' aria-current="page"' : ''}><svg class="g" viewBox="0 0 24 24" style="width:16px;height:16px" aria-hidden="true">${ICON[v]}</svg><span class="rail-label" style="flex:1">${esc(VIEW_TITLE[v])}</span>${extra ? `<span class="rail-status">${extra}</span>` : ''}</a>`;
   const warnings = health?.signals.filter(item => item.tone === 'warn' || item.tone === 'fail').length || 0;
   const statusMark = warnings ? '<span class="rail-count" aria-label="'+warnings+(warnings===1?' alert':' alerts')+'">'+warnings+'</span>' : '';
@@ -1050,7 +1063,10 @@ function sidebar() {
   <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">
     <div class="cap" style="padding:0 10px 6px">Workspace</div>
     ${navItem('graph')}${navItem('ideas')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
-    <div class="dm-subnav">${monitoringViews().map(k=>'<a class="nav-i" href="#monitoring/'+k+'" title="'+VIEW_TITLE[k]+'" aria-label="'+VIEW_TITLE[k]+'" '+(S.view===k?'aria-current="page"':'')+'><span>'+VIEW_TITLE[k]+'</span></a>').join('')}</div>
+    <div class="dm-subnav">${monitoringViews().map(k=>{
+      const warning=k==='health'&&alert.dot;
+      return `<a class="nav-i" href="#monitoring/${k}" aria-label="${VIEW_TITLE[k]}" ${warning?alert.attributes:'title="'+VIEW_TITLE[k]+'"'} ${S.view===k?'aria-current="page"':''}><span>${VIEW_TITLE[k]}</span>${warning?alert.dot:''}</a>`;
+    }).join('')}</div>
   </nav>
   <div class="rail-footer" style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:12px 6px 0;border-top:1px solid var(--line)">
     <div class="mono rail-note" style="display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);white-space:nowrap"><i class="st st-off"></i>Private control room</div>
@@ -1407,6 +1423,14 @@ const dTime=secs=>new Date(secs*1000).toLocaleString('en-GB',{timeZone:'Europe/R
 const dDuration=n=>!Number.isFinite(n)?'—':n>=3600?`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`:n>=60?`${Math.floor(n/60)}m ${Math.floor(n%60)}s`:n.toFixed(1)+'s';
 const dFailed=rs=>rs.filter(r=>r.state==='error');
 const dRows=()=>runMonitor()?.runs||[];
+function latestRuns(rows){
+ const latest=new Map();
+ for(const row of rows){
+   const prior=latest.get(row.job);
+   if(!prior||prior.end<row.end)latest.set(row.job,row);
+ }
+ return latest;
+}
 const dBadge=(label,tone)=>`<span class="dm-badge ${tone}">${esc(label)}</span>`;
 const dState=r=>r?dBadge(r.state==='ok'?'Success':r.state==='setup-required'?'Setup needed':'Failed',r.state==='ok'?'pass':r.state==='setup-required'?'setup':'fail'):'—';
 function dWindow(n,now){
@@ -1813,17 +1837,18 @@ function dChecks(){
  if(!monitoring?.costs)return list;
  const broken=!m||m.read!=='OK'||m.export!=='OK'||Date.now()/1000-m.at>900||m.pending||m.skipped||m.limited;
  list.push({label:'Grafana',tone:broken?'warn':'ok',state:broken?'Check snapshot':'Connected',detail:m?`${m.remote} remote · ${m.local} local only · ${m.pending||0} pending · updated ${dTime(m.at)}`:'Waiting for the first snapshot.'});
- for(const name of ['Mail','Portfolio','Indexer','Ideator']){
-   const r=dRows().find(x=>x.job===name);
-   if(name==='Mail'&&m?.googleAuthorized===false){
-     list.push({label:'Mail & Calendar',tone:'setup',state:'Setup needed',detail:'Google authorization is pending on the Mac worker.'});
-     continue;
-   }
-   if(!r)continue;
+ const scheduled=['Mail','Portfolio','Indexer','Ideator'];
+ for(const [name,r] of latestRuns(dRows())){
+   // Local service checks already cover the scheduled extractor and Dreamer.
+   if(name==='ChatGPT'&&signal('extractor')||name==='Dreamer'&&signal('dreamer'))continue;
+   if(!scheduled.includes(name)&&r.state==='ok')continue;
    const stale=Date.now()/1000-r.end>(name==='Ideator'?691200:name==='Indexer'?7200:93600);
-   list.push({label:name+' job',tone:r.state==='error'?'fail':r.state==='setup-required'?'setup':stale?'warn':'ok',
-     state:r.state==='error'?'Last run failed':r.state==='setup-required'?'Setup needed':stale?'Overdue':'Success',
-     detail:`Last execution ${dTime(r.end)} · ${dDuration(r.duration)}`});
+   const setup=r.state==='setup-required',failed=r.state==='error';
+   const label=name==='Mail'?'Mail & Calendar':name+' job';
+   const hint=setup&&name==='Mail'?' Check the mail collector and its Google authorization.':'';
+   list.push({label,tone:failed?'fail':setup?'setup':stale?'warn':'ok',
+     state:failed?'Last run failed':setup?'Setup needed':stale?'Overdue':'Success',
+     detail:`Last execution ${dTime(r.end)} · ${dDuration(r.duration)}${hint}`});
  }
  return list;
 }
@@ -1845,9 +1870,10 @@ function healthView(){
  </section>`;
  const healthy=`<section class="dm-panel"><h2>Healthy checks</h2><div class="dm-list">${ok.map(x=>`<div class="dm-row" title="${esc(x.detail)}"><span>${esc(x.label)}</span>${dBadge(x.state,'pass')}</div>`).join('')||'<p>No successful checks available.</p>'}</div></section>`;
  if(!runMonitor())return `<div class="dm">${dTitle('Health','Latest checks','')}${status}${fresh.html}${healthy}${dmLinks()}</div>`;
+ const latestByJob=latestRuns(all);
  const series=jobs.map(j=>{
     const rs=a.filter(r=>r.job===j),completed=rs.filter(r=>r.state!=='setup-required');
-    const bad=dFailed(rs).length,latest=all.filter(r=>r.job===j).sort((a,b)=>b.end-a.end)[0];
+    const bad=dFailed(rs).length,latest=latestByJob.get(j);
     const byDay=new Map();
     for(const r of rs){const key=dDay(r.end);if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(r)}
     return {j,latest,byDay,bad,count:completed.length,rate:completed.length?1-bad/completed.length:null};
@@ -1868,7 +1894,7 @@ function healthView(){
       const label=j+' · '+dDate(d)+' · '+(n?(n-e-blocked)+' passed · '+e+' failed · '+blocked+' setup':'No runs');
       return `<button ${act('dmHistory','cell|'+j+'|'+d)} ${n?'':'disabled'} class="dm-cell ${tone}" aria-label="${esc(label)}">${!n?'–':e===n?'×':e?'!':blocked?'·':'✓'}</button>`;
     }).join('')}</div><span class="dm-rate ${bad===count&&bad?'danger':bad?'setup':''}" title="${bad} failures in ${count} completed runs">${rate==null?'—':dPct(rate)}</span>
-    <span class="dm-last" title="${latest?dTime(latest.end):'No runs'}">${j==='Mail'&&runMonitor()?.googleAuthorized===false?dBadge('Setup needed','setup'):latest?.state==='ok'&&bad?dBadge('Recovered','pass'):dState(latest)}</span></div>`).join('')}
+    <span class="dm-last" title="${latest?dTime(latest.end):'No runs'}">${latest?.state==='ok'&&bad?dBadge('Recovered','pass'):dState(latest)}</span></div>`).join('')}
   <div class="dm-key"><i class="pass">✓ Passed</i><i class="setup">! Mixed</i><i class="danger">× Failed</i><i class="setup">· Setup</i><i>– No runs</i></div>
   <p class="dm-readout">${caption}</p></section>`;
  return `<div class="dm">${dTitle('Health','Latest checks · period applies to runs only',dSelect('dmHealthJob','Health component',dash.healthJob,[['','All components'],...[...new Set([...Object.values(componentJobs),...dRows().map(r=>r.job),dash.healthJob].filter(Boolean))].map(j=>[j,j])])+dSelect('dmHealthDays','Health period',dash.healthDays,[[1,'Today'],[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days']]))}
@@ -2481,7 +2507,7 @@ const archDot = tone => '<i class="arch-dot ' + archTone(tone) + '" aria-hidden=
 function archNodeSignals(id) {
   if (id==='mail' || id==='portfolio') {
     const job=ARCH_NODES[id][0];
-    const r=dRows().find(row=>row.job===job);
+    const r=latestRuns(dRows()).get(job);
     if (!r) return [];
     const stale=Date.now()/1000-r.end>93600;
     const [state,tone]=r.state==='error'?['Last run failed','fail']:r.state==='setup-required'?['Setup required','warn']:stale?['Overdue','warn']:['Published','ok'];

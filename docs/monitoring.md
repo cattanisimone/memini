@@ -101,6 +101,16 @@ Check the last local receipt before assuming a missing trace means a failed job.
 
 ## 4. Optional Costs and Health history
 
+A red dot beside **Health** and on the mobile menu indicates an active
+failure. Its tooltip names the affected checks. The dot clears on recovery,
+even while failed runs remain in the selected history. Filtering the chart
+does not hide active failures.
+
+Mail uses the most recent collector receipt for **Latest result** and its
+current check. Only a `setup-required` receipt reports missing setup. An
+absent receipt leaves the result unknown. Credential files are never used as
+a health probe. The success percentage excludes setup attempts.
+
 The included [run monitor](../src/secondbrain/run_monitor.py) is a separate Grafana Cloud integration. It forwards bounded run summaries to Loki and reads recent history for the UI. It requires the standard `$HOME/.config/memini/jobs.json` with OTLP log-write settings, even if your supervisor uses a different config. Align its receipt directory and instance. Use a separate **logs-read** credential in `$HOME/.config/memini/grafana-read.env` (owned by you, mode 0600, no symlink).
 
 ```dotenv
