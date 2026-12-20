@@ -1208,7 +1208,8 @@ def check_architecture_map(page, views):
         expect(worker).to_be_focused()
     for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
-                      ("wiki", "place whole islands"),
+                      ("wiki", "place whole islands"), ("wiki", "Inspector explains territory similarity"),
+                      ("index", "Vectors stay on the host"),
                         ("wiki", "groups directly cited passages"),
                         ("wiki", "separates unresolved citations from unknown origins"),
                         ("index", "mutual neighbors for placement"), ("mcp", "type and direction of a Wiki link")]:
@@ -1475,6 +1476,24 @@ def check_production_scale(context, record_page_error):
     assert all(related[key] != compact[key] for key in ("coast", "country", "region", "page", "mini"))
     islands.select_option("relations")
     assert placement() == related and len(relational_requests) == request_count
+    # The territory Inspector explains placement independently of Wiki links.
+    atlas.locator(".relational-country").first.dispatch_event("click")
+    page.get_by_role("button", name="Inspector", exact=True).click()
+    explanation = page.get_by_role("region", name="Island placement")
+    expect(explanation).to_contain_text("Shared project · Secondary")
+    expect(page.get_by_role("region", name="Territory pages")).to_be_visible()
+    islands.select_option("size")
+    expect(explanation).to_contain_text("Size packs islands by area")
+    islands.select_option("relations")
+    expect(explanation).to_contain_text("Shared project · Secondary")
+    explanation.get_by_role("button").first.click()
+    expect(explanation).to_have_count(0)
+    page.get_by_role("button", name="Inspector", exact=True).click()
+    expect(explanation).to_contain_text("Shared project · Secondary")
+    page.get_by_role("button", name="Close inspector").click()
+    page.get_by_role("button", name="Fit", exact=True).click()
+    expect(atlas).to_have_attribute("data-zoom","1")
+    assert len(relational_requests) == request_count
     expect(page.get_by_role("group", name="View", exact=True)).to_have_count(0)
     style.select_option("graph")
     expect(islands).to_have_count(0)
@@ -1761,6 +1780,8 @@ def check_production_scale(context, record_page_error):
     search.press("Enter")
     expect(page.get_by_role("heading", name="Scale page 271", exact=True)).to_be_visible()
     expect(atlas.locator(".relational-page.selected")).to_have_count(1)
+    expect(page.locator(".wiki-reading")).to_have_count(1)
+    expect(explanation).to_contain_text("Shared project · Secondary")
     assert not page.get_by_role("complementary",name="Inspector").get_by_text(re.compile("^id:")).count()
     page.get_by_role("button", name="Close inspector").click()
     # Deep zoom into the selected polygon. It must fetch and display the

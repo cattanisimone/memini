@@ -10,6 +10,7 @@ from hashlib import sha256
 from heapq import heappop, heappush
 from math import ceil, cos, sin, sqrt, pi
 import json
+from typing import NamedTuple
 from urllib.parse import parse_qs
 import re
 
@@ -209,55 +210,179 @@ def nearby_lands(lands, country_of, pages, pairs):
     return ordered
 
 
-def island_ties(data, pages, country_of, pairs):
-    """Rank existing islands without joining them or adding visible graph edges."""
-    land = {cid: row["id"] for row in data["lands"] for cid in row["members"]}
-    countries = {c["id"]: c for c in data["countries"]}
-    weights = Counter()
-    for a, b, count in data["arcs"]:
-        if land[a] != land[b]:
-            weights[a, b] += 4 * sqrt(count)
+def territory_matches(pages, country_of, land, vectors):
+    """Reciprocal, distinctive matches between whole territories in one context."""
+    import numpy as np
 
-    # Semantic neighbors have already passed the snapshot's reciprocal cut.
-    # They may pull separate islands together, even across different domains.
-    for a, b, similarity in sorted(pairs):
-        x, y = sorted((country_of[a], country_of[b]))
-        if land[x] != land[y] and pages[a].get("ctx") and pages[a]["ctx"] == pages[b].get("ctx"):
-            weights[x, y] += similarity
-
-    # Specific, shared tags are weaker evidence when no vectors are available.
-    # Ignore broad domains, hubs and ubiquitous tags. Cap fan-out per tag.
-    tags = defaultdict(Counter)
+    buckets = defaultdict(lambda: defaultdict(list))
     for pid, page in sorted(pages.items()):
         if page["kind"] != "page" or not page.get("ctx"):
             continue
+        vector = vectors.get(page["path"])
+        if vector is not None:
+            buckets[page["ctx"]][country_of[pid]].append(vector)
+    for groups in buckets.values():
+        ids, means = [], []
+        for cid, values in sorted(groups.items()):
+            mean = np.mean(values, axis=0)
+            norm = np.linalg.norm(mean)
+            if np.isfinite(norm) and norm > 0:
+                ids.append(cid)
+                means.append(mean / norm)
+        if len(ids) < 2:
+            continue
+        matrix = np.asarray(means)
+        owners = np.asarray([land[c] for c in ids])
+        # Two bounded passes avoid a quadratic allocation at the page limit.
+        # Subtract both local baselines so a generic territory cannot win merely
+        # by being similar to everything else.
+        def blocks():
+            for pos in range(0, len(ids), 128):
+                block = matrix[pos:pos+128]
+                scores = (block @ matrix.T).round(6)
+                scores[owners[pos:pos+128, None] == owners[None, :]] = -np.inf
+                yield pos, scores
+
+        baseline = np.zeros(len(ids))
+        for pos, scores in blocks():
+            k = min(5, len(ids))
+            top = np.partition(scores, -k, axis=1)[:, -k:]
+            finite = np.isfinite(top)
+            baseline[pos:pos+len(scores)] = np.where(finite, top, 0).sum(axis=1) / finite.sum(axis=1).clip(1)
+        best = {}
+        for pos, scores in blocks():
+            adjusted = 2*scores - baseline[pos:pos+len(scores), None] - baseline
+            for i, row in enumerate(adjusted):
+                j = int(row.argmax())
+                if (scores[i, j] >= .85 and row[j] > .015 and
+                        np.count_nonzero(row >= row[j] - 1e-6) == 1):
+                    best[pos+i] = j
+        for i, j in best.items():
+            if i < j and best.get(j) == i:
+                yield ids[i], ids[j]
+
+
+def island_ties(data, pages, country_of, pairs, domains=None, vectors=None):
+    """Keep provenance at territory level. No inferred relation becomes a Wiki arc."""
+    land = {cid: row["id"] for row in data["lands"] for cid in row["members"]}
+    countries = {c["id"]: c for c in data["countries"]}
+    weights = Counter()
+    def add(a, b, weight, reason, detail=""):
+        if land[a] != land[b]:
+            x, y = sorted((a, b))
+            weights[x, y, reason, detail] += weight
+
+    for a, b, count in data["arcs"]:
+        add(a, b, 4 * sqrt(count), "wiki", count)
+    for a, b, similarity in sorted(pairs):
+        if pages[a].get("ctx") and pages[a]["ctx"] == pages[b].get("ctx"):
+            add(country_of[a], country_of[b], similarity, "pages")
+
+    if vectors:
+        for a, b in set(territory_matches(pages, country_of, land, vectors)):
+            add(a, b, 1.5, "content")
+
+    tags = defaultdict(Counter)
+    roots = defaultdict(Counter)
+    families = defaultdict(set)
+    for pid, page in sorted(pages.items()):
+        if page["kind"] != "page" or not page.get("ctx"):
+            continue
+        cid, ctx = country_of[pid], page["ctx"]
         classification = page.get("classification") or {}
         for dim in ("project", "domain"):
             for value in sorted(set(classification.get(dim) or ())):
                 if dim == "project" or "/" in value:
-                    tags[page["ctx"], dim, value][country_of[pid]] += 1
-    for counts in tags.values():
+                    tags[ctx, dim, value][cid] += 1
+        # Use the actual grouping key. A project with hundreds of secondary
+        # tags should not pull every island towards itself.
+        root = (domains or {}).get(cid)
+        if root:
+            roots[ctx, root][cid] += 1
+            families[ctx, land[cid]].add(root)
+    for (_, dim, value), counts in tags.items():
         if not 2 <= len(counts) <= 12:
             continue
         ids = sorted(counts)
         for i, a in enumerate(ids):
             for b in ids[i+1:]:
-                if land[a] == land[b]:
-                    continue
                 support = counts[a] * counts[b]
                 population = len(countries[a]["members"]) * len(countries[b]["members"])
-                weights[a, b] += .5 * sqrt(support / population) / (len(ids) - 1)
+                add(a, b, .5 * sqrt(support / population) / (len(ids)-1),
+                    "project" if dim == "project" else "subdomain", value)
+    for (ctx, root), counts in roots.items():
+        # One representative per island. Ignore ubiquitous domains and
+        # incidental one-page tags inside a mixed island with alternatives.
+        representatives = {}
+        for cid in sorted(counts, key=lambda x: (-counts[x], x)):
+            representatives.setdefault(land[cid], cid)
+        n = len(representatives)
+        if not 2 <= n <= 8:
+            continue
+        ids = [cid for key, cid in sorted(representatives.items())
+               if n == 2 or counts[cid] >= 2 or len(families[ctx, key]) == 1]
+        for i, a in enumerate(ids):
+            for b in ids[i+1:]:
+                add(a, b, .65/(n-1), "domain", root)
 
-    # Retain which territory faces its neighbor. A satellite of a large island
-    # should sit nearer the related coast, even if its center is far away.
+    # Resolve each island's strongest available evidence first. A weak
+    # satellite can still attach to a well connected mainland.
+    priorities = {"wiki": 4, "pages": 3, "content": 2, "project": 2, "subdomain": 1, "domain": 1}
+    strongest = Counter()
+    for a, b, reason, _ in weights:
+        for cid in (a, b):
+            strongest[land[cid]] = max(strongest[land[cid]], priorities[reason])
     ties = defaultdict(list)
-    for (a, b), weight in sorted(weights.items()):
+    for (a, b, reason, detail), weight in sorted(weights.items()):
+        rank = priorities[reason]
+        if rank < min(strongest[land[a]], strongest[land[b]]):
+            continue
         for x, y in ((a, b), (b, a)):
-            ties[land[x]].append((land[y], weight, countries[x]["anchor"], countries[y]["anchor"]))
+            ties[land[x]].append(IslandTie(land[y], weight, countries[x]["anchor"],
+                                          countries[y]["anchor"], rank, x, y, reason, detail))
     return ties
 
 
-def island_layout(lands, ties):
+class IslandTie(NamedTuple):
+    peer: str
+    weight: float
+    source: list
+    destination: list
+    rank: int
+    here: str
+    there: str
+    reason: str
+    detail: str | int
+
+
+def island_reasons(lands, ties, pages, country_of, vectors):
+    """Send only public territory IDs and a short explanation for each peer."""
+    of = {c: row["id"] for row in lands for c in row["members"]}
+    available, regular = set(), set()
+    for pid, page in pages.items():
+        if page["kind"] == "page":
+            key = of[country_of[pid]]
+            regular.add(key)
+            if page["path"] in vectors:
+                available.add(key)
+    result = {}
+    for row in lands:
+        key = row["id"]
+        nearby = {}
+        for tie in sorted(ties.get(key, ()), key=lambda t: (-t.rank, -t.weight, t.here, t.there)):
+            nearby.setdefault(tie.peer, {"from": tie.here, "to": tie.there,
+                                        "reason": tie.reason, "detail": tie.detail})
+            if len(nearby) == 6:
+                break
+        if nearby:
+            result[key] = {"peers": list(nearby.values())}
+        else:
+            result[key] = {"unmatched": "index" if key not in regular else
+                           "weak" if key in available else "unavailable"}
+    return result
+
+
+def island_layout(lands, ties, used=None):
     """Place rigid islands on a collision grid. Return only fit and translations."""
     import numpy as np
     from shapely import contains_xy
@@ -277,7 +402,7 @@ def island_layout(lands, ties):
     width = max(ceil(height / .6), max(w for w, h in cells.values()) + 6)
     occupied = np.zeros((height, width), dtype=bool)
     placed = {}
-    anchors = {k for k, (w,h) in cells.items() if w*h > area*.08}
+    anchors = {k for k, (w,h) in cells.items() if k in ties and w*h > area*.08}
     # Leave a channel for smaller islands with ties to multiple large ones.
     # Keep the original reading direction for independent large anchors.
     if anchors:
@@ -285,10 +410,10 @@ def island_layout(lands, ties):
         ay = (min(bounds[k][1] for k in anchors) + max(bounds[k][3] for k in anchors))/2
     # Reserve room for large anchors, then follow the strongest aggregate
     # connection to the placed set. Ties use stable identities, not input order.
-    queue, support = [], Counter()
+    queue, support, priority = [], Counter(), Counter()
     def enqueue(k):
         w, h = cells[k]
-        heappush(queue, (k not in anchors, -support[k], k not in ties, -w*h, k))
+        heappush(queue, (k not in anchors, -priority[k], -support[k], k not in ties, -w*h, k))
 
     for key in cells:
         enqueue(key)
@@ -312,6 +437,11 @@ def island_layout(lands, ties):
         # leaves all existing placements unchanged. The score is separable.
         xs = (np.arange(width-w+1) + (w-width)/2) * step
         ys = (np.arange(height-h+1) + (h-height)/2) * step
+        def clearance(margin):
+            padded = np.pad(sums, margin, mode="edge")
+            a, b = h+2*margin, w+2*margin
+            return padded[a:, b:] - padded[a:, :-b] == padded[:-a, b:] - padded[:-a, :-b]
+
         sx, sy = (.6*xs)**2, ys**2
         left, top, right, bottom = bounds[key]
         cx, cy = (left+right)/2, (top+bottom)/2
@@ -320,21 +450,31 @@ def island_layout(lands, ties):
             # Weighted least squares places bridges between their neighbors.
             # Multiple countries on a single island can vote for different coasts.
             tx = ty = 0.
-            for peer, weight, (x, y), (px, py) in ties[key]:
-                if peer in placed:
+            for tie in ties[key]:
+                peer, weight, (x, y), (px, py) = tie[:4]
+                if peer in placed and tie.rank == priority[key]:
+                    if used is not None:
+                        used[key].append(tie)
+                        used[peer].append(tie._replace(peer=key, here=tie.there, there=tie.here,
+                                                      source=tie.destination, destination=tie.source))
                     ox, oy = placed[peer]
                     tx += weight * (px+ox-x+cx)
                     ty += weight * (py+oy-y+cy)
-            sx = .12*sx + (xs-tx/total)**2
-            sy = .12*sy + (ys-ty/total)**2
-        elif key in anchors and key in ties:
+            sx = .01*sx + (xs-tx/total)**2
+            sy = .01*sy + (ys-ty/total)**2
+        elif key in anchors:
             sx, sy = (xs-1.5*(cx-ax))**2, (ys-1.5*(cy-ay))**2
+        elif key in ties:
+            # Start disconnected families in open water. Reserve a channel
+            # before filling the closest slots with their related islands.
+            for margin in (15, 9, 4):
+                open_sea = clearance(margin)
+                if open_sea.any():
+                    free = open_sea
+                    break
         elif placed:
             # Keep unrelated groups across a wider channel where possible.
-            margin = 9
-            padded = np.pad(sums, margin, mode="edge")
-            a, b = h+2*margin, w+2*margin
-            open_sea = (padded[a:, b:] - padded[a:, :-b] == padded[:-a, b:] - padded[:-a, :-b])
+            open_sea = clearance(9)
             if open_sea.any():
                 free = open_sea
             # Bias disconnected groups toward different parts of the rim
@@ -357,9 +497,12 @@ def island_layout(lands, ties):
             for rings in coastlines[key]["polygons"]:
                 polygon = Polygon(rings[0], rings[1:]).buffer(2*step)
                 target |= contains_xy(polygon, gx, gy[:, None])
-        for other, weight, *_ in ties.get(key, ()):
-            if other not in placed:
-                support[other] += weight
+        for tie in ties.get(key, ()):
+            other = tie.peer
+            if other not in placed and tie.rank >= priority[other]:
+                if tie.rank > priority[other]:
+                    priority[other], support[other] = tie.rank, 0.
+                support[other] += tie.weight
                 enqueue(other)
 
     # One common scale keeps the relative areas and every internal border.
@@ -636,9 +779,14 @@ def build_map(graph,mode,dims,depth,metric,previous=None):
                     result['pages'].append(feature({'id':page['id'],'country':cid,'region':region['id'],'weight':page['weight']},pshape))
     if len(result['pages'])!=len(pages):raise ValueError('Incomplete map')
     if len(lands) > 1:
-        ties = island_ties(result, pages, country_of, pairs)
+        domains = {cid: c["key"][1].split("/")[0] for cid, c in countries.items()
+                   if c["key"][0] == "domain"}
+        vectors = graph["_load_vectors"]() if "_load_vectors" in graph else {}
+        ties = island_ties(result, pages, country_of, pairs, domains, vectors)
+        used = defaultdict(list)
         if ties:
-            result['islandLayout'] = island_layout(result['lands'], ties)
+            result['islandLayout'] = island_layout(result['lands'], ties, used)
+        result["islandReasons"] = island_reasons(result["lands"], used, pages, country_of, vectors)
     return result
 
 
@@ -647,7 +795,7 @@ class MapCache:
     def get(self,graph,mode,dims,depth,metric):
         affinity = graph.get('affinity') or graph.get('topics') or {}
         fingerprint=stable([(g['id'],g['members']) for g in affinity.get('groups',[])],
-                           affinity.get('neighbors', []))
+                           affinity.get('neighbors', []), affinity.get('layout_id'))
         key=(graph['revision'],mode,dims,depth,metric,fingerprint)
         if key not in self.items:
             previous=None

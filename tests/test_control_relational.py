@@ -290,3 +290,82 @@ def test_station_map_keeps_inventory_separate_and_links_field_observations():
     source, target, relation = graph1["edges"][0]
     assert relation == "links"
     assert next(n for n in graph1["nodes"] if n["id"]==source)["relations"] == {target:"instance_of"}
+
+
+def test_one_family_closes_the_gap_without_reshaping_or_joining_its_islands():
+    from shapely.affinity import affine_transform
+
+    g = untagged(16)
+    for i, node in enumerate(g["nodes"]):
+        node["classification"] = {"domain": [("ocean", "ocean/tides", "radio", "radio/relay")[i//4]]}
+    result = build_map(g, "none", (), 1, "uniform")
+    assert len(result["lands"]) == 4 and not result["arcs"]
+    layout = result["islandLayout"]
+    grouped = {c["id"]: c["label"].split(" / ")[0] for c in result["countries"]}
+    placed = {}
+    for land in result["lands"]:
+        reason, = result["islandReasons"][land["id"]]["peers"]
+        assert reason["reason"] == "domain"
+        assert grouped[reason["from"]] == grouped[reason["to"]]
+        transform = [layout["scale"], 0, 0, layout["scale"], *layout["offsets"][land["id"]]]
+        placed[reason["from"]] = affine_transform(shape(land), transform)
+    for cid, geo in placed.items():
+        closest = min(set(placed) - {cid}, key=lambda k: geo.distance(placed[k]))
+        assert grouped[cid] == grouped[closest]
+        assert all(geo.disjoint(other) for other in placed.values() if other is not geo)
+    for node in g["nodes"][4:8]:
+        node["ctx"] = "elsewhere"
+    separated = build_map(g, "none", (), 1, "uniform")
+    assert sum("unmatched" in info for info in separated["islandReasons"].values()) == 2
+
+
+def test_reciprocal_territories_override_weak_classification_but_never_add_page_links():
+    import json
+    import numpy as np
+
+    g = untagged(12)
+    # Distinct project areas, no qualifying page pairs. Within each project
+    # only the mean points along a shared axis.
+    for i, page in enumerate(g["nodes"]):
+        page["classification"] = {"project": ["zone-"+str(i//3)]}
+    cache = MapCache()
+    assert "islandLayout" not in cache.get(g, "none", (), 1, "uniform")
+    vectors = {}
+    for i, page in enumerate(g["nodes"]):
+        v = np.zeros(7)
+        v[(i//3) // 2] = 1.
+        v[2+i//3] = [-1., 0., 1.][i%3]
+        vectors[page["path"]] = v/np.linalg.norm(v)
+    g["topics"]["layout_id"] = "fresh"
+    g["_load_vectors"] = lambda: vectors
+    data = cache.get(g, "none", (), 1, "uniform")
+    assert not data["arcs"] and len(data["lands"]) == 4
+    labels = {c["id"]:c["label"] for c in data["countries"]}
+    assert "vectors" not in json.dumps(data)
+    for info in data["islandReasons"].values():
+        reason, = info["peers"]
+        assert reason["reason"] == "content"
+        assert {labels[reason["from"]],labels[reason["to"]]} in ({"Zone 0","Zone 1"},{"Zone 2","Zone 3"})
+    g["_load_vectors"] = lambda: pytest.fail("unexpected cache read")
+    assert cache.get(g, "none", (), 1, "uniform") is data
+    g["_load_vectors"] = lambda: {path: np.ones(3) for path in vectors}
+    g["topics"]["layout_id"] = "ambiguous"
+    assert "islandLayout" not in cache.get(g, "none", (), 1, "uniform")
+    g["_load_vectors"] = lambda: vectors
+    for node in g["nodes"][3:6]:
+        node["ctx"] = "other"
+    for node in g["nodes"][9:]:
+        node["kind"] = "hub"
+    isolated = build_map(g, "none", (), 1, "uniform")
+    assert "islandLayout" not in isolated
+    assert {r["unmatched"] for r in isolated["islandReasons"].values()} == {"weak", "index"}
+
+
+def test_presentation_does_not_promote_a_generic_domain_or_navigation():
+    g = untagged(9)
+    for i, page in enumerate(g["nodes"]):
+        page["classification"] = {"domain": ["research/area-"+str(i)]}
+    g["edges"] = [["p0001","p0002","nav"]]
+    result = build_map(g, "none", (), 1, "uniform")
+    assert "islandLayout" not in result and not result["arcs"]
+    assert all(r == {"unmatched":"unavailable"} for r in result["islandReasons"].values())

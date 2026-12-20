@@ -22,7 +22,7 @@ import httpx
 import psycopg
 
 from .dreamer_sources import public_counts
-from .atlas_clusters import TOPIC_FILE, current_affinity
+from .atlas_clusters import TOPIC_FILE, current_affinity, layout_vectors
 from .control_graph import Checkout, WikiReader
 from .control_relational import MapCache, options as relational_options
 from .gitstore import oid
@@ -517,7 +517,10 @@ class Reader:
                 raise ValueError("Wiki checkout not configured")
             result = self._wiki.graph()
             topics = current_affinity(DEFAULT_STATE / TOPIC_FILE, result, for_layout=for_layout)
-            return {key: result[key] for key in ("revision", "nodes", "edges", "communities", "classification_coverage")} | {"topics": topics, "affinity": topics}
+            graph = {key: result[key] for key in ("revision", "nodes", "edges", "communities", "classification_coverage")}
+            if for_layout and topics:
+                graph["_load_vectors"] = lambda: layout_vectors(DEFAULT_STATE / TOPIC_FILE, result, topics["profile"])
+            return graph | {"topics": topics, "affinity": topics}
 
     def relational_map(self, query):
         revision, mode, dims, depth, metric = relational_options(query)
