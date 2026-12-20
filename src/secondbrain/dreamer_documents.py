@@ -1,18 +1,18 @@
 """Optional Raw-grounded document and public reference checks during ingestion."""
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
-import stat
 from datetime import datetime, timezone
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 
+from . import telemetry
 from .dreamer_mcp import FAILURES, ReadSession
+from .dreamer_native import NativeSession
+from .dreamer_sources import load_sources
 from .dreamer_policy import digest, string_list
 from .dreamer_publish import ProposalRejected
 from .project_reader import SECRET_TEXT
@@ -44,21 +44,6 @@ MAX_TEXT = 4000
 LOG = logging.getLogger(__name__)
 
 
-def _settings():
-    path = os.getenv("BRAIN_DREAM_SOURCES_FILE")
-    if not path:
-        return {}
-    with Path(path).open("rb") as stream:
-        info = os.fstat(stream.fileno())
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-                or info.st_mode & 0o077 or info.st_size > 65536):
-            raise ValueError("Invalid source settings file")
-        servers = json.load(stream)
-    if not isinstance(servers, dict) or len(servers) > 6:
-        raise ValueError("Invalid MCP configuration")
-    return servers
-
-
 def _link(value, hosts):
     # No query strings, fragments, user info, ports, percent escapes or ambiguous paths.
     if not isinstance(value, str) or not re.fullmatch(r"https://[a-zA-Z0-9._~+/-]{1,290}", value):
@@ -74,13 +59,7 @@ def _origin(url):
 
 def _seeds(spec, episodes):
     kind, hosts = spec["kind"], spec["hosts"]
-    if (kind not in ("documents", "web") or not isinstance(hosts, list)
-            or not hosts or not all(isinstance(h, str) and h for h in hosts)):
-        raise ValueError("Invalid source scope")
     terms = spec.get("terms", [])
-    if not isinstance(terms, list) or len(terms) > 64 or not all(
-            isinstance(t, str) and 3 <= len(t) <= 298 and t.isprintable() for t in terms):
-        raise ValueError("Invalid terms")
     for row in episodes:
         key, text = row["source"]["id"], row["text"]
         for match in LINK.finditer(text):
@@ -110,6 +89,18 @@ def _argument(rule, url):
     return value
 
 
+def _session(spec, stack):
+    if spec["transport"] == "claude":
+        return NativeSession(spec, stack)
+    token = os.environ[spec["token_env"]] if "token_env" in spec else None
+    if token is None and httpx.URL(spec["url"]).scheme != "http":
+        raise ValueError("Remote MCP requires a scoped token")
+    client = stack.enter_context(httpx.Client(timeout=4, follow_redirects=False, trust_env=False))
+    session = ReadSession(client, spec["url"], token)
+    session.discover(spec)
+    return session
+
+
 class DocumentChecks:
     """Expose only opaque choices. Keep endpoint, tool, fixed arguments and token local."""
 
@@ -120,19 +111,9 @@ class DocumentChecks:
         self.results = []
         if payload.get("mode") != "ingest-and-review" or not payload.get("episodes"):
             return
-        try:
-            servers = _settings()
-        except FAILURES:
-            LOG.warning("Dreamer source settings unavailable")
-            return
+        servers, self.stats = telemetry.document_sources() or load_sources()
         for name, spec in servers.items():
             try:
-                if not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", name):
-                    raise ValueError("Invalid source alias")
-                # Conventional search/fetch pair on a dedicated, trusted endpoint.
-                # Other tool names and schemas are bound explicitly in the worker file.
-                spec = {"read": {"tool": "fetch", "argument": "id"},
-                        "search": {"tool": "search", "argument": "query"}, **spec}
                 seeds = []
                 for op, value, key in _seeds(spec, payload["episodes"]):
                     if spec.get(op) and self._permitted(op, value) and (op, value, key) not in seeds:
@@ -141,18 +122,14 @@ class DocumentChecks:
                         break
                 if not seeds:
                     continue
-                token = os.environ[spec["token_env"]] if "token_env" in spec else None
-                if token is None and httpx.URL(spec["url"]).scheme != "http":
-                    raise ValueError("Remote MCP requires a scoped token")
-                client = stack.enter_context(httpx.Client(timeout=4, follow_redirects=False, trust_env=False))
-                session = ReadSession(client, spec["url"], token)
-                session.discover(spec)
+                session = _session(spec, stack)
                 if "read" not in session.reads:
-                    continue
+                    raise ValueError("No compatible read tool")
                 for op, value, key in seeds:
                     if op in session.reads:
                         self._offer(name, spec, session, op, value, key)
             except FAILURES:
+                self.stats[spec["transport"]]["unavailable"] += 1
                 LOG.warning("Optional Dreamer source unavailable")
 
     def _permitted(self, op, value):
@@ -224,6 +201,9 @@ class DocumentChecks:
             reply.update(status="observed", source=source, text=excerpt, truncated=len(value.strip()) > MAX_TEXT)
         except FAILURES:
             LOG.warning("Optional Dreamer lookup unavailable")
+        finally:
+            field = {"observed": "reads", "candidates": "searches"}.get(reply["status"], "unavailable")
+            self.stats[spec["transport"]][field] += 1
 
 
 def check_anchors(actions, sources):

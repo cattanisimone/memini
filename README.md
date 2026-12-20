@@ -69,7 +69,7 @@ An **extractor** reads one source and publishes evidence to **Raw**. The framewo
 
 MCP capture and account imports also feed Raw. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
 
-Each installation decides which document sources and operations it permits. [Check how the scheduled Dreamer accesses a connector](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector). The standard worker can read an approved MCP endpoint to clarify a reference in Raw. The Wiki keeps the original evidence and a dated document citation.
+Each installation decides which document sources and operations it permits. [Check how the scheduled Dreamer accesses a connector](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector). The standard worker can use a [native Claude Code connector](docs/dreamer-sources.md#use-a-native-claude-code-connector) or a direct MCP endpoint to clarify a reference in Raw. The Wiki keeps the original evidence and a dated document citation.
 
 [![Memory view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
 
@@ -145,7 +145,7 @@ Start with the [deployment guide](docs/deployment.md) for the deployment view, a
 | Keep capture and search available while the worker sleeps | [Supabase gateway and index](docs/supabase.md) · [Auth0 with GitHub sign-in](docs/auth0.md) · [Optional Edge E5](docs/supabase.md#optional-edge-e5) |
 | Serve MCP and the index from a Mac | [Local bootstrap with Keycloak and Docker Compose](deploy/local/README.md) |
 | Check a document mentioned in Raw | [Can Dreamer use my existing connector?](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector) |
-| Use an existing model subscription | [Local Codex login, Claude quota fallback and job scheduling](docs/workers.md) |
+| Use an existing model subscription | [Claude-only or Codex with quota fallback and job scheduling](docs/workers.md) |
 | Inspect the graph, runs and usage | [Control room, local receipts and optional Grafana Cloud](docs/monitoring.md) |
 | Connect ChatGPT to your instance | [Package the optional plugin and verify Ideas consent](integrations/chatgpt-plugin/README.md) |
 | Configure an extractor | [Guide](docs/extractors.md) · [Instance templates](integrations/extractors/instances.example.yaml) · [Custom adapter](integrations/extractors/custom.py) |
@@ -158,6 +158,8 @@ Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is r
 Memini is a personal project shared for technical review. See the [development notes](docs/development.md) for checks and limitations. The name comes from the Latin *meminī*, “I remember.”
 
 ## Design influences
+
+The optional document reader uses Anthropic’s [Claude Agent SDK control protocol](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) to request a permission-checked tool call without a model turn. Memini selects eligible arguments from Raw. This option requires Claude Code at runtime and adds no SDK dependency.
 
 [People and project review](docs/people-and-projects.md) adapts selective contact creation from [Attio](https://attio.com/help/reference/email-calendar/email-and-calendar-syncing), conservative identity resolution from [Zep](https://help.getzep.com/v4/how-graph-creation-works), connected memory pages from [Jurnie](https://jurnie.ai/help/memory-pages) and dated project updates from [Linear](https://linear.app/docs/initiative-and-project-updates). Dreamer uses cited Markdown, independent episodes and same-context links. These are design references with no shared code or runtime dependency.
 

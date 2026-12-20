@@ -276,6 +276,42 @@ def check_dashboard_fit(page, chart, labels):
     page.set_viewport_size(original)
 
 
+def check_document_activity(page):
+    # Replace the most recent receipt while the inspector stays open, as on refresh.
+    panel = page.get_by_role("region", name="Document activity")
+    row = dict(configured=1, searches=0, reads=0, unavailable=0)
+
+    def update(**stats):
+        page.evaluate("stats => { runs()[0].documentChecks = stats; render() }", {"invalid": 0, **stats})
+
+    update()
+    expect(panel).to_contain_text("Off for this run")
+    update(invalid=1)
+    expect(panel).to_contain_text("Check settings")
+    update(claude=row)
+    expect(panel).to_contain_text("No lookup")
+    expect(page.locator(".arch-inspector")).not_to_contain_text("Direct MCP")
+    expect(page.locator(".arch-inspector")).not_to_contain_text("direct MCP endpoint")
+    update(http={**row, "unavailable": 1})
+    expect(panel).to_contain_text("No result")
+    expect(page.locator(".arch-inspector")).not_to_contain_text("Claude Code")
+    update(claude={**row, "reads": 2}, http={**row, "searches": 1})
+    expect(panel).to_contain_text("2 reads")
+    expect(panel).to_contain_text("Candidates only")
+    expect(panel.get_by_role("link")).to_have_attribute("href", "#runs/smoke-run")
+    expect(page.locator(".arch-inspector header")).to_contain_text("Claude Code + Direct MCP")
+    assert panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.evaluate("""() => {
+        runs().unshift({...runs()[0], label:'Dreamer dry run', documentChecks:{invalid:0}});
+        runs().unshift({...runs()[0], label:'Backfill', kind:'entity-backfill'});
+        render();
+    }""")
+    expect(panel).to_contain_text("2 reads")
+    page.evaluate("() => { runs().splice(0, 2); render() }")
+    page.evaluate("() => { delete runs()[0].documentChecks; render() }")
+    expect(panel).to_have_count(0)
+
+
 def check_phone(browser, route_request, record_page_error):
     phone = browser.new_context(viewport={"width": 390, "height": 844},
                                 is_mobile=True, has_touch=True, device_scale_factor=3)
@@ -321,6 +357,7 @@ def check_phone(browser, route_request, record_page_error):
     page.locator('.phone-group [data-arg="dream"]').tap()
     page.locator('.arch-peers[aria-label="Related operations"] [data-arg="docChecks"]').tap()
     expect(page.locator(".arch-inspector")).to_contain_text("Optional · external MCP")
+    check_document_activity(page)
     expect(page.locator(".arch-inspector")).to_be_visible()
     fits(".arch-inspector")
     page.get_by_role("button", name="Close details").tap()
@@ -886,6 +923,9 @@ def check_browser():
         page.get_by_role("link",name=re.compile("^Dreamer history")).click()
         page.get_by_role("link", name=re.compile("Synthetic Dreamer retry")).click()
         expect(page).to_have_url(re.compile(r"#runs/smoke-run$"))
+        page.evaluate("() => { runs()[0].documentChecks={invalid:0,claude:{configured:1,reads:1,searches:0,unavailable:0}}; render() }")
+        expect(page.get_by_role("region", name="Document activity")).to_contain_text("1 read")
+        page.evaluate("() => { delete runs()[0].documentChecks; render() }")
         expect(page.get_by_role("heading", name="Monitoring")).to_be_visible()
         expect(page.get_by_role("heading", name="Synthetic Dreamer retry")).to_be_visible()
         navigation.get_by_role("link", name="Architecture").click()
@@ -894,6 +934,10 @@ def check_browser():
         for view in ("Deployment", "Ideas", "Memory"):
             views.get_by_role("button", name=view, exact=True).click()
             assert not page.locator(".arch-graph").evaluate(ARCH_GEOMETRY)
+        page.locator('.arch-node[data-arg="dream"]').press("Enter")
+        page.locator('.arch-peers[aria-label="Related operations"] [data-arg="docChecks"]').click()
+        check_document_activity(page)
+        page.keyboard.press("Escape")
         page.set_viewport_size({"width": 800, "height": 900})
         page.reload()
         expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
@@ -1148,6 +1192,7 @@ def check_architecture_map(page, views):
         expect(peers).to_have_count(2)
         expect(peers.first).to_contain_text("Send approved lookup")
         expect(peers.last).to_contain_text("Return untrusted excerpt")
+        check_document_activity(page)
         page.keyboard.press("Escape")
         expect(worker).to_be_focused()
     for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),

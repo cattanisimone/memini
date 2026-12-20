@@ -14,7 +14,7 @@ from .dreamer_documents import GUIDANCE as DOCUMENT_GUIDANCE
 from .dreamer_projects import PROJECT_GUIDANCE
 from .dreamer_subscriptions import (
     CLAUDE_BASE, SubscriptionQuotaExhausted, codex_exhausted, require_claude_subscription,
-    require_codex_subscription,
+    require_codex_subscription, subscription_environment, claude_only,
 )
 
 
@@ -250,8 +250,10 @@ def call_model(payload: dict) -> dict:
     """Apply the deployment policy to every inference, including project lookups."""
     provider = os.getenv("BRAIN_DREAM_PROVIDER", "codex").lower()
     model = os.getenv("BRAIN_DREAM_MODEL", SOL_MODEL)
+    if claude_only():
+        return call_subscription(payload, provider="claude", model=model)
     if provider != "codex" or model != SOL_MODEL:
-        raise ValueError(f"Dreamer requires BRAIN_DREAM_PROVIDER=codex and BRAIN_DREAM_MODEL={SOL_MODEL}")
+        raise ValueError(f"Dreamer requires codex with {SOL_MODEL} or claude with opus, sonnet or haiku")
     try:
         return call_subscription(payload, provider=provider, model=model)
     except SubscriptionQuotaExhausted:
@@ -263,11 +265,7 @@ def call_subscription(payload: dict, *, provider: str, model: str) -> dict:
     timeout = int(os.getenv("BRAIN_DREAM_TIMEOUT", "300"))
     if timeout < 1:
         raise ValueError("BRAIN_DREAM_TIMEOUT must be positive")
-    # Keep the host's subscription login (HOME), PATH, and a narrow set of
-    # OS/locale settings. Never give GitHub/DB tokens to the model process.
-    allowed = ("HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TERM",
-               "TMPDIR", "XDG_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR")
-    env = {key: os.environ[key] for key in allowed if key in os.environ}
+    env = subscription_environment()
     instructions = INSTRUCTIONS + (PROJECT_GUIDANCE if "project_access" in payload else "")
     if "document_access" in payload:
         instructions += DOCUMENT_GUIDANCE

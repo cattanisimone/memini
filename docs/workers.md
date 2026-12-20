@@ -10,13 +10,18 @@ Run these steps as the OS user that will own the scheduled jobs. Use a dedicated
 
 Choose which accounts may process Raw and Wiki excerpts, including during quota exhaustion. Check the executable and arguments in the scheduled job. If the instance permits only one provider, verify that a fallback cannot send data to another provider before using real material.
 
-The [standard launcher](../src/secondbrain/dreamer_model.py) currently requires Codex as primary and tries Claude Code on recognized subscription exhaustion. A Claude-only installation needs a launcher that already supports that route. Setting `BRAIN_DREAM_PROVIDER=claude` in the standard job fails validation.
+The [standard launcher](../src/secondbrain/dreamer_model.py) has two routes. Configure them in the private settings of each job using this launcher.
 
-For [native document access](dreamer-sources.md#check-native-access), verify the actual provider settings and tool permissions under the job account. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer and keep them out of settings shared with Indexer. Direct checks share three lookup rounds with Git and may run during a preview.
+| Provider | Model | Behavior |
+| --- | --- | --- |
+| `codex` | `gpt-6.2-sol` | Default. Only recognized subscription exhaustion triggers a Claude Code attempt with `sonnet`. |
+| `claude` | `opus`, `sonnet` or `haiku` | Explicit Claude-only route without cross-provider fallback. |
+
+Set both `BRAIN_DREAM_PROVIDER` and `BRAIN_DREAM_MODEL` together. An incompatible pair stops inference before evidence is sent. For [native document checks](dreamer-sources.md#use-a-native-claude-code-connector), select the Claude-only route. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer. Keep source settings out of Indexer. Checks share three lookup rounds with Git and can consume quota during previews.
 
 ### Sign in for the standard launcher
 
-Install the official [Codex CLI](https://developers.openai.com/codex/cli/) and, if you intend to use fallback, [Claude Code](https://code.claude.com/docs/en/setup). Use each provider's interactive login on this host. Check the active account and plan privately.
+Install [Claude Code](https://code.claude.com/docs/en/setup) for the Claude-only route and skip the Codex steps. For the default route install the official [Codex CLI](https://developers.openai.com/codex/cli/) and Claude Code for fallback. Use each provider's interactive login on this host. Check the active account and plan privately.
 
 ```sh
 codex --version
@@ -24,7 +29,7 @@ codex login
 codex login status
 ```
 
-Choose **Sign in with ChatGPT**. Check [Codex authentication](https://developers.openai.com/codex/auth/) and confirm access to the pinned model before scheduling. For the optional second account, run the following separately.
+Choose **Sign in with ChatGPT**. Check [Codex authentication](https://developers.openai.com/codex/auth/) and confirm access to the pinned model before scheduling. For Claude Code, run the following separately.
 
 ```sh
 claude --version
@@ -36,14 +41,14 @@ Choose your own eligible Claude subscription. Verify the first-party Claude.ai l
 
 | Component | Current behavior |
 | --- | --- |
-| Dreamer | Requires `BRAIN_DREAM_PROVIDER=codex` and `BRAIN_DREAM_MODEL=gpt-6.2-sol`. The string is a code requirement, not a promise of availability on a plan. |
+| Dreamer | Uses the selected route. Check model availability on your plan. |
 | Quota fallback | A recognized Codex subscription exhaustion triggers a Claude Code attempt using `sonnet`. Missing login, an unknown model or a generic failure is not a fallback trigger. Without a usable Claude login the fallback fails. |
 | Ideator | Uses the same model adapter and can consume the same quotas. Schedule separately after [Ideas setup](ideas.md). |
 | Indexer and query encoder | Use local embedding weights and CPU or supported accelerator resources. Neither needs a chat subscription. The first run may download weights. |
 
-The [login checks](../src/secondbrain/dreamer_subscriptions.py) depend on CLI flags and status formats. Test after CLI upgrades. The shipped adapter has no setting for disabling the automatic fallback, changing the primary model or selecting API billing.
+The [login checks](../src/secondbrain/dreamer_subscriptions.py) depend on CLI flags and status formats. Test after CLI upgrades. The default route keeps automatic quota fallback. Both routes require subscription login.
 
-**Data and billing.** Selected evidence and Wiki excerpts can go to either configured provider. If that is unacceptable, adapt the routing before processing real data. Review plan limits, optional additional spend, workspace policies and permission for unattended use. Use the unmodified CLIs with your own login. Never proxy a personal subscription for other users. For a hosted service, implement an appropriately authorized API integration. See [Claude Code terms and credential use](https://code.claude.com/docs/en/legal-and-compliance) and [Codex non-interactive use](https://developers.openai.com/codex/noninteractive/).
+**Data and billing.** On the default route either provider may receive selected evidence and Wiki excerpts. Use the Claude-only route when the account policy requires it. Review plan limits, optional additional spend, workspace policies and permission for unattended use. Use the unmodified CLIs with your own login. Never proxy a personal subscription for other users. For a hosted service, implement an appropriately authorized API integration. See [Claude Code terms and credential use](https://code.claude.com/docs/en/legal-and-compliance) and [Codex non-interactive use](https://developers.openai.com/codex/noninteractive/).
 
 ## 2. Run once
 

@@ -120,22 +120,27 @@ class ReadSession:
         rule = self.reads[operation]
         arguments = {**rule.get("fixed", {}), rule["argument"]: value}
         result = self._send("tools/call", {"name": rule["tool"], "arguments": arguments})
-        if result.get("isError", False) is not False:
-            raise ValueError("MCP read failed")
-        value = result.get("structuredContent")
-        if value is None:
-            value = "\n".join(item["text"] for item in result["content"] if item.get("type") == "text")
-            if value.lstrip().startswith(("{", "[")):
-                value = json.loads(value)
-        # A nested selector must not bypass an error or a conflicting canonical URL.
-        for key in [*rule.get("field", []), None]:
-            if isinstance(value, dict) and ("error" in value or value.get("isError")
-                    or (expected_url and value.get("url", expected_url) != expected_url)):
-                raise ValueError("MCP read failed")
-            if key is not None:
-                value = value[key]
-        serialized = json.dumps(value, ensure_ascii=False)
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
-        if (token and token in serialized) or SECRET_TEXT.search(serialized):
-            raise ValueError("Ineligible MCP content")
-        return value
+        return decode_result(result, rule, expected_url, token)
+
+
+def decode_result(result, rule, expected_url, token=""):
+    """Apply identical response checks before either transport can supply evidence."""
+    if result.get("isError", False) is not False:
+        raise ValueError("MCP read failed")
+    value = result.get("structuredContent")
+    if value is None:
+        value = "\n".join(item["text"] for item in result["content"] if item.get("type") == "text")
+        if value.lstrip().startswith(("{", "[")):
+            value = json.loads(value)
+    # A nested selector must not bypass an error or a conflicting canonical URL.
+    for key in [*rule.get("field", []), None]:
+        if isinstance(value, dict) and ("error" in value or value.get("isError")
+                or (expected_url and value.get("url", expected_url) != expected_url)):
+            raise ValueError("MCP read failed")
+        if key is not None:
+            value = value[key]
+    serialized = json.dumps(value, ensure_ascii=False)
+    if (token and token in serialized) or SECRET_TEXT.search(serialized):
+        raise ValueError("Ineligible MCP content")
+    return value

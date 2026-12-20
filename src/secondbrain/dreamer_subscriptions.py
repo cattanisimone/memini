@@ -1,7 +1,22 @@
 """Narrow authentication and terminal quota signals for the subscription CLIs."""
 import json
+import os
 import re
 import subprocess
+
+
+def claude_only():
+    """Require both explicit choices. Never infer a provider from a connector."""
+    return (os.getenv("BRAIN_DREAM_PROVIDER", "").lower() == "claude"
+            and os.getenv("BRAIN_DREAM_MODEL") in ("opus", "sonnet", "haiku"))
+
+
+def subscription_environment():
+    # Keep the host's subscription login (HOME), PATH, and a narrow set of
+    # OS/locale settings. Never give GitHub/DB tokens to the model process.
+    allowed = ("HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TERM",
+               "TMPDIR", "XDG_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR")
+    return {key: os.environ[key] for key in allowed if key in os.environ}
 
 
 class SubscriptionQuotaExhausted(RuntimeError):
