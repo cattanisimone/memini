@@ -3,6 +3,7 @@
 /* Independent relational cartography view. Geometry comes from the verified
  * Wiki revision; colour and continuous navigation never change the geometry. */
 let relationalCache=null, relationalResize=null, relationalLinks=true;
+let relationalIslands='relations';
 let relationalFocus=null, relationalHover=null, relationalPendingPage=null;
 const relationalCamera={x:500,y:300,zoom:1};
 const RELATIONAL_MAX_ZOOM=160;
@@ -46,8 +47,55 @@ function rDominant(ids){
   return [...counts.values()].sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key))[0]||
     {key:'unclassified',label:'Unclassified',color:mineralToken('slate')};
 }
-function rPath(feature){
-  return feature.polygons.flatMap(poly=>poly.map(ring=>ring.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')+'Z')).join(' ');
+function rPath(feature,scale=1,dx=0,dy=0){
+  const project=scale===1&&!dx&&!dy ? (x,y)=>x+' '+y :
+    (x,y)=>+(x*scale+dx).toFixed(4)+' '+ +(y*scale+dy).toFixed(4);
+  return feature.polygons.flatMap(poly=>poly.map(ring=>ring.map(([x,y],i)=>
+    (i?'L':'M')+project(x,y)).join(' ')+'Z')).join(' ');
+}
+function rPlaceIslands(cache){
+  const {data,original}=cache,layout=data.islandLayout;
+  const related=layout&&relationalIslands==='relations';
+  if(related&&!cache.related){
+    const {scale,offsets}=layout, shifts=new Map();
+    const coasts=data.lands.map(land=>{
+      const offset=offsets[land.id];
+      for(const cid of land.members)shifts.set(cid,offset);
+      return rPath(land,scale,...offset);
+    });
+    const features=new Map();
+    for(const [id,f] of original.features){
+      const [dx,dy]=shifts.get(f.kind==='country'?id:f.country);
+      const move=(x,i)=>scale*x+(i%2?dy:dx);
+      features.set(id,{...f,path:rPath(f,scale,dx,dy),anchor:f.anchor.map(move),
+        bounds:f.bounds.map(move),area:f.area*scale*scale,rects:f.rects.map(r=>r.map(x=>x*scale))});
+    }
+    cache.related={coasts,features};
+  }
+  // The paths, label clipping, arcs, hit testing, search and minimap all
+  // consume the same projection. Keep the original API geometry untouched.
+  Object.assign(cache,related?cache.related:original);
+}
+function rSwitchIslands(mode){
+  if(!relationalCache?.data?.islandLayout||mode===relationalIslands)return;
+  const {features,coasts}=relationalCache;
+  const overview=relationalCamera.zoom===1&&!S.inspect&&S.detail!=='dense';
+  relationalIslands=mode;
+  rPlaceIslands(relationalCache);
+  rReset();
+  if(S.inspect&&S.sel)rFit(S.sel,true);
+  render();
+  // Both projections have identical vertex order. Animate only the visible
+  // overview, without regenerating geometry or animating thousands of pages.
+  const svg=document.getElementById('wiki-atlas');
+  if(!overview||!svg||coasts.length>200||relationalCache.data.countries.length>400||
+     matchMedia('(prefers-reduced-motion: reduce)').matches||!CSS.supports('d','path("M0 0L1 1")'))return;
+  const motion={duration:620,easing:'ease-in-out'};
+  const move=(el,from)=>el.animate({d:['path("'+from+'")','path("'+el.getAttribute('d')+'")']},motion);
+  svg.querySelectorAll('.relational-coast').forEach((el,i)=>move(el,coasts[i]));
+  svg.querySelectorAll('.relational-country').forEach(el=>move(el,features.get(el.dataset.rId).path));
+  for(const layer of svg.querySelectorAll('#r-arcs,#r-labels'))
+    layer.animate([{opacity:0},{opacity:0,offset:.7},{opacity:1}],motion);
 }
 function relationalLegend(pages){
   const counts=new Map();
@@ -96,7 +144,8 @@ function rRequest(){
       }
       if(countryOf.size!==ids.size||data.pages.length!==ids.size)throw Error('Incomplete map');
       for(const p of data.pages)if(!features.has(p.country)||!features.has(p.region))throw Error('Invalid map hierarchy');
-      cache.data=data;cache.features=features;cache.countryOf=countryOf;
+      cache.data=data;cache.original={features,coasts:data.lands.map(f=>rPath(f))};cache.countryOf=countryOf;
+      rPlaceIslands(cache);
       if(relationalFocus&&!features.has(relationalFocus))relationalFocus=null;
       if(relationalPendingPage){rFit(relationalPendingPage,true);relationalPendingPage=null;}
       redraw();
@@ -172,7 +221,7 @@ function relationalAtlasView(pages,edges){
   const layer=(kind,items)=>items.map(row=>rFeature(features.get(row.id),visible,kind)).join('');
   const mini=data.countries.filter(c=>c.members.some(id=>visible.has(id))).map(c=>
     '<path d="'+features.get(c.id).path+'" fill-rule="evenodd" fill="'+rDominant(c.members).color+'" fill-opacity=".72" stroke="var(--map-coast)" stroke-width="2"/>').join('');
-  const land=data.lands.map(f=>'<path d="'+rPath(f)+'" class="relational-coast" fill="none" fill-rule="evenodd"/>').join('');
+  const land=cache.coasts.map(path=>'<path d="'+path+'" class="relational-coast" fill="none" fill-rule="evenodd"/>').join('');
   return '<div class="atlas-surface relational-surface"><svg id="wiki-atlas" class="atlas-relational" role="group" tabindex="0" aria-label="Wiki page network" data-territory-engine="relational" aria-describedby="atlas-instructions">'+
     '<g id="r-countries">'+layer('country',data.countries)+'</g><g id="r-regions">'+layer('region',data.regions)+'</g>'+
     '<g id="r-pages">'+layer('page',data.pages)+'</g><g pointer-events="none">'+land+'</g><g id="r-arcs" pointer-events="none"></g>'+

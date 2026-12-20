@@ -519,6 +519,7 @@ def check_browser():
         color.select_option("class:domain")
         expect(atlas).to_have_attribute("data-territory-engine", "relational", timeout=45000)
         expect(atlas.locator(".relational-page")).to_have_count(3)
+        expect(page.get_by_label("Island layout", exact=True)).to_have_count(0)
         expect(page.get_by_role("group", name="View", exact=True)).to_have_count(0)
         for label in ("Neighborhood", "Evidence path", "Table", "Open neighborhood"):
             expect(page.get_by_role("button", name=label, exact=True)).to_have_count(0)
@@ -1207,6 +1208,7 @@ def check_architecture_map(page, views):
         expect(worker).to_be_focused()
     for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
+                      ("wiki", "place whole islands"),
                         ("wiki", "groups directly cited passages"),
                         ("wiki", "separates unresolved citations from unknown origins"),
                         ("index", "mutual neighbors for placement"), ("mcp", "type and direction of a Wiki link")]:
@@ -1430,8 +1432,38 @@ def check_production_scale(context, record_page_error):
     page.locator(".graph-legend summary").click()
     page.set_viewport_size(original_size)
     assert relational_requests[0][0]=="none" and relational_requests[0][-1]=="relevance"
+    # A shared project tag supplies a layout tie across the two islands.
+    # Reuse the response, including the paths used for clipping and hit testing.
+    islands = page.get_by_label("Island layout", exact=True)
+    expect(islands).to_have_value("relations")
+    def placement():
+        return atlas.evaluate("""svg => {
+            const path = sel => svg.querySelector(sel).getAttribute('d');
+            const clip = svg.querySelector('[data-r-label-id]');
+            const shape = svg.querySelector('[data-r-id="'+clip.dataset.rLabelId+'"]');
+            const ctx = document.createElement('canvas').getContext('2d');
+            const paths = new Map([...svg.querySelectorAll('[data-r-id]')].map(e=>[e.dataset.rId,e.getAttribute('d')]));
+            return {coast:path('.relational-coast'), page:path('.relational-page'),
+                region:path('.relational-region'), country:path('.relational-country'),
+                mini:document.querySelector('#r-minimap path').getAttribute('d'),
+                clipped:shape.getAttribute('d')===clip.querySelector('clipPath path').getAttribute('d'),
+                valid:[...relationalCache.features.values()].every(f=>{
+                    const d = paths.get(f.id);
+                    return d && ctx.isPointInPath(new Path2D(d),...f.anchor,'evenodd') &&
+                        f.bounds[0]>=0 && f.bounds[1]>=0 && f.bounds[2]<=1000 && f.bounds[3]<=600;
+                })};
+        }""")
+    related = placement()
+    request_count = len(relational_requests)
+    islands.select_option("size")
+    compact = placement()
+    assert related["clipped"] and related["valid"] and compact["clipped"] and compact["valid"]
+    assert all(related[key] != compact[key] for key in ("coast", "country", "region", "page", "mini"))
+    islands.select_option("relations")
+    assert placement() == related and len(relational_requests) == request_count
     expect(page.get_by_role("group", name="View", exact=True)).to_have_count(0)
     style.select_option("graph")
+    expect(islands).to_have_count(0)
     expect(page.get_by_label("Color by",exact=True)).to_have_value("class:domain")
     expect(atlas.locator(".atlas-page")).to_have_count(420)
     key=page.locator(".graph-legend summary")

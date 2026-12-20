@@ -182,6 +182,75 @@ def test_relevance_and_citations_are_distinct_metrics():
     assert sum(r["weight"] for r in m["regions"])==pytest.approx(sum(weights.values()))
 
 
+def test_island_layout_follows_changing_neighbors_without_changing_geometry():
+    from shapely.affinity import affine_transform
+
+    g = untagged(9)
+    for i, page in enumerate(g["nodes"]):
+        page["classification"] = {"project": [f"project-{i}"]}
+    cache = MapCache()
+    before = cache.get(g, "none", (), 1, "uniform")
+    assert "islandLayout" not in before
+    for index in (0, 1):
+        g["topics"]["neighbors"] = [[g["nodes"][index]["path"], g["nodes"][8]["path"], .94]]
+        result = cache.get(g, "none", (), 1, "uniform")
+        for key in ("lands", "countries", "regions", "pages", "arcs"):
+            assert result[key] == before[key]
+        layout = result["islandLayout"]
+        assert set(layout) == {"scale", "offsets"} and not result["arcs"]
+        scale = layout["scale"]
+        members = {c["id"]: c["members"][0] for c in result["countries"]}
+        placed = {}
+        for land in result["lands"]:
+            transform = [scale, 0, 0, scale, *layout["offsets"][land["id"]]]
+            geom = affine_transform(shape(land), transform)
+            assert box(0, 0, 1000, 600).covers(geom)
+            assert all(geom.disjoint(other) for other in placed.values())
+            assert geom.area == pytest.approx(shape(land).area * scale**2)
+            placed[members[land["members"][0]]] = geom
+        satellite = placed.pop("p0008")
+        assert min(placed, key=lambda pid: placed[pid].distance(satellite)) == f"p{index:04}"
+        reordered = {**g, "nodes": list(reversed(g["nodes"]))}
+        assert build_map(reordered, "none", (), 1, "uniform")["islandLayout"] == layout
+
+
+def test_island_signals_exclude_navigation_and_generic_or_cross_context_matches():
+    g = untagged(3)
+    g["edges"] = [["p0000", "p0001", "nav"], ["p0000", "external", "cites"]]
+    for n in g["nodes"]:
+        n["classification"] = {"domain": ["research"]}
+
+    def atlas():
+        return build_map(g, "topic", (), 1, "uniform")
+
+    assert "islandLayout" not in atlas()
+    a, b, hub = g["nodes"]
+    hub["kind"] = "hub"
+    for n in (a, b, hub):
+        n["classification"]["domain"].append("research/ocean")
+    b["ctx"] = "work"
+    g["topics"]["neighbors"] = [[a["path"], b["path"], .99]]
+    assert "islandLayout" not in atlas()
+    g["topics"]["neighbors"] = []
+    b["ctx"] = a["ctx"]
+    result = atlas()
+    assert len(result["lands"]) == 3 and not result["arcs"]
+    assert len(result["islandLayout"]["offsets"]) == 3
+
+
+def test_island_ties_keep_explicit_links_across_a_community_split():
+    from secondbrain.control_relational import island_ties
+
+    g = untagged(18)
+    keys = [n["id"] for n in g["nodes"]]
+    g["edges"] = [[a, b, "links"] for a, b in zip(keys, keys[1:])]
+    result = build_map(g, "topic", (), 1, "uniform")
+    assert len(result["lands"]) > 1 and len(result["arcs"]) == 17
+    ties = island_ties(result, {}, {}, [])
+    assert set(ties) == set(result["islandLayout"]["offsets"])
+    assert all(src != dest for src, edges in ties.items() for dest, *_ in edges)
+
+
 def test_assigned_islands_move_closer_without_fabricated_edges():
     from secondbrain.control_relational import nearby_lands
     lands = [{"id":x, "ids":[x]} for x in "ABC"]
