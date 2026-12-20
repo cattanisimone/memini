@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import unicodedata
 from collections import Counter
@@ -425,10 +426,16 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
 
         remaining.sort(key=idle_priority)
     selected += remaining[:max_pages - len(selected)]
+    extended = os.getenv("BRAIN_EXTENDED_REVIEW") == "1"
+    if extended:
+        from .extended_review import reading_copy, topics
     rows, editable, sources = [], set(), {}
     for path in selected:
         meta, body = pages[path]
         pid = page_id(path, meta)
+        original = body
+        if extended:
+            body = reading_copy(meta, body, body_limit)
         complete = len(body) <= body_limit
         if complete:
             editable.add(path)
@@ -454,6 +461,10 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
                "classification": page_classification(meta),
                "classification_reviewed": "classification" in meta,
                "classification_owner_managed": classification_owner_managed(meta)}
+        if extended and complete and len(body) > 3500 and (summary := topics(body)):
+            row["section_review"] = summary
+        if body != original:
+            row["generated_references_omitted"] = True
         row.update(type=meta.get("type"), context=meta.get("context", "general"))
         if is_owner(path, meta):
             row["owner_profile"] = True

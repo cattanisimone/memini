@@ -798,6 +798,11 @@ def consolidate(pages, window, model, entries, redirects):
     return {path: (after, text)}, 0
 
 
+def receipt(revision, status, **counts):
+    data = {"version": 1, "reviewed_revision": revision, "status": status, **counts}
+    return (json.dumps(data, sort_keys=True) + "\n").encode()
+
+
 def checkpoint(path, scope, done):
     if path:
         with tempfile.NamedTemporaryFile(
@@ -841,6 +846,8 @@ def run(
     }
     windows = None
     job_name = "entity-consolidation" if deduplicate else "entity-backfill"
+    record = os.getenv("BRAIN_ENTITY_RECEIPTS") == "1" and not dry_run
+    receipt_path = f".brain/{job_name}.json"
     while True:
         if limit is not None and counts["batches"] >= limit:
             break
@@ -885,7 +892,14 @@ def run(
                         counts.update(scanned=len(pages), windows=len(windows))
                     job = next((pair for pair in windows if pair[0] not in done), None)
                     if job is None:
-                        return {**counts, "remaining": 0}
+                        summary = {**counts, "remaining": 0}
+                        if record and counts["batches"]:
+                            pin_inputs(raw, raw_sha, raw_files, set(writers))
+                            wiki.commit(
+                                revision, {receipt_path: receipt(revision, "completed", **summary)},
+                                f"Dreamer: {job_name} completed",
+                            )
+                        return summary
                     key, window = job
                     pin_inputs(raw, raw_sha, raw_files, set(writers))
                     if wiki.head() != revision:
@@ -903,6 +917,12 @@ def run(
                     if not dry_run:
                         pin_inputs(raw, raw_sha, raw_files, set(writers))
                         if changes:
+                            if record:
+                                changes[receipt_path] = receipt(
+                                    revision, "in_progress", windows=len(windows), scanned=counts["scanned"],
+                                    remaining=sum(k not in done and k != key for k, _ in windows),
+                                    last_batch=counts["batches"] + 1,
+                                )
                             with telemetry.span("dreamer.publish"):
                                 wiki.commit(
                                     revision,

@@ -358,7 +358,22 @@ def _context(pages, pairs, day, proposals=()):
     return {p: _prompt_excerpt(p, pages[p], limit, day, words) for p, words in focus.items()}
 
 
-def generate(pairs,pages,history,invoke=call_model):
+def load_feedback(history):
+    """Request only bounded decisions using an explicitly enabled gateway."""
+    remaining = 8
+    for item in history:
+        if item.get("status") == "dismissed" and remaining:
+            feedback = api("dismissal", {"id": item["id"]}).get("feedback")
+            if not isinstance(feedback, str):
+                raise ValueError("Invalid dismissal response")
+            item["feedback"] = feedback[:480]
+            remaining -= 1
+
+
+def generate(pairs,pages,history,invoke=call_model, *, probes=None):
+    extended = os.getenv("BRAIN_EXTENDED_REVIEW") == "1"
+    if extended:
+        from .extended_review import challenge, objection
     day = datetime.now(timezone.utc).date().isoformat()
     prior = [row["title"] for row in history]
     candidates = []
@@ -390,8 +405,12 @@ def generate(pairs,pages,history,invoke=call_model):
         context = _context(pages, [idea["sources"] for idea in batch], day, batch)
         # Classify independently so an action cannot opt into a weaker review by its label.
         blind = {i: {k: v for k, v in idea.items() if k != "purpose"} for i, idea in enumerate(batch)}
-        reviews = invoke({"mode":"ideation","stage":"review","pages":context,
-                          "candidates":blind,"previous":[r["title"] for r in history[:120]]})["actions"]
+        request = {"mode":"ideation","stage":"review","pages":context,
+                   "candidates":blind,"previous":[r["title"] for r in history[:120]]}
+        if extended:
+            request["challenges"] = {i: challenge(idea, pages, history, probes, _prose)
+                                     for i, idea in enumerate(batch)}
+        reviews = invoke(request)["actions"]
         for i,idea in enumerate(batch):
             matches = [r for r in reviews if isinstance(r, dict)
                        and type(r.get("index")) is int and r["index"] == i]
@@ -399,6 +418,11 @@ def generate(pairs,pages,history,invoke=call_model):
                 continue
             checks = _review_checks(idea, matches[0], context, pages, day)
             if checks:
+                if extended and checks.get("feasibility", {}).get("pass"):
+                    reason = objection(idea, matches[0], request["challenges"][i],
+                                       lambda path, quote: _supported(path, pages[path][1], context[path], quote, day))
+                    if reason:
+                        checks["feasibility"] = {"pass":False, "reason":reason}
                 yield dict(idea, checks=checks)
 
 
@@ -416,6 +440,8 @@ def run(probe=False):
     quota=3-sum(r["status"]!="filtered" and datetime.fromisoformat(r["created_at"].replace("Z","+00:00")).isocalendar()[:2]==week for r in history)
     if quota<=0 or api("ideas_list",{})["total"]>=10:
         return
+    if os.getenv("BRAIN_EXTENDED_REVIEW") == "1" and os.getenv("BRAIN_IDEATOR_FEEDBACK") == "1":
+        load_feedback(history)
     for idea in generate(pairs,pages,history):
         response=api("publish",dict(idea,revision=revision))
         if response.get("status")=="pending":

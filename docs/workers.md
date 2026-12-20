@@ -19,6 +19,15 @@ The [standard launcher](../src/secondbrain/dreamer_model.py) has two routes. Con
 
 Set both `BRAIN_DREAM_PROVIDER` and `BRAIN_DREAM_MODEL` together. An incompatible pair stops inference before evidence is sent. For [native document checks](dreamer-sources.md#use-a-native-claude-code-connector), select the Claude-only route and [pin the connector](dreamer-sources.md#pin-one-connector) when other services must stay disconnected. Existing name-only entries allow the CLI to start other servers. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer. Keep source settings out of Indexer. Checks share three lookup rounds with Git and can consume quota during previews.
 
+### Optional review settings
+
+Set these switches on individual workers. Leaving them unset preserves the standard prompts, reads and writes.
+
+- `BRAIN_EXTENDED_REVIEW=1` on Dreamer allows a long, unchanged generated page to fit the review budget by omitting regenerated source definitions from the reading copy. The prose, source metadata, citation checks and stored original stay intact. Editable long pages may include up to 20 section headings.
+- On Ideator the same switch includes up to four additional passages per proposal from eligible Wiki pages in the review prompt. This can increase token usage within the same model calls. The reviewer must address contrary evidence, simultaneous feasibility and external prerequisites. No live integrations are installed. A trusted caller may supply a verifier to `generate`. Unknown prerequisites block practical proposals.
+- To include private dismissal feedback, enable extended review on Ideator and set `BRAIN_IDEATOR_FEEDBACK=1` on both Ideator and the matching gateway. Allow up to eight internal reads per run. At most three relevant reasons of up to 480 characters each can reach the configured reviewer per proposal. A missing gateway capability stops the run. Enable this only if that transfer is acceptable.
+- `BRAIN_ENTITY_RECEIPTS=1` on the entity backfill command adds progress counters alongside changed pages and one completion commit after a nonempty run, even if all proposals were rejected. Wiki receives a revision, status, format and counts in `.brain/entity-backfill.json` or `.brain/entity-consolidation.json`. Dry runs never write. Keep the local resume file separate.
+
 ### Sign in for the standard launcher
 
 Install [Claude Code](https://code.claude.com/docs/en/setup) for the Claude-only route and skip the Codex steps. For the default route install the official [Codex CLI](https://developers.openai.com/codex/cli/) and Claude Code for fallback. Use each provider's interactive login on this host. Check the active account and plan privately.

@@ -1,5 +1,7 @@
 """Synthetic evidence and scripted proposals, with the production review and publication boundaries."""
 
+import json
+
 import pytest
 from test_dreamer import MemoryGit, capture
 
@@ -299,6 +301,28 @@ def test_backfill_is_additive_resumable_and_scoped(tmp_path):
     prior = wiki.head()
     run(raw, wiki, model=propose, dry_run=False, progress=progress)
     assert wiki.head() == prior and len(raw.snapshots) == 1
+
+
+def test_opt_in_receipt_is_bounded_and_never_written_in_preview(monkeypatch, tmp_path):
+    wiki, raw = fixture(), MemoryGit()
+    path = ".brain/entity-backfill.json"
+    initial = wiki.head()
+    progress = tmp_path / "progress"
+    monkeypatch.setenv("BRAIN_ENTITY_RECEIPTS", "1")
+    run(raw, wiki, model=propose)
+    assert wiki.head() == initial and not progress.exists()
+    run(raw, wiki, model=propose, limit=1, dry_run=False, progress=progress)
+    partial = json.loads(wiki.read(path, wiki.head()))
+    assert partial["status"] == "in_progress" and partial["remaining"] > 0
+    assert partial["reviewed_revision"] == initial
+    result = run(raw, wiki, model=propose, dry_run=False, progress=progress)
+    final = json.loads(wiki.read(path, wiki.head()))
+    assert final.pop("status") == "completed" and final.pop("version") == 1
+    assert final.pop("reviewed_revision") != wiki.head()
+    assert final == result and all(type(value) is int for value in final.values())
+    previous = wiki.head()
+    run(raw, wiki, model=propose, dry_run=False, progress=progress)
+    assert wiki.head() == previous
 
 
 def test_backfill_blocks_unsafe_rewrites_and_pending_erasure():
