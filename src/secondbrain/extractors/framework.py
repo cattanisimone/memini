@@ -14,9 +14,10 @@ import tempfile
 import yaml
 
 from ..gitstore import Conflict, GitStore
+from ..raw_layout import PAIRED_IMPORT_ID
 
 # Independent archive writers already own these prefixes and checkpoint formats.
-RESERVED = {"chatgpt", "chatgpt-manual", "claude", "claude-ai", "account-dumps", "memini-imports"}
+RESERVED = {"chatgpt", "chatgpt-manual", "claude", "claude-ai", "account-dumps", "memini-imports", PAIRED_IMPORT_ID}
 
 
 def instance_id(value):

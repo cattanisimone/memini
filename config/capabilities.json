@@ -4,5 +4,6 @@
   "entity_receipts": 1,
   "extended_review": 1,
   "ideator_feedback": 1,
-  "local_git_links": 1
+  "local_git_links": 1,
+  "raw_layout_aliases": 1
 }

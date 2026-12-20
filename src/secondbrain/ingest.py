@@ -18,10 +18,10 @@ from pathlib import PurePosixPath
 import yaml
 
 from .gitstore import Conflict, GitError, GitStore
-from .raw_layout import raw_write_path
+from .raw_layout import PAIRED_IMPORT_ID, raw_write_path
 
 
-ROOT = "extractors/memini-imports"
+ROOT = f"extractors/{PAIRED_IMPORT_ID}"
 STATE = f"{ROOT}/state.json"
 UPSTREAM_STATE = "metadata/extraction-state.json"
 EXPORT = re.compile(r"^exports/(\d{4}/\d{2}/\d{2})/(conversations|memories)_([^/]+)\.md$")
@@ -151,7 +151,7 @@ def prepare(source: GitStore, sha: str, tree: dict[str, str], batch: Batch, fing
         changes[dest] = data
         relationship_metadata = {"path": dest, "source_path": sidecar, "sha": tree[sidecar]}
     manifest = {
-        "version": 1, "extractor": "memini-imports", "channel": "chatgpt",
+        "version": 1, "extractor": PAIRED_IMPORT_ID, "channel": "chatgpt",
         "export_id": export_id, "export_id_fallback": not identifiers,
         "source_repo": source.repo, "source_commit": sha, "source_batch": batch.key,
         "coverage": "partial_unverified", "documents": documents, "fingerprint": fingerprint,

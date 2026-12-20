@@ -1,6 +1,27 @@
 """Resolve stable raw evidence paths after the provider directory migration."""
 
+from datetime import date
+import os
 import re
+
+# Read once for a worker's lifetime. Never let a layout file select arbitrary destinations.
+PAIRED_IMPORT_ID = os.getenv("BRAIN_PAIRED_IMPORT_ID", "memini-imports")
+if (not re.fullmatch(r"[a-z][a-z0-9-]{0,47}", PAIRED_IMPORT_ID)
+        or PAIRED_IMPORT_ID in {"chatgpt", "chatgpt-manual", "claude", "claude-ai",
+                               "account-dumps", "claude-work-profile"}):
+    raise ValueError("Invalid paired archive ID")
+
+
+def profile_move(value):
+    if value is None:
+        return ()
+    match = re.fullmatch(r"([0-9a-f]{64})=([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
+    if not match:
+        raise ValueError("Invalid profile move")
+    fingerprint, day = match.groups()
+    date.fromisoformat(day)
+    return ((f"extractors/claude-work-profile/{fingerprint}/", f"extractors/claude/work/profile-{day}/"),)
+
 
 LAYOUT = "sources/path-layout.json"
 CHATGPT_DAILY = "extractors/chatgpt/daily/"
@@ -13,9 +34,9 @@ IMPORTED_BATCH = re.compile(r"\d{4}/\d{2}/\d{2}/[0-9a-f]{32}/")
 # Importer manifests and receipts retain their original logical paths. Their
 # bytes must compare equal when an owner retries an already published export.
 MOVED_PATHS = (
-    ("extractors/memini-imports/chatgpt/",
+    (f"extractors/{PAIRED_IMPORT_ID}/chatgpt/",
      CHATGPT_PAIRED),
-    ("extractors/memini-imports/state.json",
+    (f"extractors/{PAIRED_IMPORT_ID}/state.json",
      CHATGPT_PRIOR_STATE),
     ("extractors/account-dumps/chatgpt/",
      "extractors/chatgpt/account-export/"),
@@ -27,6 +48,7 @@ MOVED_PATHS = (
      "extractors/claude/personal/account-export/"),
     ("extractors/claude-ai/",
      "extractors/claude/conversation-export/"),
+    *profile_move(os.getenv("BRAIN_CLAUDE_PROFILE_MOVE")),
 )
 
 

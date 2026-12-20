@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from .dreamer_inputs import evidence_cursor, raw_paths
 from .dreamer_policy import STATE
-from .raw_layout import legacy_raw_path
+from .raw_layout import PAIRED_IMPORT_ID, legacy_raw_path
 
 
 def source(path):
@@ -16,7 +16,7 @@ def source(path):
     key = parts[1] if len(parts) > 2 else ""
     if key == "account-dumps" and len(parts) > 3:
         key = parts[2]
-    return {"memini-imports": "ChatGPT", "chatgpt": "ChatGPT", "chatgpt-manual": "ChatGPT",
+    return {PAIRED_IMPORT_ID: "ChatGPT", "chatgpt": "ChatGPT", "chatgpt-manual": "ChatGPT",
             "claude": "Claude", "claude-ai": "Claude", "claude-work-profile": "Claude",
             "mail": "Mail", "gmail": "Mail", "calendar": "Calendar", "google": "Google",
             "portfolio": "Portfolio", "file-imports": "File imports",

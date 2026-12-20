@@ -16,10 +16,11 @@ import httpx
 import jwt
 
 from .gitstore import Conflict, GitError, git_blob_id, oid
+from .raw_layout import PAIRED_IMPORT_ID
 
 
 OWNER = os.getenv("BRAIN_PROJECT_OWNER", "example-owner").casefold()
-STORE_NAMES = {"memini-raw", "memini-wiki", "memini-imports"}
+STORE_NAMES = {"memini-raw", "memini-wiki", "memini-imports", PAIRED_IMPORT_ID}
 STORE_IDS = {int(v) for v in os.getenv("BRAIN_STORE_IDS", "").split(",") if v.strip()}
 MAX_BLOB = 128 * 1024
 MAX_TEXT = 8 * 1024

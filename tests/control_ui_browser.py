@@ -1211,7 +1211,7 @@ def check_architecture_map(page, views):
         check_document_activity(page)
         page.keyboard.press("Escape")
         expect(worker).to_be_focused()
-    for key, phrase in [("dream", "validates typed links"), ("dream", "optional progress receipts"), ("dream", "short-lived local page hashes"),
+    for key, phrase in [("raw", "historical aliases preserve evidence identity"), ("dream", "validates typed links"), ("dream", "optional progress receipts"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                       ("wiki", "place whole islands"),
                         ("wiki", "groups directly cited passages"),
