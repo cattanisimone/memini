@@ -200,6 +200,12 @@ DECLARE
     project text := p_filters->>'project';
     page_type text := p_filters->>'type';
     grouped boolean := coalesce(p_filters->>'group_by','page') = 'page';
+    -- Page navigation only. A title never widens the evidence or visibility filters.
+    entity_name text := CASE WHEN p_expand AND grouped AND at_day IS NULL AND fact_kind IS NULL
+        AND NOT coalesce((p_filters->>'include_indexes')::boolean,false) AND length(btrim(p_query)) BETWEEN 2 AND 100
+        AND btrim(p_query) ~ '^[[:alnum:]][[:alnum:] .’''_+-]*$'
+        THEN lower(regexp_replace(btrim(p_query), '[[:space:]]+', ' ', 'g')) END;
+    entity_file text := replace(entity_name, ' ', '-') || '.md';
     today_utc text := to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD');
     prefer_current boolean := p_expand AND grouped AND at_day IS NULL AND fact_kind IS NULL
         AND p_query !~ '["“”0-9]' AND p_query !~* '\m(previous|old|past|formerly|history|historical|before|was|were|precedente|vecchio|vecchia|prima|storia|era|anterior|antes|antigo|historia|história)\M';
@@ -375,6 +381,13 @@ BEGIN
     ), matches AS MATERIALIZED (
         SELECT e.chunk_id,e.page_id,e.content_hash,e.fact,
             e.terms @@ strict_query AS exact,
+            CASE WHEN entity_name IS NOT NULL AND e.kind IN ('person','project')
+                 AND e.terms @@ strict_query
+                 AND (lower(btrim(e.title))=entity_name OR
+                      (split_part(e.path,'/',-1)=entity_file AND
+                       ((e.kind='person' AND e.path LIKE 'wiki/people/%') OR
+                        (e.kind='project' AND e.path LIKE 'wiki/projects/%'))))
+                 THEN 1 ELSE 0 END AS named_page,
             CASE WHEN e.terms @@ strict_query THEN ts_rank_cd(e.terms,strict_query) END AS strict_rank,
             CASE WHEN relaxed_query IS NOT NULL AND e.terms @@ relaxed_query THEN
                  0.45 * ts_rank_cd(e.terms,relaxed_query,32) +
@@ -399,7 +412,7 @@ BEGIN
     ), strategy AS (
         SELECT NOT EXISTS (SELECT FROM matches WHERE exact) AND relaxed_query IS NOT NULL AS relaxed
     ), candidates AS MATERIALIZED (
-        SELECT m.chunk_id,m.page_id,m.fact,m.hits,m.headline_hits,m.exact,
+        SELECT m.chunk_id,m.page_id,m.fact,m.hits,m.headline_hits,m.exact,m.named_page,
                CASE WHEN exact THEN strict_rank
                     WHEN relaxed AND coverage >= greatest(2,ceil(cardinality(words)*0.4))
                     THEN coverage + bonus END AS lex,
@@ -429,7 +442,7 @@ BEGIN
     ), evidence AS (
         SELECT * FROM candidates WHERE lex IS NOT NULL OR distance IS NOT NULL
         UNION ALL
-        SELECT chunk_id,page_id,NULL::jsonb,0,0,false,overlap_count,NULL::float8
+        SELECT chunk_id,page_id,NULL::jsonb,0,0,false,0,overlap_count,NULL::float8
         FROM normalized WHERE overlap_count >= greatest(2,ceil(cardinality(stems)*0.4))
     ), ranks AS (
         SELECT c.*, row_number() OVER (ORDER BY lex DESC NULLS LAST,chunk_id,fact->>'text') AS lr,
@@ -453,7 +466,7 @@ BEGIN
         WINDOW page_order AS (PARTITION BY page_id ORDER BY score DESC,chunk_id,fact->>'text')
     ), finalist AS MATERIALIZED (
         SELECT * FROM chosen WHERE NOT grouped OR seq=1
-        ORDER BY score DESC,chunk_id,fact->>'text' LIMIT pool
+        ORDER BY named_page DESC,score DESC,chunk_id,fact->>'text' LIMIT pool
     ), reviewed AS MATERIALIZED (
         SELECT f.*,c.path,c.title,c.anchor,c.context,
                coalesce(f.fact->>'text',c.excerpt) AS excerpt,d.parsed->>'type' AS kind,
@@ -515,13 +528,15 @@ BEGIN
         -- Keep the best source for text-equivalent passages. Passage mode
         -- and explicit lexical/temporal requests retain all their evidence.
         SELECT s.*, row_number() OVER (PARTITION BY context,md5(regexp_replace(lower(excerpt), '\[\^[^]]+\]|[[:space:][:punct:]]+', '', 'g'))
-                                      ORDER BY score DESC,chunk_id,excerpt) AS copy_no,
+                                      ORDER BY named_page DESC,score DESC,chunk_id,excerpt) AS copy_no,
                max(hits) OVER () AS best_hits, max(score) OVER () AS best_score
         FROM shortlist s
     ), adjusted AS (
         -- Prefer a current claim only over a subject match of the same kind
         -- and scope whose validity ends precisely when the current one starts.
-        SELECT s.*, CASE WHEN claim->>'start'<=today_utc
+        -- Add priority after computing the diversity thresholds from ordinary scores.
+        -- The bonus exceeds the maximum fused score and is shared by homonyms.
+        SELECT s.*, 0.15::float8 * named_page + CASE WHEN claim->>'start'<=today_utc
                          AND (claim->>'end' IS NULL OR claim->>'end'>today_utc)
             THEN greatest(score, (SELECT max(old.score) FROM shortlist old
                     WHERE old.context=s.context AND old.claim->>'kind'=s.claim->>'kind'

@@ -8,7 +8,7 @@ The useful test is whether a reader can find the right person, explain a connect
 - The person page lives in `wiki/people/`. Keep the owner at `owner-profile.md`. A deployment with a pre-existing owner ID can set `BRAIN_OWNER_PAGE_ID` in the worker settings. Never move a profile across contexts. Reuse an existing ID and path when a nickname, surname or handle resolves unambiguously.
 - Store cited facts about the relationship, joint activities, work, demonstrated expertise, team, responsibilities and decisions. Distinguish dates, former roles, authors and reports by others. A topical mention alone fails the expertise test. Work contexts accept professional facts only. Ordinary review may include an explicitly authorized work channel. Backfill omits contact details. Exclude health, private details, insults, subjective judgements and sensitive inferences.
 - Projects have a goal and sustained effort or an explicit mandate. Keep an overview with cited goals, owners, participants, dated decisions, status, blockers and next steps. A task or repository does not qualify automatically. Preserve milestones and details, linking confirmed members to the overview with `part_of`. Use `related_to` for collaboration or other supported relationships. Both endpoints must share a context. A link provides navigation, never proof.
-- Use one citation per assertion, for example `- [alias] Lex [^source-key]`. The Knowledge Map uses cited aliases, title words and paths for lookup. A person has a distinct page type. The ordinary Indexer picks up the Markdown on its next pass. Search ranking, permissions and MCP tools are unchanged.
+- Use one citation per assertion, for example `- [alias] Lex [^source-key]`. The Knowledge Map uses cited aliases, title words and paths for lookup. A person has a distinct page type. The ordinary Indexer picks up the Markdown on its next pass. MCP page search prioritizes a matching person or project when the query matches the title or the canonical filename and the page satisfies the lexical query. Permissions and tool signatures are unchanged.
 
 ## How review works
 
@@ -59,3 +59,9 @@ The project exercise offers every other page in the window as a possible member.
 | [Linear project and initiative updates](https://linear.app/docs/initiative-and-project-updates) | Preserve updates and link them to an overview so a reader can trace status over time. |
 
 These products informed the design. No code, data source or runtime service from them is required.
+
+## Exact name lookup
+
+A project overview can be buried under dozens of details that repeat its name. For grouped searches, the ranker prioritizes visible `person` and `project` results matching the entire title or the filename in their designated directory. Spaces in the lookup can match filename hyphens. The match must already satisfy the full lexical query. This leaves context, source withdrawal, type, project and date filters intact. A name match alone never resolves two homonyms. A cited alias is searchable text and participates directly in map lookup. It receives no special SQL priority.
+
+Passage searches, dated or typed fact requests, index-inclusive results, quoted searches and baseline comparisons keep ordinary ranking. The regression test in `tests/test_indexer.py` includes 55 competing pages for each target, with lexical and hybrid retrieval, negative controls and scope checks. On an existing installation use the migration owner and a transaction to update the rank function from the shared schema. No re-embedding, new grant, extra model call or index rebuild is needed.
