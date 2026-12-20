@@ -419,12 +419,13 @@ def test_backfill_receipt_is_not_an_ordinary_dreamer_execution():
 
 
 def test_extractor_history_uses_raw_checkpoint_until_local_receipts_exist(tmp_path):
-    from secondbrain.control_ui import extractor_history, job_health
+    from secondbrain.control_ui import extractor_history, job_health, latest_extractor_run
     folder=tmp_path/"receipts"
     folder.mkdir()
     checkpoint={"last_success_at":"2026-12-11T03:00:09+01:00","window_end_at":"2026-12-11T00:00:00+01:00"}
     rows=extractor_history(folder,checkpoint)
-    assert rows[0]["source"]=="Raw export checkpoint"
+    assert latest_extractor_run([]) is None
+    assert latest_extractor_run(rows)["source"]=="Raw export checkpoint"
     assert rows[0]["duration"] is None
     assert job_health(rows[0],"Idle",now=datetime(2026,12,11,6,tzinfo=timezone.utc))[1]=="ok"
     identifier="a"*32
@@ -435,6 +436,15 @@ def test_extractor_history_uses_raw_checkpoint_until_local_receipts_exist(tmp_pa
     assert [r["state"] for r in rows]==["Failed","Completed"]
     assert rows[0]["duration"]==60
     assert "private" not in str(rows)
+    # A manual publication advances data freshness without repairing the scheduled job.
+    checkpoint["last_success_at"]="2026-12-11T05:00:00+01:00"
+    rows=extractor_history(folder,checkpoint)
+    assert rows[0]["source"]=="Raw export checkpoint"
+    assert latest_extractor_run(rows)["state"]=="Failed"
+    recovered="b"*32
+    (folder/(recovered+".json")).write_text(json.dumps({"version":1,"id":recovered,
+        "started_at":"2026-12-11T05:30:00+01:00","ended_at":"2026-12-11T05:31:00+01:00","outcome":"ok"}))
+    assert latest_extractor_run(extractor_history(folder,checkpoint))["state"]=="Completed"
 
 
 def test_review_signals_use_visible_pages_and_do_not_disclose_missing_targets():

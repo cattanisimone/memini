@@ -106,6 +106,10 @@ failure. Its tooltip names the affected checks. The dot clears on recovery,
 even while failed runs remain in the selected history. Filtering the chart
 does not hide active failures.
 
+ChatGPT data freshness follows the published Raw window. Once local worker
+receipts exist, only a new worker result can clear a failed execution.
+A manual publication still appears in the inspector and advances freshness.
+
 Mail uses the most recent collector receipt for **Latest result** and its
 current check. Only a `setup-required` receipt reports missing setup. An
 absent receipt leaves the result unknown. Credential files are never used as
