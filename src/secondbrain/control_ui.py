@@ -299,6 +299,16 @@ def job_health(latest, worker, *, now=None):
             "The last finished execution succeeded within 24 hours.", finished.isoformat())
 
 
+EXTRACTOR_FAILURES = {
+    "credits_required": "Claude credits exhausted. The next scheduled run will resume from the last published window.",
+    "rate_limit": "Claude usage limit reached. The next scheduled run will retry the outstanding window.",
+    "billing_error": "Claude reported a billing issue.",
+    "authentication_failed": "Claude authentication failed. Check the worker login.",
+    "chrome_connection": "The browser extension could not connect.",
+    "chatgpt_login": "The browser needs a ChatGPT login.",
+}
+
+
 def extractor_receipts(folder):
     result = []
     try:
@@ -320,6 +330,9 @@ def extractor_receipts(folder):
                            "duration": (end-start).total_seconds(),
                            "state": "Completed" if row["outcome"] == "ok" else "Failed",
                            "source": "Local execution receipt"})
+            code = row.get("failure_code")
+            if row["outcome"] == "error" and isinstance(code, str) and code in EXTRACTOR_FAILURES:
+                result[-1]["failure"] = EXTRACTOR_FAILURES[code]
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             continue
     return sorted(result, key=lambda row:receipt_time(row["finishedAt"]), reverse=True)
@@ -723,6 +736,8 @@ class Reader:
         history = extractor_history(self.extractor_dir / "receipts", checkpoint)
         latest_export = latest_extractor_run(history)
         state, tone, detail, ended = job_health(latest_export, extractor_worker)
+        if latest_export and latest_export.get("failure"):
+            detail = latest_export["failure"]
         if latest_export and latest_export["source"] == "Raw export checkpoint":
             if tone == "ok":
                 state = "Export published"

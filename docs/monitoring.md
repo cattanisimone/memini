@@ -109,6 +109,9 @@ does not hide active failures.
 ChatGPT data freshness follows the published Raw window. Once local worker
 receipts exist, only a new worker result can clear a failed execution.
 A manual publication still appears in the inspector and advances freshness.
+Failed receipts can include a fixed reason code for exhausted credits, usage
+limits, billing, authentication or browser connectivity. A zero token count
+alone cannot identify a cause. Unknown codes and provider text stay out of Health.
 
 Mail uses the most recent collector receipt for **Latest result** and its
 current check. Only a `setup-required` receipt reports missing setup. An
