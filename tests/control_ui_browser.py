@@ -239,6 +239,11 @@ def check_app_icons():
         assert struct.unpack(">II", data[16:24]) == (size, size)
         return data
 
+    for size in (16, 32, 48):
+        fetch_png(f"/favicon-{size}.png", size)
+    with urlopen(ORIGIN + "/favicon.svg", timeout=3) as response:
+        assert response.headers.get_content_type() == "image/svg+xml"
+        assert b"<svg" in response.read()
     apple = fetch_png("/apple-touch-icon.png", 180)
     assert fetch_png("/apple-touch-icon-precomposed.png", 180) == apple
     assert fetch_png("/assets/phone-brand-icon.png", 180) != apple
@@ -440,7 +445,15 @@ def check_browser():
         expect(page.locator(".rail-brand .rail-label")).to_have_text("Memini")
         logo.evaluate("img => img.decode()")
         assert logo.evaluate("img => img.naturalWidth > 0")
-        expect(page.locator("link[rel=icon]")).to_have_attribute("href", "/assets/second-brain-icon.png")
+        favicons = page.locator("link[rel=icon]").evaluate_all("""links => Promise.all(links.map(async link => {
+            const image = new Image();
+            image.src = link.href;
+            await image.decode();
+            return [link.getAttribute("href"), link.type, link.sizes.value];
+        }))""")
+        assert favicons == [
+            [f"/favicon-{size}.png", "image/png", f"{size}x{size}"] for size in (16, 32, 48)
+        ] + [["/favicon.svg", "image/svg+xml", "any"]]
         graph = page.get_by_role("region", name="Graph", exact=True)
         atlas = graph.get_by_role("group", name="Wiki page network")
         style = page.get_by_label("Atlas style", exact=True)

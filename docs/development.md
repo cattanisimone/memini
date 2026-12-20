@@ -24,9 +24,11 @@ python tests/control_ui_browser.py
 
 Optional tests can skip when dependencies or integration services are absent. Review skips with `pytest -rs`. These checks do not certify a production deployment.
 
-## Install icon
+## Browser and install icons
 
-The [Cobalt Territori master](brand/memini-cobalt-glass.png) uses overlapping regions with softened corners. Use this PNG for install icons. The [original vector mark](brand/memini-cobalt-app-icon.svg) keeps its separate regions. Export the full opaque square at 180 px for the Apple touch icon and at 192 and 512 px for the web app manifest. Leave the corner mask to the operating system. The phone header has a separate asset, and the browser favicon and desktop brand remain unchanged.
+The [Cobalt Territori master](brand/memini-cobalt-glass.png) uses overlapping regions with softened corners. Use this PNG for install icons. The [original vector mark](brand/memini-cobalt-app-icon.svg) keeps its separate regions. Export the full opaque square at 180 px for the Apple touch icon and at 192 and 512 px for the web app manifest. Leave the corner mask to the operating system.
+
+The browser tab uses the [Cobalt Territori favicon](../src/secondbrain/ui/favicon.svg) with a solid background and a lime center. Keep the 16, 32 and 48 px PNG fallbacks in sync with the SVG. The desktop sidebar and phone header use separate assets.
 
 ## Architecture and retrieval checks
 

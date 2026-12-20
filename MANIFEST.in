@@ -1,3 +1,5 @@
 include src/secondbrain/ui/second-brain-icon.png
+include src/secondbrain/ui/favicon.svg
+include src/secondbrain/ui/favicon-*.png
 include src/secondbrain/ui/wiki-atlas.js
 include src/secondbrain/ui/relational-atlas.js

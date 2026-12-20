@@ -799,7 +799,10 @@ class Server(ThreadingHTTPServer):
         self.relational_script = files("secondbrain").joinpath("ui/relational-atlas.js").read_bytes()
         self.app_icons = {
             "/" + name: files("secondbrain").joinpath("ui/" + name).read_bytes()
-            for name in ("apple-touch-icon.png", "icon-192.png", "icon-512.png")
+            for name in (
+                "apple-touch-icon.png", "icon-192.png", "icon-512.png",
+                "favicon-16.png", "favicon-32.png", "favicon-48.png", "favicon.svg",
+            )
         }
         self.app_icons["/apple-touch-icon-precomposed.png"] = self.app_icons["/apple-touch-icon.png"]
         self.icon = files("secondbrain").joinpath("ui/second-brain-icon.png").read_bytes()
@@ -858,7 +861,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.server.atlas_script, "text/javascript; charset=utf-8")
             return
         if self.path in self.server.app_icons:
-            return self.reply(200, self.server.app_icons[self.path], "image/png")
+            media = "image/svg+xml" if self.path.endswith(".svg") else "image/png"
+            return self.reply(200, self.server.app_icons[self.path], media)
         if self.path == "/manifest.webmanifest":
             return self.reply(200, {
                 "name": "Memini", "short_name": "Memini", "id": "/",
