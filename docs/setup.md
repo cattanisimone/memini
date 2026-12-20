@@ -43,7 +43,7 @@ Create a GitHub App for the new instance and install it only on its Raw and Wiki
 | [Optional extractor](extractors.md) | Read one authorized source, read and write only its private Raw destination |
 | Optional project reader | Read only selected project repositories through a separate App |
 
-Leave `BRAIN_DREAM_SOURCES_FILE` unset for a standard installation. If you already use Notion or another MCP connector, [check whether the worker can use it](dreamer-sources.md#can-dreamer-use-my-existing-connector). A connector available only in Claude Code does not enable scheduled document checks. You can finish setup without adding a bridge.
+Set the [instance policy](dreamer-sources.md#instance-policy) before choosing a connector. Identify the permitted provider, fallback, document collections and operations. If the instance already has a native connector such as Notion in Claude Code, [check the scheduled launcher](dreamer-sources.md#check-native-access) first. Set `BRAIN_DREAM_SOURCES_FILE` only for direct worker endpoints.
 
 Start with project reading, passive capture and account imports disabled. Add the work sources individually after checking which repositories and accounts the instance can access.
 
@@ -63,7 +63,7 @@ fi
 
 Edit the file before running a worker. Set `BRAIN_RAW_REPO`, `BRAIN_WIKI_REPO`, the GitHub App and installation IDs, and `BRAIN_GITHUB_PRIVATE_KEY_FILE`. Use the separate index writer's `BRAIN_DATABASE_URL` where required. Leave the optional source repo unset until you enable its import. Set `BRAIN_STATE_DIR` to an absolute, private directory for this instance's Dreamer state. Use a separate supervisor `--state` directory for locks and logs.
 
-Follow the [local subscription and scheduling guide](workers.md). Sign in to Codex under the worker's account. The Dreamer expects Codex/Sol. Sign in to Claude Code under the same account if you want the subscription quota fallback. The Indexer loads the pinned embedding weights on first use. Check model and data handling with the intended work accounts before ingesting work data.
+Follow the [local subscription and scheduling guide](workers.md). For the standard launcher, confirm that the instance permits the [provider and fallback](workers.md#instance-and-provider-settings) before signing in to Codex under the worker account. If the installation already provides a different launcher, follow its authentication instructions. The Indexer loads the pinned embedding weights on first use. Check model and data handling with the intended work accounts before ingesting work data.
 
 ## 5. Bring up one serving path
 
