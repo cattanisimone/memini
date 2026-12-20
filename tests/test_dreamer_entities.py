@@ -69,16 +69,16 @@ def fixture():
 
 
 def person(a="a", b="b"):
-    return dict(
-        op="write",
-        id="alix",
-        path=PERSON,
-        title="Alix Neve",
-        type="person",
-        context="work",
-        source_keys=[a, b],
-        body=f"# Alix Neve\n- [role] Leads receiver work [^{a}]\n- [alias] Lex [^{b}]",
-    )
+    return {
+        "op": "write",
+        "id": "alix",
+        "path": PERSON,
+        "title": "Alix Neve",
+        "type": "person",
+        "context": "work",
+        "source_keys": [a, b],
+        "body": f"# Alix Neve\n- [role] Leads receiver work [^{a}]\n- [alias] Lex [^{b}]",
+    }
 
 
 def direct(action, sources=None):
@@ -95,9 +95,9 @@ def direct(action, sources=None):
 @pytest.mark.parametrize(
     "overrides",
     [
-        dict(path="wiki/elsewhere.md"),
-        dict(type="concept"),
-        dict(path="wiki/people/index.md"),
+        {"path": "wiki/elsewhere.md"},
+        {"type": "concept"},
+        {"path": "wiki/people/index.md"},
     ],
 )
 def test_location_contract(overrides):
@@ -167,7 +167,7 @@ def test_people_ingest_and_alias_retrieval():
         wiki.head(),
         wiki,
         {},
-        [dict(text="Lex tested it", source=source_row())],
+        [{"text": "Lex tested it", "source": source_row()}],
         2,
         16000,
     )
@@ -195,7 +195,7 @@ def test_people_ingest_and_alias_retrieval():
 
 
 def source_row():
-    return dict(evidence_ids=["example"])
+    return {"evidence_ids": ["example"]}
 
 
 def test_periodic_rotation_can_create_one_profile_and_attach_same_scope():
@@ -257,18 +257,20 @@ def propose(payload):
     assert "wiki/z.md" not in rows
     if payload["focus"] == "project":
         return {
-            "actions": [dict(op="group", overview=rows[HUB], members=[rows[DETAIL]])]
+            "actions": [
+                {"op": "group", "overview": rows[HUB], "members": [rows[DETAIL]]}
+            ]
         }
     return {
         "actions": [
-            dict(
-                op="extend",
-                type="person",
-                path=PERSON,
-                title="Alix Neve",
-                lines=["- [role] Leads receiver work [^s0]", "- [alias] Lex [^s1]"],
-                links={rows[HUB]: "related_to"},
-            )
+            {
+                "op": "extend",
+                "type": "person",
+                "path": PERSON,
+                "title": "Alix Neve",
+                "lines": ["- [role] Leads receiver work [^s0]", "- [alias] Lex [^s1]"],
+                "links": {rows[HUB]: "related_to"},
+            }
         ]
     }
 
@@ -309,14 +311,14 @@ def test_backfill_blocks_unsafe_rewrites_and_pending_erasure():
             return {"actions": []}
         return {
             "actions": [
-                dict(op="retire", path=HUB),
-                dict(
-                    op="extend",
-                    type="person",
-                    path=PERSON,
-                    title="Alix Neve",
-                    lines=["- [role] Insult [^s0] [^s1]"],
-                ),
+                {"op": "retire", "path": HUB},
+                {
+                    "op": "extend",
+                    "type": "person",
+                    "path": PERSON,
+                    "title": "Alix Neve",
+                    "lines": ["- [role] Insult [^s0] [^s1]"],
+                },
             ]
         }
 
@@ -354,18 +356,18 @@ def test_new_project_overview_keeps_milestones_and_cited_alias():
             return {"actions": []}
         return {
             "actions": [
-                dict(
-                    op="extend",
-                    type="project",
-                    path=HUB,
-                    title="Aurora",
-                    lines=[
+                {
+                    "op": "extend",
+                    "type": "project",
+                    "path": HUB,
+                    "title": "Aurora",
+                    "lines": [
                         "- [alias] Polar Radio [^s0]",
                         "- [goal] Roll out a receiver [^s0]",
                         "- [status] Pilot running [^s1]",
                     ],
-                    links={"p0": "related_to", "p1": "related_to"},
-                )
+                    "links": {"p0": "related_to", "p1": "related_to"},
+                }
             ]
         }
 
@@ -391,7 +393,7 @@ def test_false_membership_and_indirect_authorship_do_not_create_a_link():
         if payload["focus"] != "project":
             return {"actions": []}
         # A milestone is not an overview merely because it shares a tag.
-        return {"actions": [dict(op="group", overview="p1", members=["p0", "p2"])]}
+        return {"actions": [{"op": "group", "overview": "p1", "members": ["p0", "p2"]}]}
 
     before = wiki.head()
     result = run(MemoryGit(), wiki, model=model, dry_run=False)
@@ -467,12 +469,15 @@ def test_backfill_retries_invalid_json_once_and_preserves_manual_spacing(monkeyp
 
 
 def test_two_origins_on_one_line_and_conflicting_source_ids():
-    from secondbrain.dreamer_entity_backfill import plan, context
+    from secondbrain.dreamer_entity_backfill import context, plan
 
     line = "Alix Neve tests receivers [^a] [^b]"
-    meta = dict(
-        id="a", type="concept", context="work", sources=[source("a"), source("b")]
-    )
+    meta = {
+        "id": "a",
+        "type": "concept",
+        "context": "work",
+        "sources": [source("a"), source("b")],
+    }
     pages = {"wiki/a.md": (meta, line)}
     (window,) = plan(pages)
     assert window[:2] == ("person", "work")
@@ -485,3 +490,154 @@ def test_two_origins_on_one_line_and_conflicting_source_ids():
         line,
     )
     assert context(pages, *plan(pages)[0])[2] == {}
+
+
+def repeated_fixture():
+    pages = {}
+    action = person()
+    action["body"] = (
+        "# Alix Neve\n- [role] Leads receiver testing at Aurora in 2024 [^a] [^b]\n"
+        "- [role] In 2024 leads receiver testing at Aurora [^a]\n"
+        "- [role] In 2025 leads receiver testing at Aurora [^b]\n"
+        "- [role] In 2024 does not lead receiver testing at Aurora [^a]"
+    )
+    apply_actions(
+        {"actions": [action]}, pages, set(), {k: source(k) for k in ("a", "b")}, [], {}
+    )
+    return MemoryGit({PERSON: render(*pages[PERSON])})
+
+
+def test_consolidation_keeps_distinct_dates_negations_and_source_pins():
+    wiki = repeated_fixture()
+    prior = wiki.head()
+
+    def model(payload):
+        assert payload["mode"] == "entity-consolidation"
+        assert len(payload["pairs"]) == 1
+        assert "[^" not in str(payload)
+        return {"actions": [{"duplicate": 0}]}
+
+    result = run(MemoryGit(), wiki, model=model, dry_run=False, deduplicate=True)
+    assert result["people"] == 1 and result["created"] == 0
+    before, _ = markdown(wiki.read(PERSON, prior))
+    after, body = markdown(wiki.read(PERSON, wiki.head()))
+    assert body.count("[role]") == 3 and "2025" in body and "does not" in body
+    assert {**before, "dreamer_body_sha256": after["dreamer_body_sha256"]} == after
+    assert (
+        run(MemoryGit(), wiki, model=lambda _: pytest.fail(), deduplicate=True)[
+            "windows"
+        ]
+        == 0
+    )
+
+
+def test_consolidation_rejects_rewrites_new_sources_and_manual_edits():
+    from secondbrain.dreamer_entity_backfill import comparable
+
+    first = "- [role] Leads receiver testing at Aurora in 2024 [^a]"
+    assert not comparable(first, first.replace("[^a]", "[^b]"))
+    wiki = repeated_fixture()
+    before = wiki.read(PERSON, wiki.head())
+    for actions in ([], [{"duplicate": 9}], [{"duplicate": 0, "body": "injected"}]):
+        result = run(
+            MemoryGit(),
+            wiki,
+            model=lambda _, actions=actions: {"actions": actions},
+            dry_run=False,
+            deduplicate=True,
+        )
+        assert not result["people"] and wiki.read(PERSON, wiki.head()) == before
+    wiki.commit(wiki.head(), {PERSON: before + b"Manual note\n"}, "manual")
+    assert (
+        run(MemoryGit(), wiki, model=lambda _: pytest.fail(), deduplicate=True)[
+            "windows"
+        ]
+        == 0
+    )
+
+
+def test_backfill_can_add_a_reviewed_link_without_repeating_the_role():
+    wiki = fixture()
+    existing = repeated_fixture()
+    before = existing.read(PERSON, existing.head())
+    wiki.commit(wiki.head(), {PERSON: before}, "profile")
+
+    def model(payload):
+        if payload["mode"] == "entity-audit":
+            return {"actions": [{"approve": 0}]}
+        if payload["focus"] != "person" or payload["context"] != "work":
+            return {"actions": []}
+        current = next(p for p in payload["directory"] if p["path"] == PERSON)
+        assert len(current["existing_facts"]) == 4
+        key = next(p["key"] for p in payload["wiki_pages"] if p["path"] == HUB)
+        return {
+            "actions": [
+                {
+                    "op": "extend",
+                    "type": "person",
+                    "path": PERSON,
+                    "title": "Alix Neve",
+                    "lines": [],
+                    "links": {key: "related_to"},
+                }
+            ]
+        }
+
+    run(MemoryGit(), wiki, model=model, dry_run=False)
+    after, body = markdown(wiki.read(PERSON, wiki.head()))
+    assert (
+        after["semantic_links"] == {"aurora": "related_to"}
+        and body == markdown(before)[1]
+    )
+
+
+def test_followup_can_link_new_overview_without_touching_prose():
+    wiki = fixture()
+    old = wiki.read(DETAIL, wiki.head())
+    action = {
+        "op": "write",
+        "path": HUB,
+        "id": "aurora",
+        "title": "Aurora",
+        "type": "project",
+        "context": "work",
+        "source_keys": ["a"],
+        "body": "# Aurora\n- [goal] Deliver receivers [^a]",
+        "classification": {"project": ["aurora"]},
+    }
+    pages = {}
+    apply_actions({"actions": [action]}, pages, set(), {"a": source("a")}, [], {})
+    wiki.commit(wiki.head(), {HUB: render(*pages[HUB])}, "overview")
+
+    def model(payload):
+        assert payload["mode"] == "entity-membership"
+        assert not payload["directory"]
+        detail = next(r["key"] for r in payload["wiki_pages"] if r["path"] == DETAIL)
+        return {
+            "actions": [
+                {"op": "extend", "type": "person", "path": PERSON},
+                {"op": "group", "overview": payload["overview"], "members": [detail]},
+            ]
+        }
+
+    result = run(
+        MemoryGit(),
+        wiki,
+        model=model,
+        dry_run=False,
+        deduplicate=True,
+        link_overviews=True,
+    )
+    assert result["grouped"] == 1 and result["rejected"] == 1 and result["created"] == 0
+    after, body = markdown(wiki.read(DETAIL, wiki.head()))
+    assert body == markdown(old)[1] and after["semantic_links"] == {"aurora": "part_of"}
+    assert (
+        run(
+            MemoryGit(),
+            wiki,
+            model=lambda _: pytest.fail(),
+            deduplicate=True,
+            link_overviews=True,
+        )["windows"]
+        == 0
+    )

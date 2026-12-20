@@ -674,6 +674,7 @@ def check_browser():
         assert dreamer.bounding_box()["y"] < raw.bounding_box()["y"]
         expect(dreamer.locator(".arch-dot.fail")).to_have_count(1)
         dreamer.press("Enter")
+        expect(drawer).to_contain_text("Checks repeated cited statements")
         expect(drawer.get_by_role("region",name="Execution history").get_by_role("link",name=re.compile("Rome"))).to_have_count(1)
         expect(drawer.get_by_text("Informational backlog.")).to_be_visible()
         drawer.get_by_role("button",name="Close details").click()
