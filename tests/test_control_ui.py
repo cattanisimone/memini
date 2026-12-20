@@ -447,6 +447,31 @@ def test_extractor_history_uses_raw_checkpoint_until_local_receipts_exist(tmp_pa
     assert latest_extractor_run(extractor_history(folder,checkpoint))["state"]=="Completed"
 
 
+@pytest.mark.parametrize(("code", "outcome", "label"), [
+    ("credits_required", "error", "credits exhausted"),
+    ("rate_limit", "error", "usage limit reached"),
+    ("authentication_failed", "error", "authentication failed"),
+    ("billing_error", "error", "billing issue"),
+    ("credits_required", "ok", None),
+    ("PRIVATE", "error", None),
+    ({"private": True}, "error", None),
+])
+def test_extractor_failure_labels_are_bounded(tmp_path, code, outcome, label):
+    from secondbrain.control_ui import extractor_receipts
+    identifier = "c"*32
+    (tmp_path/(identifier+".json")).write_text(json.dumps({
+        "version":1, "id":identifier, "started_at":"2026-03-16T04:00:00Z",
+        "ended_at":"2026-03-16T04:01:00Z", "outcome":outcome,
+        "failure_code":code, "result":"PRIVATE", "usage":{"input":0, "output":0},
+    }))
+    row, = extractor_receipts(tmp_path)
+    assert "PRIVATE" not in str(row)
+    if label:
+        assert label in row["failure"]
+    else:
+        assert "failure" not in row
+
+
 def test_review_signals_use_visible_pages_and_do_not_disclose_missing_targets():
     files = {
         "wiki/a.md": b"---\nid: a\ntype: decision\n---\n# First\n[link](missing.md)",
