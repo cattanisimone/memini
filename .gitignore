@@ -13,6 +13,10 @@ node_modules/
 dist/
 build/
 jobs.json
+extractors.yaml
+extractors.yml
+instances.yaml
+instances.json
 
 *.key
 *.p12

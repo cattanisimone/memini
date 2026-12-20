@@ -19,9 +19,10 @@ dependencies = [
 
 [project.scripts]
 memini = "secondbrain.cli:main"
+memini-extract = "secondbrain.extractors.runner:main"
 
 [project.optional-dependencies]
-extractors = ["google-auth-oauthlib>=1.2,<2", "requests>=2.32,<3"]
+extractors = []  # Compatibility extra. Normalized readers use the base dependencies.
 telemetry = ["opentelemetry-sdk>=1.46,<2", "opentelemetry-exporter-otlp-proto-http>=1.46,<2"]
 embeddings = ["sentence-transformers>=3.4,<6", "scipy==1.16.3"]
 test = ["shapely==2.1.2", "pytest>=8,<10", "scipy==1.16.3"]

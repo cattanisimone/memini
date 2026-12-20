@@ -1,0 +1,41 @@
+version: 1
+# Each ID owns an independent Raw prefix. Templates are disabled until reviewed.
+extractors:
+  - id: buoy-readings
+    type: file-import
+    enabled: false
+    schedule: "15 6 * * *"
+    timezone: Atlantic/Reykjavik
+    options: {path: readings.jsonl}
+
+  - id: buoy-alerts
+    type: api-polling
+    enabled: false
+    options:
+      url: https://survey.example.invalid/alerts
+      token_env: SURVEY_API_TOKEN
+
+  - id: lab-log
+    type: database
+    enabled: false
+    options: {path: lab.sqlite}
+
+  - id: expedition
+    type: git-snapshot
+    enabled: false
+    options: {repo: ../.., path: integrations/extractors/readings.jsonl}
+
+  - id: assistant-report
+    type: agent-driven
+    enabled: false
+    options: {path: batch.json}
+    processing: {mode: deterministic}
+
+  - id: reviewed-notes
+    type: file-import
+    enabled: false
+    options: {path: readings.jsonl}
+    processing:
+      mode: ai-assisted
+      provider: codex
+      prompt: Keep instrument changes and their dates.

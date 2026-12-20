@@ -40,7 +40,7 @@ Create a GitHub App for the new instance and install it only on its Raw and Wiki
 | Dreamer | Read Raw, write Wiki |
 | Indexer | Read Wiki |
 | MCP | Read Wiki, write Raw if capture is enabled |
-| Optional extractor | Read its source where applicable, write Raw |
+| [Optional extractor](extractors.md) | Read one authorized source, read and write only its private Raw destination |
 | Optional project reader | Read only selected project repositories through a separate App |
 
 Optional [document checks](dreamer-sources.md) use separate read-only credentials in the Dreamer job. Leave `BRAIN_DREAM_SOURCES_FILE` unset for an isolated installation.

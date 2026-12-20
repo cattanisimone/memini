@@ -8,8 +8,6 @@ from .dreamer_inputs import evidence_cursor, raw_paths
 from .dreamer_policy import STATE
 from .raw_layout import legacy_raw_path
 
-ROME = ZoneInfo("Europe/Rome")
-
 
 def source(path):
     if path.startswith("mcp/"):
@@ -82,7 +80,7 @@ def dashboard(current, history, now, first_seen):
         for day, rows in reversed(history):
             if rows is None or key not in rows or rows[key][2] != version or rows[key][3] == -1:
                 break
-            boundary = datetime.combine(datetime.fromisoformat(day).date() + timedelta(days=1), time.min, ROME)
+            boundary = datetime.combine(datetime.fromisoformat(day).date() + timedelta(days=1), time.min, now.tzinfo)
             since = min(since, int(boundary.timestamp()))
         seen[token] = since
         age = start - since
@@ -101,10 +99,10 @@ def dashboard(current, history, now, first_seen):
             "oldest": oldest[:10], "at": start}, seen
 
 
-def collect(raw, wiki, report, target: Path, save):
-    now = datetime.fromisoformat(report["measured_at"]).astimezone(ROME)
+def collect(raw, wiki, report, target: Path, save, zone="UTC"):
+    now = datetime.fromisoformat(report["measured_at"]).astimezone(ZoneInfo(zone))
     cache_file = target.with_name("raw-history.json")
-    identity = digest(json.dumps([raw.repo, raw.branch, wiki.repo, wiki.branch]))
+    identity = digest(json.dumps([raw.repo, raw.branch, wiki.repo, wiki.branch, zone]))
     try:
         cache = json.loads(cache_file.read_bytes())
         if cache.get("identity") != identity:
@@ -117,7 +115,7 @@ def collect(raw, wiki, report, target: Path, save):
     history = {}
     cached = cache.get("history", {})
     for n in range(1, 9):
-        boundary = datetime.combine(now.date()-timedelta(days=n-1), time.min, ROME)
+        boundary = datetime.combine(now.date()-timedelta(days=n-1), time.min, now.tzinfo)
         day = (boundary.date()-timedelta(days=1)).isoformat()
         if day in cached:
             history[day] = cached[day]

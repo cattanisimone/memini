@@ -1082,11 +1082,11 @@ function topbar() {
   if(['raw','cloud','quality'].includes(S.view)){
     const cloud=S.view==='cloud',quality=S.view==='quality',source=quality?'Benchmark':cloud?'Supabase':'Git';
     const at=quality?health?.quality?.[0]?.at:cloud?Math.max(0,...(health?.supabase?.metrics||[]).map(m=>m.at)):health?.rawMonitor?.at;
-    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b>'+VIEW_TITLE[S.view]+'</b></span><span>'+(at?source+' snapshot · '+dTime(at)+' Rome':'Waiting for '+source+' snapshot')+'</span></header>';
+    return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b>'+VIEW_TITLE[S.view]+'</b></span><span>'+(at?source+' snapshot · '+dTime(at)+' '+esc(monitorZone()):'Waiting for '+source+' snapshot')+'</span></header>';
   }
   if(S.view==='costs'||S.view==='health'){
     const m=runMonitor();
-    const stamp = !monitoring?.costs ? observed() : m ? 'Grafana snapshot · '+dTime(m.at)+' Rome'
+    const stamp = !monitoring?.costs ? observed() : m ? 'Grafana snapshot · '+dTime(m.at)+' '+esc(monitorZone())
       : failures.has('runs') ? 'Run history unavailable' : 'Waiting for Grafana';
     return '<header class="dm-row" style="min-height:52px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><span>Monitoring &nbsp; / &nbsp; <b style="color:var(--ink)">'+VIEW_TITLE[S.view]+'</b></span><span>'+stamp+'</span></header>';
   }
@@ -1416,10 +1416,18 @@ const dMoney=v=>v==null?'—':'$'+v.toLocaleString('en-US',{minimumFractionDigit
 const dNum=n=>n.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:2});
 const dPct=x=>Number.isFinite(x)?(100*x).toFixed(1)+'%':'—';
 const dCost=rs=>rs.some(r=>r.usd!=null&&r.pricedRuns!==0)?dSum(rs,'usd'):null;
-const dDayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'});
-const dDay=secs=>dDayFormat.format(new Date(secs*1000));
-const dDate=(day,opt={day:'numeric',month:'short'})=>new Date(day+'T12:00Z').toLocaleDateString('en-GB',{...opt,timeZone:'Europe/Rome'});
-const dTime=secs=>new Date(secs*1000).toLocaleString('en-GB',{timeZone:'Europe/Rome',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+let dDayFormat, activeZone;
+function monitorZone(){
+ const zone=health?.timezone||'UTC';
+ if(activeZone!==zone){
+   try{dDayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});activeZone=zone;}
+   catch{dDayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'UTC'});activeZone='UTC';}
+ }
+ return activeZone;
+}
+const dDay=secs=>{monitorZone();return dDayFormat.format(new Date(secs*1000))};
+const dDate=(day,opt={day:'numeric',month:'short'})=>new Date(day+'T12:00Z').toLocaleDateString('en-GB',{...opt,timeZone:'UTC'});
+const dTime=secs=>new Date(secs*1000).toLocaleString('en-GB',{timeZone:monitorZone(),day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dDuration=n=>!Number.isFinite(n)?'—':n>=3600?`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`:n>=60?`${Math.floor(n/60)}m ${Math.floor(n%60)}s`:n.toFixed(1)+'s';
 const dFailed=rs=>rs.filter(r=>r.state==='error');
 const dRows=()=>runMonitor()?.runs||[];
@@ -1450,7 +1458,7 @@ function dTitle(title,description,controls){
   const m=runMonitor();
   const stale=m&&Date.now()/1000-m.at>900;
   const notes=m?[stale?'Stale snapshot':'',m.read!=='OK'?'Grafana read unavailable':'',m.export!=='OK'?'Export unavailable':'',m.limited?'Partial Grafana results':'',m.skipped?m.skipped+' unreadable receipts':'',m.pending?m.pending+' pending uploads':'',m.local?m.local+' local-only runs':''].filter(Boolean):[];
-  return `<div class="dm-heading"><div><h1>${title}</h1><p>${esc(description)} · Europe/Rome</p></div><div class="dm-actions">${controls}<button class="btn hov" ${act('refresh')}>Refresh</button></div></div>
+  return `<div class="dm-heading"><div><h1>${title}</h1><p>${esc(description)} · ${esc(monitorZone())}</p></div><div class="dm-actions">${controls}<button class="btn hov" ${act('refresh')}>Refresh</button></div></div>
     ${notes.length?`<p class="dm-warning" role="status">${esc(notes.join(' · '))}</p>`:''}
     ${monitoring?.costs&&!m?`<p role="status" class="dm-warning">${failures.has('runs')?'Run history unavailable. Try refreshing.':'Waiting for a Grafana snapshot.'}</p>`:''}`;
 }
@@ -1492,10 +1500,10 @@ function dFresh(){
  const f=health?.exportCheckpoint,now=health?.observedAt?new Date(health.observedAt):new Date();
  let delayed=false,through=null;
  if(f?.windowEnd&&health.backlogCurrent){
-   const rome=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+   const localClock=new Intl.DateTimeFormat('en-GB',{timeZone:monitorZone(),hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
    const schedule=health.schedules?.extractor;
    through=dDay(Date.parse(f.windowEnd)/1000);
-   delayed=!!schedule&&through<dWindow(2,+now/1000)[rome>=schedule?1:0];
+   delayed=!!schedule&&through<dWindow(2,+now/1000)[localClock>=schedule?1:0];
  }
  const last=job=>dRows().filter(r=>r.job===job&&r.state==='ok').sort((a,b)=>b.end-a.end)[0];
  const history=!!runMonitor();
@@ -1504,9 +1512,10 @@ function dFresh(){
    ['Dreamer',health?.revisions?.checkpoint?.slice(0,7)||'—','Raw checkpoint',signal('checkpoint')?.state||'Unverified'],
   history?['Search index',last('Indexer')?dTime(last('Indexer').end):'—','Last successful run · '+(health?.indexEvidence==='worker_log'?'worker log':'database check'),signal('index')?.state||'Unverified']:
    ['Search index',health?.revisions?.index?.slice(0,7)||'—','Indexed Wiki revision',signal('index')?.state||'Unverified']];
+ if(!through&&!signal('extractor')&&!health?.schedules?.extractor)cards.splice(0,1);
  const warning=delayed?'ChatGPT export has not reached the expected window. Check the source before relying on the latest Wiki.':signal('extractor')?.tone==='fail'?'The last ChatGPT extraction failed. Verify the export window before relying on a later Dreamer run.':'';
  return {warning,html:`<section class="dm-panel dm-fresh"><h2>Data freshness</h2>${warning?`<p class="dm-warning">${warning}</p>`:''}
- <div>${cards.map(([name,value,detail,state],i)=>`<article><div class="dm-row"><b>${name}</b><small class="${i===0?(delayed?'setup':through?'pass':''):({ok:'pass',warn:'setup',fail:'fail'}[signal(i===1?'checkpoint':'index')?.tone]||'')}">${esc(state)}</small></div><strong>${esc(value)}</strong><small>${esc(detail)}</small></article>`).join('')}</div>
+ <div>${cards.map(([name,value,detail,state],i)=>`<article><div class="dm-row"><b>${name}</b><small class="${name==='ChatGPT export'?(delayed?'setup':through?'pass':''):({ok:'pass',warn:'setup',fail:'fail'}[signal(name==='Dreamer'?'checkpoint':'index')?.tone]||'')}">${esc(state)}</small></div><strong>${esc(value)}</strong><small>${esc(detail)}</small></article>`).join('')}</div>
  <p>${history?'Run times indicate execution success. ':''}Revision checks show whether published data has caught up.</p></section>`};
 }
 function dRunStrip(job,days){
@@ -1608,7 +1617,7 @@ function rawView(){
  const total=k=>sources.reduce((n,g)=>n+g[k],0);
  const n=total('pending'),aged=total('aged'),max=Math.max(1,...sources.map(g=>g.pending));
  const prior=days.at(-1)?.pending,delta=prior==null?null:n-prior;
- const timing=dDate(rawDays[0])+' – '+dDate(rawDays[6])+' · 7 complete days · Europe/Rome';
+ const timing=dDate(rawDays[0])+' – '+dDate(rawDays[6])+' · 7 complete days · '+monitorZone();
  const review=oldest.length?`<details class="raw-review"><summary>${aged?aged+' pending for at least 24 h':'No confirmed waits of 24 h or longer'} · <span>Inspect oldest files (${oldest.length})</span></summary>
  ${oldest.map(o=>`<div class="dm-row"><code>${esc(o.ref)}</code><span>${esc(o.source)}</span><span>${o.partial?'Partial':'Unscanned'}</span><span>${o.bytes==null?'—':o.bytes.toLocaleString('en-US')+' B'}</span><b>${esc(rawAge(o.age))}</b></div>`).join('')}<p>Anonymous version references · ages are lower bounds from observations.</p></details>`:'<p class="pass">No pending files at the last observation.</p>';
  const stats=dKpis([['Eligible files',total('files').toLocaleString('en-US'),(total('files')-n).toLocaleString('en-US')+' fully scanned'],['Waiting for Dreamer',n,delta==null?'No prior close':(delta>0?'+':'')+delta+' since midnight','queue'],['At least 24 h',aged,n?dPct(aged/n)+' of pending files':'Queue empty',aged?'setup':''],['Oldest pending file',rawAge(oldest[0]?.age),oldest[0]?.source||'Queue empty']]);
@@ -1684,7 +1693,7 @@ function cloudComponent(id,drawer=false){
    `<h2>${esc(ARCH_NODES[id][0])}</h2><button class="dm-link" ${act('cloudInspect',id)}>Inspect →</button>`;
  return `<section class="cloud-detail${drawer?' dm dm-mini':' dm-panel'}" aria-label="${drawer?'Cloud usage':esc(ARCH_NODES[id][0])}">
    <div class="dm-row">${heading}</div><dl>${items.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
-   <small>${esc(explain)}</small><small class="${(showDB&&db?.stale)||(showLogs&&logs?.stale)?'dm-warning':''}">${observations.join(' · ')} · Rome</small></section>`;
+   <small>${esc(explain)}</small><small class="${(showDB&&db?.stale)||(showLogs&&logs?.stale)?'dm-warning':''}">${observations.join(' · ')} · ${esc(monitorZone())}</small></section>`;
 }
 function cloudDetail(id){
  if(!monitoring?.cloud)return '';
@@ -1719,7 +1728,7 @@ function cloudHistory(){
  }
  const values=keys.map(k=>bins.get(k)),seen=values.filter(Boolean);
  const peak=Math.max(1,...seen.map(x=>x.value)),step=Math.ceil(peak/4),scale=step*4;
- const summary=seen.length?seen.length+' of '+keys.length+(hourly?' hours':' days')+' observed · '+(db?'Last reading per interval':'Totals for sampled hours only')+' · Rome':'No readings in this period';
+ const summary=seen.length?seen.length+' of '+keys.length+(hourly?' hours':' days')+' observed · '+(db?'Last reading per interval':'Totals for sampled hours only')+' · '+monitorZone():'No readings in this period';
  const axes=[0,1,2,3,4].map(i=>`<div class="dm-gridline" style="bottom:${i*25}%"><span>${fmt(step*i)}</span></div>`).join('');
  const bars=keys.map((k,i)=>{
    const bin=values[i],label=hourly?dTime(k).slice(-5):dDate(k);
@@ -1775,7 +1784,7 @@ function qualityView(){
    <dl>${[['Unknown identifiers',r.negative.join(' / ')],['Date boundaries',r.temporal.join(' / ')],['Dated facts',r.facts],
      ['Pages with dates',r.dated+' / '+r.pages],['Improved ranks',r.improved],['Regressed ranks',r.regressed]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
    <small>Only explicitly dated, cited decisions and preferences qualify. Page coverage includes the full index.</small></section></div>
-   <section class="dm-panel"><div class="dm-row"><h2>Sample history</h2><small>Suite ${esc(r.suite)} · Europe/Rome</small></div>
+   <section class="dm-panel"><div class="dm-row"><h2>Sample history</h2><small>Suite ${esc(r.suite)} · ${esc(monitorZone())}</small></div>
    ${dTable(['Measured','Wiki','Ranker','Snapshot time','Questions','Hit@1','Hit@5','MRR@5'],prior.map(t=>{
      const g=t.groups.hybrid[qualityLanguage];
      return `<tr><td>${dTime(t.at)}</td><td class="mono">${esc(t.sha.slice(0,10))}</td><td class="mono">${esc(t.ranker?.slice(0,8)||'—')}</td><td>${dDuration(t.elapsed)}</td><td>${g.n}</td><td>${pct(g,'first')}</td><td>${pct(g,'five')}</td><td>${mrr(g)}</td></tr>`;
@@ -1785,7 +1794,7 @@ function qualityView(){
 
 function cloudView(){
  if(failures.has('status'))return empty('Cloud','Supabase usage unavailable. Try refreshing.');
- return `<div class="dm"><div class="dm-heading"><div><h1>Cloud</h1><p>Project usage · Sampled every six hours · Europe/Rome</p></div>
+ return `<div class="dm"><div class="dm-heading"><div><h1>Cloud</h1><p>Project usage · Sampled every six hours · ${esc(monitorZone())}</p></div>
    <button class="btn hov" ${act('refresh')}>Refresh</button></div>
    ${quotaPanel()}${cloudStorage()}${cloudHistory()}
    <h2>Usage by component</h2><div class="cloud-cards">${['db','encoder','mcp','index'].map(id=>cloudComponent(id)).join('')}</div></div>`;
@@ -1796,7 +1805,7 @@ function costView(){
   if(!m)return `<div class="dm">${dTitle('Costs','API-equivalent estimates in USD','')}${dmLinks()}</div>`;
   const now=m.at,today=dDay(now),month=today.slice(0,7);
   const data=dRows().map(r=>({...r,date:dDay(r.end)})).concat(m?.daily||[]);
-  const names=[...new Set(['Dreamer','Dreamer dry run','ChatGPT','External profile','Indexer','Mail','Portfolio',...data.map(r=>r.job)])];
+  const names=[...new Set(['Dreamer','Dreamer dry run','External profile','Indexer',...data.map(r=>r.job)])];
   const rows=data.filter(r=>!dash.job||dash.job===r.job);
   const days=dWindow(dash.days,now);
   const months=Array.from({length:12},(_,i)=>{const d=new Date(month+'-01T12:00Z');d.setUTCMonth(d.getUTCMonth()-11+i);return d.toISOString().slice(0,7)});
@@ -1856,7 +1865,7 @@ function healthView(){
  const now=runMonitor()?.at||Date.now()/1000,days=dWindow(dash.healthDays,now),all=dRows().filter(r=>!dash.healthJob||r.job===dash.healthJob),a=all.filter(r=>dDay(r.end)>=days[0]);
  const failed=dFailed(a),done=a.filter(r=>r.state!=='setup-required'),successful=done.length-failed.length;
  const checks=dChecks(),issues=checks.filter(s=>s.tone!=='ok'),setup=issues.filter(x=>x.tone==='setup'),open=issues.filter(x=>x.tone!=='setup'),ok=checks.filter(s=>s.tone==='ok');
- const jobs=dash.healthJob?[dash.healthJob]:[...new Set(['Dreamer','Dreamer dry run','ChatGPT','External profile','Indexer','Mail','Portfolio',...all.map(r=>r.job)])];
+ const jobs=dash.healthJob?[dash.healthJob]:[...new Set(['Dreamer','Dreamer dry run','External profile','Indexer',...all.map(r=>r.job)])];
  const critical=open.filter(x=>x.tone==='fail'),warnings=open.length-critical.length;
  const unknown=(health?.signals||[]).filter(s=>s.tone==='off');
  const severity={fail:0,warn:1,setup:2};
@@ -1948,7 +1957,7 @@ function dmHistory(arg){
  const title=kind==='run'?'Run details':kind==='failed'?'Failed runs':kind==='day'?dDate(value):value||'Run history';
  const dialog=document.createElement('dialog');
  dialog.className='dm dm-modal';dialog.setAttribute('aria-label',title);
- dialog.innerHTML=`<div class="dm-row"><h2>${esc(title)}</h2><button class="btn hov" autofocus>Close</button></div><p>${selected.length} runs · ${dFailed(selected).length} failed · ${dMoney(dCost(selected))} estimated · Europe/Rome</p>`+
+ dialog.innerHTML=`<div class="dm-row"><h2>${esc(title)}</h2><button class="btn hov" autofocus>Close</button></div><p>${selected.length} runs · ${dFailed(selected).length} failed · ${dMoney(dCost(selected))} estimated · ${esc(monitorZone())}</p>`+
  dTable(['End','Component','Outcome','Duration','Tokens in / out','Est. USD','Source'],selected.map(r=>`<tr><td>${dTime(r.end)}</td><td>${recent.has(r.id)?`<a href="#runs/${encodeURIComponent(r.id)}">${esc(r.job)} →</a>`:esc(r.job)}</td><td>${dState(r)}</td><td>${dDuration(r.duration)}</td><td>${r.input==null?'—':dNum(r.input)} / ${r.output==null?'—':dNum(r.output)}</td><td>${dMoney(r.usd)}</td><td>${esc(r.origin)}</td></tr><tr><td colspan="7"><small>${r.trace?'Trace':'Run'} <code>${esc(r.trace||r.id)}</code> · ${r.calls?`${r.priced??0} of ${r.calls} calls priced`:'No call estimate'}${r.records!=null?' · '+r.records+' records':''}</small></td></tr>`).join(''))+
  '<p>Run details are retained for 62 days. Older costs are included in monthly totals.</p>';
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove());
@@ -2447,15 +2456,15 @@ const ARCH_NODES = {
   benchmark:['Benchmark','Offline E5','Schedule on the worker or run after ranking changes. Separate passage checks compare full questions with keywords and count all markers in one excerpt and direct citations at ranks one and three. Offline E5 and a read-only index snapshot compare lexical, baseline hybrid and current hybrid ranking on the configured suite in four languages. No live query encoder calls are needed.'],
   reports:['Quality history','Local scores','Local aggregate reports preserve hit rates by language, suite and ranking version. The Control room reads the latest eligible samples.'],
   quality:['Quality','Hit@5 · MRR@5','Compare Hit@1, Hit@5 and reciprocal rank at five for English, Italian, Spanish and Portuguese. Results are tied to the measured index revision.'],
-  ext: ['Extractor ChatGPT', 'Optional adapter', 'Runs on the Mac worker. Claude Code drives the signed-in Chrome session. ChatGPT publishes a best-effort batch and checkpoint to extractors/chatgpt/daily/ in Raw through its GitHub plugin.', ['extractor']],
+  ext: ['Extractor ChatGPT', 'Example adapter', 'Example only. Runs on the Mac worker. Claude Code drives the signed-in Chrome session. ChatGPT publishes a best-effort batch and checkpoint to extractors/chatgpt/daily/ in Raw through its GitHub plugin.', ['extractor']],
   chatgpt: ['ChatGPT', 'Web · MCP', 'Uses the MCP gateway. Its signed-in Chrome session also publishes the daily extraction batch to Raw through the GitHub plugin.'],
   claudeai: ['Claude.ai', 'Web · MCP', 'Connects to the remote gateway with OAuth.'],
   cli: ['Memini CLI', 'Terminal · MCP', 'Each profile selects one gateway. Read the Wiki with brain:read, save to Raw with brain:capture and review proposals with brain:ideas. A Git receipt confirms storage. Check search separately. On the worker host, explicit local commands run Dreamer or Indexer through the supervisor using a private job file.'],
   codex: ['Codex', 'CLI · MCP + hooks', 'Uses the remote gateway for retrieval. The local hook queues conversation capture.'],
   claudecode: ['Claude Code', 'CLI · MCP + hooks', 'Uses the remote gateway for retrieval. The local hook queues interactive conversation capture.'],
-  imports: ['File imports', 'Account exports', 'Imports existing files into Raw separately from the daily extraction jobs.'],
-  mail: ['Mail', 'Gmail · Calendar', 'Optional external integration. The local Swift helper reads Gmail and Calendar using Keychain and Secure Enclave (DPoP). Bring your own collector. Only read results cross the helper boundary. Selected facts go to Raw.'],
-  portfolio: ['Portfolio', 'Example inventory', 'An optional adapter checks an external inventory and publishes dated changes to Raw.'],
+  imports: ['File imports', 'Extractor framework', 'An extractor reads a source and writes Markdown evidence to Raw. Each configured instance owns its checkpoint. The worker commits both together. File, API, SQLite, Git and agent batches use the same contract. Account archive imports have their own receipts.'],
+  mail: ['Mail', 'Gmail · Calendar', 'Illustrative API adapter. The local Swift helper reads Gmail and Calendar using Keychain and Secure Enclave (DPoP). Bring your own collector. Only read results cross the helper boundary. Selected facts go to Raw.'],
+  portfolio: ['Portfolio', 'Example inventory', 'Example git-snapshot instance. A private adapter can interpret inventory changes and publish evidence to Raw. Each instance has its own schedule and checkpoint.'],
   hooks: ['Capture hooks', 'Codex · Claude Code', 'Local agents queue conversation capture for the MCP gateway.'],
   capture: ['Capture MCP', 'Gateway write tool', 'Clients with the brain:capture scope can write to Raw through the same gateway that serves retrieval.'],
   raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints.', ['raw'], 'raw'],
@@ -2563,7 +2572,7 @@ function irKind(r){
  const purpose=r.purpose==='exploratory'?'Exploratory':r.purpose==='practical'?'Practical':'';
  return `<span class="ir-kind" style="--kind:var(--mineral-${color})">${irIcon(r.category)}${label}${purpose?' · '+purpose:''}</span>`;
 }
-const irDate=s=>new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Rome'});
+const irDate=s=>new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:monitorZone()});
 const irText=s=>esc(s).replace(/`([^`\n]+)`/g,'<code>$1</code>');
 const irBucket=r=>r.status==='pending'||(r.status==='deferred'&&Date.parse(r.until)<=Date.now())?'inbox':r.status;
 const irRows=()=> (ir.items||[]).filter(r=>irBucket(r)===ir.tab&&[r.title,r.value,r.category,r.purpose,...(r.sources||[])].join(' ').toLowerCase().includes(ir.search.trim().toLowerCase()));
@@ -2808,8 +2817,8 @@ function archDiagram(layout) {
 function archDate(value){
   if(!value)return 'Unknown';
   const date=new Date(value.includes('T')?value:value.replace(' ','T')+'Z');
-  return Number.isNaN(date.getTime())?'Unknown':new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',
-    day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date)+' Rome';
+  return Number.isNaN(date.getTime())?'Unknown':new Intl.DateTimeFormat('en-GB',{timeZone:monitorZone(),
+    day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date)+' '+esc(monitorZone());
 }
 function archHistory(id){
   const job=id==='signal:dreamer'?'dream':id==='signal:extractor'?'ext':id;
@@ -2838,7 +2847,7 @@ function dComponent(id){
  const success=rows.find(r=>r.state==='ok'),totals=dTotals(week),prior=dTotals(rows.filter(r=>prev.includes(r.date)));
  const change=dCompare(totals,prior),warning=['Dreamer','ChatGPT','Indexer'].includes(job)?dFresh().warning:'';
  const latest=rows[0];
- return `<div class="dm dm-mini"><div class="dm-row"><small>Last 7 days · ${dDate(days[0])} – ${dDate(days[6])} · Rome</small>${latest?dState(latest):'No runs recorded'}</div>
+ return `<div class="dm dm-mini"><div class="dm-row"><small>Last 7 days · ${dDate(days[0])} – ${dDate(days[6])} · ${esc(monitorZone())}</small>${latest?dState(latest):'No runs recorded'}</div>
  ${warning?`<p class="dm-warning">${warning}</p>`:''}
  ${Date.now()/1000-now>900||m.limited||m.read!=='OK'?'<p class="dm-warning">Stale or incomplete monitoring snapshot</p>':''}
  ${dKpis([['Last success',success?dTime(success.end):'—','Latest recorded'],['Passed',done.length?done.filter(r=>r.state==='ok').length+' / '+done.length:'—','Completed runs'],['Est. cost',dMoney(totals.usd),totals.priced+' / '+totals.n+' priced','accent'],['vs prior week',dSigned(change.delta),prior.priced+' / '+prior.n+' priced']])}
@@ -2867,14 +2876,14 @@ function archInspector() {
   const score=health?.quality?.[0]?.groups.hybrid.all;
   const benchmark=['encoder','db','mcp','index','signal:search','rank','benchmark','reports','quality'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/quality">Open Quality →</a><small>'+
-    (score?.n?'Hybrid Hit@5 · '+dPct(score.five/score.n)+' · '+dTime(health.quality[0].at)+' Rome':'No eligible benchmark sample')+'</small></div>':'';
+    (score?.n?'Hybrid Hit@5 · '+dPct(score.five/score.n)+' · '+dTime(health.quality[0].at)+' '+esc(monitorZone()):'No eligible benchmark sample')+'</small></div>':'';
   const ideas=['ideator','api','review','ideas','mirror','pairs','draft','gates','bridge'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#ideas">Open Ideas →</a></div>':'';
   const usage=cloudDetail(id==='rank'?'db':id);
   const counters=health?.supabase?.metrics||[];
   const cloud=monitoring?.cloud&&['management','sampler','usage','cloud'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/cloud">Open Cloud →</a><small>'+
-    (counters.length?'Latest sample · '+dTime(Math.max(...counters.map(m=>m.at)))+' Rome':'No capacity sample')+'</small></div>':'';
+    (counters.length?'Latest sample · '+dTime(Math.max(...counters.map(m=>m.at)))+' '+esc(monitorZone()):'No capacity sample')+'</small></div>':'';
   const otherViews=Object.entries(ARCH_LAYOUTS).filter(([k,view])=>k!==S.archLayout&&Object.hasOwn(view.lr.positions,id));
   const jumps=otherViews.length?'<div class="arch-actions arch-locate">'+otherViews.map(([key,view])=>
     '<button class="btn hov" '+act('locate',key)+'>Show in '+view.title+' →</button>').join('')+'</div>':'';

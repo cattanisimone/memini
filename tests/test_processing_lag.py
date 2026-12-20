@@ -150,7 +150,8 @@ class RunMonitorTest(TestCase):
         first = retain({}, [row], ts)
         merged = retain(first, [dict(row, origin="Local")], ts+10*DAY)
         self.assertEqual(merged["runs"], [row])
-        old = retain(merged, [], ts+65*DAY)
+        self.assertEqual(retain(merged, [], ts+65*DAY)["daily"][0]["date"], "2026-12-31")
+        old = retain(merged, [], ts+65*DAY, "Europe/Rome")
         self.assertEqual(old["runs"], [])
         self.assertEqual(old["daily"][0]["date"], "2027-01-01")
         self.assertEqual(old["daily"][0]["failedUsd"], 4)
@@ -184,7 +185,7 @@ class RawDashboardTest(TestCase):
             raw.revision_at.return_value = wiki.revision_at.return_value = "sha"
             report = {"pending_files":1, "raw_sha":"a", "wiki_sha":"b",
                       "measured_at":"2026-03-30T06:00:00+00:00"}
-            data = collect(raw, wiki, report, target, atomic_json)
+            data = collect(raw, wiki, report, target, atomic_json, "Europe/Rome")
             self.assertEqual(data["sources"][0]["aged"], 1)
             self.assertEqual(data["days"][0]["date"], "2026-03-23")
             self.assertEqual(data["days"][-1]["date"], "2026-03-29")
@@ -195,16 +196,16 @@ class RawDashboardTest(TestCase):
             self.assertNotIn("secret", cache.read_text())
             self.assertEqual(0o600, cache.stat().st_mode & 0o777)
             raw.files.return_value = {"mcp/secret/private/capture.json":"v2"}
-            again = collect(raw, wiki, report, target, atomic_json)
+            again = collect(raw, wiki, report, target, atomic_json, "Europe/Rome")
             self.assertEqual(again["sources"][0]["age"], 0)
             self.assertEqual(raw.revision_at.call_count, 8)
             raw.read.assert_not_called()
             cache.unlink()
             raw.revision_at.side_effect = ["sha"] * 7 + [None]
-            boot = collect(raw, wiki, report, target, atomic_json)
+            boot = collect(raw, wiki, report, target, atomic_json, "Europe/Rome")
             self.assertTrue(boot["days"][0]["initial"])
             self.assertEqual(boot["days"][0]["sources"], {"MCP capture": [1, 22]})
             cache.unlink()
             raw.revision_at.side_effect = ["sha"] * 7 + [GitError("unavailable")]
-            gap = collect(raw, wiki, report, target, atomic_json)
+            gap = collect(raw, wiki, report, target, atomic_json, "Europe/Rome")
             self.assertIsNone(gap["days"][0])

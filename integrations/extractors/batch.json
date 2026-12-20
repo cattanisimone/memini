@@ -1,0 +1,6 @@
+{
+  "complete": true,
+  "records": [
+    {"key":"shift-1","version":"1","at":"2026-03-08T07:00:00Z","reference":"survey:shift/1","kind":"decision","fact":"The crew kept the dawn schedule."}
+  ]
+}

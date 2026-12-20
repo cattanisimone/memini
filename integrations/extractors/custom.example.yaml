@@ -1,0 +1,7 @@
+version: 1
+extractors:
+  - id: station-log
+    type: custom
+    adapter: station
+    enabled: false
+    options: {station: north}
