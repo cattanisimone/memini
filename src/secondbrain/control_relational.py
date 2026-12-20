@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict, OrderedDict
 from hashlib import sha256
-from math import cos, sin, sqrt, pi
+from heapq import heappop, heappush
+from math import ceil, cos, sin, sqrt, pi
 import json
 from urllib.parse import parse_qs
 import re
@@ -206,6 +207,170 @@ def nearby_lands(lands, country_of, pages, pairs):
         if y in remaining and preferred.get(y) == x:
             ordered.append(remaining.pop(y))
     return ordered
+
+
+def island_ties(data, pages, country_of, pairs):
+    """Rank existing islands without joining them or adding visible graph edges."""
+    land = {cid: row["id"] for row in data["lands"] for cid in row["members"]}
+    countries = {c["id"]: c for c in data["countries"]}
+    weights = Counter()
+    for a, b, count in data["arcs"]:
+        if land[a] != land[b]:
+            weights[a, b] += 4 * sqrt(count)
+
+    # Semantic neighbors have already passed the snapshot's reciprocal cut.
+    # They may pull separate islands together, even across different domains.
+    for a, b, similarity in sorted(pairs):
+        x, y = sorted((country_of[a], country_of[b]))
+        if land[x] != land[y] and pages[a].get("ctx") and pages[a]["ctx"] == pages[b].get("ctx"):
+            weights[x, y] += similarity
+
+    # Specific, shared tags are weaker evidence when no vectors are available.
+    # Ignore broad domains, hubs and ubiquitous tags. Cap fan-out per tag.
+    tags = defaultdict(Counter)
+    for pid, page in sorted(pages.items()):
+        if page["kind"] != "page" or not page.get("ctx"):
+            continue
+        classification = page.get("classification") or {}
+        for dim in ("project", "domain"):
+            for value in sorted(set(classification.get(dim) or ())):
+                if dim == "project" or "/" in value:
+                    tags[page["ctx"], dim, value][country_of[pid]] += 1
+    for counts in tags.values():
+        if not 2 <= len(counts) <= 12:
+            continue
+        ids = sorted(counts)
+        for i, a in enumerate(ids):
+            for b in ids[i+1:]:
+                if land[a] == land[b]:
+                    continue
+                support = counts[a] * counts[b]
+                population = len(countries[a]["members"]) * len(countries[b]["members"])
+                weights[a, b] += .5 * sqrt(support / population) / (len(ids) - 1)
+
+    # Retain which territory faces its neighbor. A satellite of a large island
+    # should sit nearer the related coast, even if its center is far away.
+    ties = defaultdict(list)
+    for (a, b), weight in sorted(weights.items()):
+        for x, y in ((a, b), (b, a)):
+            ties[land[x]].append((land[y], weight, countries[x]["anchor"], countries[y]["anchor"]))
+    return ties
+
+
+def island_layout(lands, ties):
+    """Place rigid islands on a collision grid. Return only fit and translations."""
+    import numpy as np
+    from shapely import contains_xy
+    from shapely.geometry import Polygon
+
+    if not ties:
+        return None
+    # Outward rounding gives a conservative envelope, including warped coasts.
+    # The occupancy grid is independent of page coordinates and display zoom.
+    coastlines = {row["id"]: row for row in lands}
+    bounds = {k: row["bounds"] for k, row in coastlines.items()}
+    sizes = {k: (x1-x0, y1-y0) for k, (x0, y0, x1, y1) in bounds.items()}
+    step = max(4., sqrt(sum(w*h for w, h in sizes.values()) / 32000))
+    cells = {k: (ceil(w/step)+2, ceil(h/step)+2) for k, (w, h) in sizes.items()}
+    area = sum(w*h for w, h in cells.values())
+    height = max(ceil(sqrt(area * 1.95 * .6)), max(h for w, h in cells.values()) + 6)
+    width = max(ceil(height / .6), max(w for w, h in cells.values()) + 6)
+    occupied = np.zeros((height, width), dtype=bool)
+    placed = {}
+    anchors = {k for k, (w,h) in cells.items() if w*h > area*.08}
+    # Leave a channel for smaller islands with ties to multiple large ones.
+    # Keep the original reading direction for independent large anchors.
+    if anchors:
+        ax = (min(bounds[k][0] for k in anchors) + max(bounds[k][2] for k in anchors))/2
+        ay = (min(bounds[k][1] for k in anchors) + max(bounds[k][3] for k in anchors))/2
+    # Reserve room for large anchors, then follow the strongest aggregate
+    # connection to the placed set. Ties use stable identities, not input order.
+    queue, support = [], Counter()
+    def enqueue(k):
+        w, h = cells[k]
+        heappush(queue, (k not in anchors, -support[k], k not in ties, -w*h, k))
+
+    for key in cells:
+        enqueue(key)
+    while queue:
+        key = heappop(queue)[-1]
+        if key in placed:
+            continue
+        w, h = cells[key]
+        while True:
+            # A summed-area table tests every possible top-left corner at once.
+            sums = np.pad(occupied, ((1, 0), (1, 0))).cumsum(0, dtype=np.int32).cumsum(1, dtype=np.int32)
+            free = (sums[h:, w:] - sums[h:, :-w] == sums[:-h, w:] - sums[:-h, :-w])
+            if free.any():
+                break
+            # Fragmentation or a very long coastline may need a wider ocean.
+            dy, dx = max(1, height//8), max(1, width//8)
+            occupied = np.pad(occupied, ((dy, dy), (dx, dx)))
+            height, width = occupied.shape
+
+        # World coordinates are relative to the center so growing the grid
+        # leaves all existing placements unchanged. The score is separable.
+        xs = (np.arange(width-w+1) + (w-width)/2) * step
+        ys = (np.arange(height-h+1) + (h-height)/2) * step
+        sx, sy = (.6*xs)**2, ys**2
+        left, top, right, bottom = bounds[key]
+        cx, cy = (left+right)/2, (top+bottom)/2
+        total = support[key]
+        if total:
+            # Weighted least squares places bridges between their neighbors.
+            # Multiple countries on a single island can vote for different coasts.
+            tx = ty = 0.
+            for peer, weight, (x, y), (px, py) in ties[key]:
+                if peer in placed:
+                    ox, oy = placed[peer]
+                    tx += weight * (px+ox-x+cx)
+                    ty += weight * (py+oy-y+cy)
+            sx = .12*sx + (xs-tx/total)**2
+            sy = .12*sy + (ys-ty/total)**2
+        elif key in anchors and key in ties:
+            sx, sy = (xs-1.5*(cx-ax))**2, (ys-1.5*(cy-ay))**2
+        elif placed:
+            # Keep unrelated groups across a wider channel where possible.
+            margin = 9
+            padded = np.pad(sums, margin, mode="edge")
+            a, b = h+2*margin, w+2*margin
+            open_sea = (padded[a:, b:] - padded[a:, :-b] == padded[:-a, b:] - padded[:-a, :-b])
+            if open_sea.any():
+                free = open_sea
+            # Bias disconnected groups toward different parts of the rim
+            # instead of implying a bridge through the middle of the map.
+            angle = int(stable(key, "ocean")[:8], 16) / 2**32 * 2*pi
+            sx = (xs - .38*width*step*cos(angle))**2
+            sy = (ys - .38*height*step*sin(angle))**2
+        score = sy[:, None] + sx
+        score[~free] = np.inf
+        row, col = np.unravel_index(score.argmin(), score.shape)
+        placed[key] = (float(xs[col]-cx), float(ys[row]-cy))
+        target = occupied[row:row+h, col:col+w]
+        if min(w,h) < 10:
+            target[:] = True
+        else:
+            # Release empty corners around larger islands. Buffer by more
+            # than a cell diagonal so the conservative collision test holds.
+            gx = cx + (np.arange(w) - (w-1)/2)*step
+            gy = cy + (np.arange(h) - (h-1)/2)*step
+            for rings in coastlines[key]["polygons"]:
+                polygon = Polygon(rings[0], rings[1:]).buffer(2*step)
+                target |= contains_xy(polygon, gx, gy[:, None])
+        for other, weight, *_ in ties.get(key, ()):
+            if other not in placed:
+                support[other] += weight
+                enqueue(other)
+
+    # One common scale keeps the relative areas and every internal border.
+    x0 = min(bounds[k][0]+x for k, (x, y) in placed.items())
+    y0 = min(bounds[k][1]+y for k, (x, y) in placed.items())
+    x1 = max(bounds[k][2]+x for k, (x, y) in placed.items())
+    y1 = max(bounds[k][3]+y for k, (x, y) in placed.items())
+    scale = min(956/(x1-x0), 560/(y1-y0))
+    return {"scale": scale, "offsets": {
+        k: [500 + (x-(x0+x1)/2)*scale, 300 + (y-(y0+y1)/2)*scale]
+        for k, (x, y) in placed.items()}}
 
 
 def boxes(items, rect, first=True):
@@ -470,6 +635,10 @@ def build_map(graph,mode,dims,depth,metric,previous=None):
                 for page,pshape in zip(ps,cells(ps,rshape,page_graphs[region['id']])):
                     result['pages'].append(feature({'id':page['id'],'country':cid,'region':region['id'],'weight':page['weight']},pshape))
     if len(result['pages'])!=len(pages):raise ValueError('Incomplete map')
+    if len(lands) > 1:
+        ties = island_ties(result, pages, country_of, pairs)
+        if ties:
+            result['islandLayout'] = island_layout(result['lands'], ties)
     return result
 
 
