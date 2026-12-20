@@ -36,6 +36,7 @@ Follow the [shared instructions](../AGENTS.md) when a change affects a workflow.
 
 - Available for inspection: Python ingestion and workers, Git storage, SQL schema, MCP server, Atlas, Ideas, monitoring UI, retrieval benchmark, local deployment and optional Supabase Edge packages.
 - Requires independent setup: OAuth, access to model providers, GitHub App installations, embeddings, telemetry backends and periodic jobs.
+- The [extractor framework](extractors.md) includes normalized readers and disabled examples. Run `python -m pytest -q tests/test_extractor*.py` with synthetic inputs.
 - External adapters illustrated by the architecture panel, including mailbox, browser and portfolio collectors, are examples of possible sources. This edition does not install them.
 - Screenshot data is synthetic. No sample server, production jobs, operational logs or personal archive is distributed.
 

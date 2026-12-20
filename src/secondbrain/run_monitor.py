@@ -30,7 +30,8 @@ def atomic(path, value):
 
 def clean(row):
     from .control_ui import numeric, RECEIPT_ID
-    if (row["job"] not in JOBS or row["state"] not in STATES
+    if ((row["job"] not in JOBS and not re.fullmatch(r"Extractor [a-z][a-z0-9-]{0,47}", row["job"]))
+            or row["state"] not in STATES
             or not RECEIPT_ID.fullmatch(row["id"]) or not numeric(row["end"])):
         raise ValueError
     safe = {k: row[k] for k in ("job", "id", "state", "end")}
@@ -60,7 +61,12 @@ def event(data, source):
             if values:
                 row["usd" if key == "estimate" else key] = sum(values)
     else:
-        job = "ChatGPT" if source == "chat" else {"mail":"Mail", "portfolio":"Portfolio"}[data["source"]]
+        if source == "chat":
+            job = "ChatGPT"
+        elif data.get("extractor_schema") == 1:
+            job = "Extractor " + data["source"]
+        else:
+            job = {"mail": "Mail", "portfolio": "Portfolio"}[data["source"]]
         end = receipt_time(data["ended_at"])
         outcome = data["outcome"]
         usage = data.get("usage", {})
@@ -77,7 +83,7 @@ def event(data, source):
 def collect(config, since):
     from .control_ui import DEFAULT_RECEIPTS, RECEIPT_ID
     sources = {"ideator":DEFAULT_STATE / "ideator/receipts", "dream":Path(config.get("BRAIN_STATE_DIR", DEFAULT_RECEIPTS)).expanduser() / "receipts",
-               "chat":DEFAULT_STATE / "extractor-chatgpt/receipts", "local":CONF / "extractors/receipts"}
+               "chat":DEFAULT_STATE / "extractor-chatgpt/receipts", "local":Path(os.environ.get("BRAIN_EXTRACTOR_DIR", CONF / "extractors")) / "receipts"}
     rows, skipped = {}, 0
     for source, folder in sources.items():
         for path in folder.glob("*.json"):
@@ -173,12 +179,12 @@ def query(now):
     return runs, total >= 5000
 
 
-def retain(history, rows, now):
+def retain(history, rows, now, zone="UTC"):
     """Keep 62 days of details and compact older days to per-job cost totals."""
     from zoneinfo import ZoneInfo
-    rome = ZoneInfo("Europe/Rome")
+    tz = ZoneInfo(zone)
     def day(ts):
-        return datetime.fromtimestamp(ts, rome).date().isoformat()
+        return datetime.fromtimestamp(ts, tz).date().isoformat()
     cutoff = day(now-62*DAY)
     oldest = day(now-400*DAY)
     totals = {(x["date"], x["job"]):dict(x) for x in history.get("daily", []) if x["date"] >= oldest}
@@ -245,7 +251,7 @@ def main():
     coverage = previous.get("coverageStart", min([now]+[r["end"] for r in data]))
     # Setup is an observed worker outcome. Credential storage is private to the collector.
     atomic(target, {**status, "coverageStart":coverage,
-                    **retain(previous,data,now)})
+                    **retain(previous, data, now, config.get("BRAIN_MONITOR_TIMEZONE", "UTC"))})
 
 
 if __name__ == "__main__":

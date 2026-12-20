@@ -11,6 +11,7 @@ import plistlib
 import re
 import threading
 import sys
+from zoneinfo import ZoneInfo
 from datetime import datetime, timezone, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
@@ -44,7 +45,7 @@ MODEL_ID = re.compile(r"(?:gpt-[0-9.-]+-sol|sonnet|claude-(?:sonnet|haiku|opus)-
 DEFAULT_CONFIG = Path.home() / ".config" / "memini" / "control-ui.json"
 DEFAULT_RECEIPTS = Path.home() / ".local" / "state" / "memini"
 OBSERVATION_MAX_AGE_SECONDS = 7 * 60
-SETTINGS = ("BRAIN_WIKI_REPO", "BRAIN_RAW_REPO", "BRAIN_STATE_DIR", "BRAIN_UI_BACKLOG_FILE",
+SETTINGS = ("BRAIN_MONITOR_TIMEZONE", "BRAIN_WIKI_REPO", "BRAIN_RAW_REPO", "BRAIN_STATE_DIR", "BRAIN_UI_BACKLOG_FILE",
             "BRAIN_UI_WIKI_CHECKOUT", "BRAIN_UI_DATABASE_URL", "BRAIN_UI_MCP_HEALTH_URL",
             "BRAIN_UI_ENCODER_HEALTH_URL", "BRAIN_UI_INDEXER_LOG", "BRAIN_UI_GRAFANA_URL",
             "BRAIN_UI_RUN_MONITOR_ENABLED", "BRAIN_UI_SUPABASE_USAGE_ENABLED", "BRAIN_OTEL_ENABLED")
@@ -469,6 +470,7 @@ def external_https(value):
 class Reader:
     def __init__(self, settings, checkout=None):
         self.settings = settings
+        self.monitor_timezone = ZoneInfo(settings.get("BRAIN_MONITOR_TIMEZONE", "UTC")).key
         self.receipts = Path(settings.get("BRAIN_STATE_DIR", DEFAULT_RECEIPTS)) / "receipts"
         self.dreamer_lock = DEFAULT_STATE / "supervisor-dreamer.lock"
         self.extractor_dir = DEFAULT_STATE / "extractor-chatgpt"
@@ -758,7 +760,8 @@ class Reader:
         if schedules["extractor"]:
             detail += f" Scheduled daily at {schedules['extractor']} Mac local time."
         self._status["extractor"] = ended
-        emit("extractor", "Extractor ChatGPT", state, tone, "Local execution receipts and Raw checkpoint", detail)
+        if history or schedules["extractor"] or extractor_worker == "Running":
+            emit("extractor", "Extractor ChatGPT", state, tone, "Local execution receipts and Raw checkpoint", detail)
         export = self.settings.get("BRAIN_OTEL_ENABLED") == "1"
         emit("telemetry", "Trace export", "Configured" if export else "Disabled", "off", "Worker settings",
              "Delivery has no live probe." if export else "Local receipts can still be available.")
@@ -768,7 +771,7 @@ class Reader:
             signals.extend(capacity)
         reports = retrieval_reports(self.backlog_file.with_name("retrieval-quality.json")
                                     if self.backlog_file else None)
-        return {"observedAt": observed, "signals": signals, "revisions": revs, "supabase": quotas,
+        return {"observedAt": observed, "timezone": self.monitor_timezone, "signals": signals, "revisions": revs, "supabase": quotas,
                 "quality": reports,
                 "unscannedRawFiles": pending, "backlogCurrent": raw_current,
                 "rawMonitor": sample.get("raw_dashboard") if observation else None,

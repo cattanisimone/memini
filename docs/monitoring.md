@@ -4,6 +4,12 @@
 
 Start with files on the worker. Add Grafana Cloud Free for remote troubleshooting and alerts if your workload fits the [current quotas and retention](https://grafana.com/pricing/). The core pipeline has no dependency on Grafana.
 
+## Extractor instances and reporting time
+
+Use the same `BRAIN_MONITOR_TIMEZONE` IANA name in the worker jobs JSON and control room JSON for reporting days and civil times. The default is UTC. Existing installations can retain their previous reporting days by setting `Europe/Rome` in both before upgrading. An instance's schedule timezone is independent. Match the reporting zone to the scheduler host for legacy local browser checks.
+
+[Extractor runs](extractors.md) produce a receipt per attempt after acquiring the instance lock. The optional run monitor forwards the non-sensitive instance ID as `Extractor <id>`, outcome, timestamps, counts and available numeric usage. It omits record text and adapter settings. The Raw queue groups unrecognized source names under **Other extractors**. The reference browser, Mail and Portfolio jobs retain compatibility with existing receipts. Their presence in the diagram does not start any job.
+
 ## 1. Local receipts and Atlas
 
 Set `"BRAIN_DREAM_RUN_RECEIPTS": "1"` in the active private worker JSON. Run Dreamer and look for a new JSON receipt under the configured `BRAIN_STATE_DIR/receipts`. These files record timings, phase outcomes and available usage. Protect them and set a retention policy.

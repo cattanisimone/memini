@@ -87,7 +87,7 @@ STATUS = {
         {"name":"Other extractors","pending":0,"files":6,"age":None,"aged":0,"partial":0,"last":None}],
         "days":[{"initial":i==0,"sources":{"MCP capture":[2,1234567]}, "pending":i, "scans":3} for i in range(7)],
         "oldest":[{"source":"MCP capture","ref":"0123456789","age":93000,"bytes":42,"partial":True}]},
-    "observedAt": STAMP,
+    "observedAt": STAMP, "timezone": "Europe/Rome",
     "exportCheckpoint":{"windowEnd":"2020-01-01T00:00:00+01:00"}, "backlogCurrent":True,
     "grafanaUrl": GRAFANA,
     "revisions": {"wiki": REVISION, "raw": RAW, "index": REVISION, "checkpoint": RAW},
@@ -665,6 +665,12 @@ def check_browser():
         expect(usage).to_contain_text("150.0 MB")
         expect(usage.get_by_role("link")).to_have_attribute("href", "#monitoring/cloud")
         drawer.get_by_role("button",name="Close details").click()
+        collectors.click()
+        expect(drawer).to_contain_text("Each configured instance owns its checkpoint")
+        drawer.get_by_role("button", name="Close details").click()
+        portfolio.click()
+        expect(drawer).to_contain_text("Example git-snapshot instance")
+        drawer.get_by_role("button", name="Close details").click()
         mail.click()
         expect(page.locator("#arch-inspector")).to_contain_text("local Swift helper")
         expect(page.locator("#arch-inspector")).to_contain_text("Bring your own collector")

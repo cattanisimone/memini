@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import tempfile
 import sys
+from zoneinfo import ZoneInfo
 
 from .dreamer_inputs import evidence_cursor, raw_paths
 from .dreamer_policy import STATE
@@ -25,7 +26,8 @@ def extractor_checkpoint(raw, sha, paths):
         return None
     try:
         data = json.loads(raw.read(EXTRACTOR_STATE, sha))
-        if data.get("version") != 1 or data.get("timezone") != "Europe/Rome":
+        ZoneInfo(data["timezone"])
+        if data.get("version") != 1:
             return None
         success = datetime.fromisoformat(data["last_successful_extraction_at"])
         end = datetime.fromisoformat(data["last_window_end_at"])
@@ -155,7 +157,8 @@ def main():
         report = measure(raw, wiki)
         try:
             from .raw_monitor import collect
-            report["raw_dashboard"] = collect(raw, wiki, report, args.output, atomic_json)
+            report["raw_dashboard"] = collect(raw, wiki, report, args.output, atomic_json,
+                                              settings.get("BRAIN_MONITOR_TIMEZONE", "UTC"))
         except Exception as exc:
             # Dashboard failures must not block wiki revision verification.
             print(f"Raw metrics unavailable ({type(exc).__name__})", file=sys.stderr)

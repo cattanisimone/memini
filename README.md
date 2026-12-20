@@ -65,7 +65,9 @@ The Ideator reads related pages. The Ideas API records reviews in a private Git 
 
 ## Architecture
 
-Start with the collectors. They write new evidence to **Raw**. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
+An **extractor** reads one source and publishes evidence to **Raw**. The framework handles retries and checkpoints. An adapter defines how to read the source. Your private configuration gives each instance an ID, source settings and schedule. [Preview two fictional readings or build an adapter](docs/extractors.md).
+
+MCP capture and account imports also feed Raw. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
 
 During ingestion, Dreamer can [check an existing Raw reference](docs/dreamer-sources.md) through a configured read-only MCP service. The Wiki keeps both the original account and a dated reference to the document.
 
@@ -145,6 +147,7 @@ Start with the [deployment guide](docs/deployment.md) for the deployment view, a
 | Use an existing model subscription | [Local Codex login, Claude quota fallback and job scheduling](docs/workers.md) |
 | Inspect the graph, runs and usage | [Control room, local receipts and optional Grafana Cloud](docs/monitoring.md) |
 | Connect ChatGPT to your instance | [Package the optional plugin and verify Ideas consent](integrations/chatgpt-plugin/README.md) |
+| Configure an extractor | [Guide](docs/extractors.md) · [Instance templates](integrations/extractors/instances.example.yaml) · [Custom adapter](integrations/extractors/custom.py) |
 | Add a source or a proposal queue | [Agent capture](integrations/README.md) · [Project sources](docs/project-sources.md) · [Ideas](docs/ideas.md) |
 
 Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is required. Start with [private stores and worker configuration](docs/setup.md) before connecting real data.
