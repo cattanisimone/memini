@@ -7,7 +7,7 @@ The Mac runs MCP, the multilingual query encoder, the Dreamer, the indexer and P
 - A Mac with Docker Compose v2, Deno 2, the shared Python package and its embedding dependencies installed in a Python 3.11+ virtual environment. Run the commands below from the repository root with this environment active.
 - Two private data repositories and a GitHub App installed on them. Use the repository settings and App permissions from the [installation guide](../../docs/setup.md). Keep the App's PEM outside the checkout with mode `0600`.
 - Two HTTPS hostnames under your control, a tunnel to the Mac and the exact callback URI shown by each MCP client. The Mac must be powered on, connected and awake while serving remote agents.
-- Install the common Dreamer from `main`. Sign in to Codex for `gpt-6.2-sol` and to Claude Code for the quota fallback under the Mac worker account. Follow the [shared worker setup](../../docs/setup.md#4-set-up-the-worker). The indexer and query encoder use the same model, revision and profile.
+- Install the common Dreamer from `main`. Choose the [provider route](../../docs/workers.md#instance-and-provider-settings) and sign in under the worker account. Follow the [shared worker setup](../../docs/setup.md#4-set-up-the-worker). The indexer and query encoder use the same model, revision and profile.
 
 ## Bootstrap
 
@@ -27,7 +27,7 @@ docker compose --env-file deploy/local/.runtime/compose.env -f deploy/local/comp
 
 Initialization generates `.runtime/` with mode `0700`. It includes private secrets, OAuth client registration and the agent job configuration. Keep a protected backup of this directory alongside the PostgreSQL data backup. Compose runs the common schema on the first initialization of an empty database. It creates a database owner for index writes and an RPC-only reader for MCP. Keycloak uses its own database and login. The compose services publish ports only on `127.0.0.1`.
 
-The bootstrap pins Codex and `gpt-6.2-sol` in `deploy/local/.runtime/jobs.json`. For an existing installation, set `BRAIN_DREAM_PROVIDER=codex` and `BRAIN_DREAM_MODEL=gpt-6.2-sol` in that private JSON file. The bootstrap includes the GitHub App key path, raw/wiki repositories, writer database URL and local embedding token. Retain mode `0600`.
+The bootstrap pins Codex and `gpt-6.2-sol` in `deploy/local/.runtime/jobs.json`. For Claude-only use, change both settings to `BRAIN_DREAM_PROVIDER=claude` and `BRAIN_DREAM_MODEL=opus` in that private JSON file. Configure [optional native document checks](../../docs/dreamer-sources.md#use-a-native-claude-code-connector) in the Dreamer job. The bootstrap includes the GitHub App key path, raw/wiki repositories, writer database URL and local embedding token. Retain mode `0600`.
 
 ### Public URLs and client registration
 

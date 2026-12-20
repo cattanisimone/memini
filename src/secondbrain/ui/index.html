@@ -199,6 +199,11 @@ table{border-collapse:collapse}
 .arch-inspector { position:fixed; inset:0 0 0 auto; width:min(max(50vw,560px),100vw); box-shadow:-12px 0 35px #0002; min-width:0; height:100dvh; box-sizing:border-box; z-index:20; padding:0 16px 18px; border-left:1px solid var(--line); background:var(--paper); overflow-y:auto; overscroll-behavior:contain }
 .arch-inspector[hidden]{display:none}
 .arch-inspector>header{position:sticky;top:0;background:var(--paper);z-index:1;padding:18px 0 12px;border-bottom:1px solid var(--line)}
+.document-activity{margin:12px 0 18px;font-size:13px;overflow-wrap:anywhere}
+.document-activity>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.document-activity .document-row{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.document-activity small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.document-activity .document-result{font-variant-numeric:tabular-nums;font-weight:600}
 .arch-history{margin-top:20px}
 .arch-history h3{margin:0 0 8px;font-size:13px;font-weight:640}
 .arch-history-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:12px}
@@ -2000,6 +2005,7 @@ function runsView() {
       <dl style="display:flex;flex-wrap:wrap;gap:8px 0;margin:12px 0 18px;padding:10px 0;border-block:1px solid var(--line)">
         ${rec('Started · UTC', r.time, true)}${rec('Wall time', r.duration.toFixed(1) + ' s')}${rec('Attempts', r.attempts.length)}${rec('Phases', r.spans.length)}${rec('Trace', r.trace ? esc(r.trace.slice(0, 8) + '…' + r.trace.slice(-4)) : '—', false, true)}
       </dl>
+      ${documentActivity(r)}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:20px">
         ${r.attempts.map(a => `<div style="border:1px solid ${a.tone === 'fail' ? 'var(--danger)' : 'var(--line)'};border-radius:0;padding:10px 12px;min-width:0">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="cap">Attempt ${a.n}</span>${mark(a.tone, a.state, 'font-size:11.5px;font-weight:560')}</div>
@@ -2423,16 +2429,61 @@ const archDetails = {
   mcp: ['capture','rank'],
   ideator: ['pairs','draft','gates'],
 };
+const documentRoutes = [['claude','Claude Code'],['http','Direct MCP']];
+const scheduledDreamer = r => r.job==='Dreamer'&&(!r.kind||r.kind==='scheduled')&&r.label!=='Dreamer dry run';
+const lastScheduled = () => runs().find(scheduledDreamer);
+function documentMode(){
+  const stats=lastScheduled()?.documentChecks;
+  if(!stats)return ARCH_NODES.docChecks[1];
+  const routes=documentRoutes.filter(([key])=>stats[key]).map(([,label])=>label);
+  return routes.join(' + ') || (stats.invalid?'Check settings':'Off · last run');
+}
+function documentDescription(){
+  const stats=lastScheduled()?.documentChecks;
+  if(!stats)return ARCH_NODES.docChecks[2];
+  if(!stats.claude&&!stats.http)return stats.invalid?
+    'The worker could not use the source settings. Check the job account, file permissions and selected provider.':
+    'The worker had no document sources configured. Raw references remain available for synthesis.';
+  const client=stats.claude&&stats.http?'Claude Code or a direct MCP endpoint':stats.claude?'Claude Code':'a direct MCP endpoint';
+  return 'The worker sends a selected Raw reference or approved term to '+client+
+    '. Search results suggest pages. Only a read can supply a dated citation alongside Raw. An unavailable page leaves its status unknown.';
+}
+function documentActivity(run,link=false){
+  const stats=run?.documentChecks;
+  if(!stats)return '';
+  const count=(n,label)=>n+' '+label+(n===1?'':'s');
+  const rows=documentRoutes.map(([key,label])=>{
+    const row=stats[key];
+    if(!row)return '';
+    const {configured,reads,searches,unavailable}=row;
+    const state=reads?count(reads,'read'):searches?'Candidates only':unavailable?'No result':'No lookup';
+    const details=[count(configured,'source')+' configured',searches?searches+(searches===1?' search':' searches')+' with candidates':'',
+      unavailable?unavailable+' unavailable':''].filter(Boolean).join(' · ');
+    return `<div class="document-row"><strong>${label}</strong><span class="document-result">${esc(state)}</span></div>
+      <small>${esc(details)}</small>`;
+  }).join('');
+  const time=link?`<a href="#runs/${encodeURIComponent(run.id)}">Last run · ${esc(archDate(run.finishedAt||run.time))}</a>`:'';
+  return `<section class="document-activity" aria-label="Document activity">
+    <div><strong>${link?'Recorded activity':'Document checks'}</strong>${time}</div>
+    ${rows || (stats.invalid?'':'<small>Off for this run</small>')}
+    ${stats.invalid?'<small>Check settings · '+esc(stats.invalid)+' unavailable</small>':''}
+    </section>`;
+}
 function archSteps(id){
   const steps=archDetails[id];
   if(!steps)return '';
   return '<section class="arch-peers" aria-label="Related operations"><h3>Related operations</h3>'+
     steps.map(key=>'<button type="button" '+act('archInspect',key)+'><strong>'+esc(ARCH_NODES[key][0])+
-      '</strong><span>'+esc(ARCH_NODES[key][1])+'</span></button>').join('')+'</section>';
+      '</strong><span>'+esc(key==='docChecks'?documentMode():ARCH_NODES[key][1])+'</span></button>').join('')+'</section>';
 }
 function archPeers(id){
   const rows=ARCH_LINKS.filter(([a,b])=>a===id||b===id).map(([a,b,label])=>{
     const incoming=b===id, target=incoming?a:b;
+    if((a==='docChecks'||b==='docChecks')&&lastScheduled()?.documentChecks){
+      const stats=lastScheduled().documentChecks;
+      const enabled=stats.http||stats.claude;
+      label=a==='dream'?(enabled?'Approved lookup':'No lookup configured'):(enabled?'Untrusted excerpt':'No external excerpt');
+    }
     return `<button type="button" ${act('archInspect',target)}><strong>${incoming?'←':'→'} ${esc(ARCH_NODES[target][0])}</strong>
       <span>${esc(label)}</span></button>`;
   }).join('');
@@ -2440,7 +2491,7 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
-  docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. A Raw reference can lead to a document or an approved public search. The external service receives the selected argument. The model receives a bounded excerpt. Wiki citations retain the Raw source and the observed URL. An unavailable page leaves its status unknown.'],
+  docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
   pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
   draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it.'],
@@ -2826,7 +2877,7 @@ function archDate(value){
 function archHistory(id){
   const job=id==='signal:dreamer'?'dream':id==='signal:extractor'?'ext':id;
   if(job!=='dream'&&job!=='ext')return '<section class="arch-history"><h3>History</h3><p class="arch-observation-source">No execution history is collected for this component. The observations above show its latest recorded state.</p></section>';
-  const entries=job==='dream'?(runData?.runs||[]).filter(r=>r.job==='Dreamer'&&r.kind!=='entity-backfill'&&r.kind!=='classification-backfill'&&r.kind!=='external-profile'&&r.label!=='Dreamer dry run'):(health?.extractorHistory||[]);
+  const entries=job==='dream'?runs().filter(scheduledDreamer):(health?.extractorHistory||[]);
   const list=entries.slice(0,10).map(r=>{
     const time=archDate(r.finishedAt||r.time);
     const duration=Number.isFinite(r.duration)?r.duration.toLocaleString(undefined,{maximumFractionDigits:1})+' s':'';
@@ -2866,9 +2917,10 @@ function archInspector() {
   const node = ARCH_NODES[id];
   const selectedSignal = id.startsWith('signal:') ? signal(id.slice(7)) : null;
   if (!node && !selectedSignal) return '<div id="arch-inspector" hidden></div>';
-  const [name, configuredSubtitle, description] = node || [selectedSignal.label, '', ''];
+  const [name, configuredSubtitle, summary] = node || [selectedSignal.label, '', ''];
+  const description=id==='docChecks'?documentDescription():summary;
   const schedule=health?.schedules?.[id==='ext'||id==='signal:extractor'?'extractor':id==='dream'||id==='signal:dreamer'?'dreamer':''];
-  const subtitle=schedule?'Daily at '+schedule+' Mac local time':configuredSubtitle;
+  const subtitle=id==='docChecks'?documentMode():schedule?'Daily at '+schedule+' Mac local time':configuredSubtitle;
   const signals = node ? archNodeSignals(id) : [selectedSignal];
   const revision = node ? archNodeRevision(id) : null;
   const rows = signals.map(s =>
@@ -2896,7 +2948,9 @@ function archInspector() {
     '<button type="button" class="btn hov" ' + act('archClose') + '>Close details</button></header>' +
     '<div class="arch-inspector-content">' + typeLabel(nodeKind(id),id) + usage + cloud + benchmark + ideas + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
     (revision ? '<p>Revision <code title="' + esc(revision) + '">' + short(revision) + '</code></p>' : '') +
-    (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') + archSteps(id) + archPeers(id) + history + jumps + '</div></section>';
+    (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') +
+    (id==='docChecks'?documentActivity(lastScheduled(),true):'') +
+    archSteps(id) + archPeers(id) + history + jumps + '</div></section>';
 }
 
 function archLegend() {

@@ -21,6 +21,7 @@ from urllib.parse import urlsplit, parse_qs
 import httpx
 import psycopg
 
+from .dreamer_sources import public_counts
 from .atlas_clusters import TOPIC_FILE, current_affinity
 from .control_graph import Checkout, WikiReader
 from .control_relational import MapCache, options as relational_options
@@ -225,7 +226,9 @@ def run_model(data):
     if ended.tzinfo is None or started_at.tzinfo is None or ended < started_at:
         raise ValueError("Invalid receipt timestamps")
     label = "Dreamer dry run" if data.get("dry_run") is True else kinds.get(kind, "Dreamer execution")
-    return {"id": run_id, "trace": trace, "label": label, "kind": kind, "finishedAt": ended.isoformat(),
+    checks = public_counts(data.get("document_checks")) if kind == "scheduled" else None
+    return {**({"documentChecks": checks} if checks is not None else {}),
+            "id": run_id, "trace": trace, "label": label, "kind": kind, "finishedAt": ended.isoformat(),
             "job": "Dreamer", "time": started, "state": "Completed" if finished else "Failed",
             "tone": "ok" if finished else "fail", "duration": duration / 1000, "failure": failure,
             "scope": "Wiki consolidation", "provider": ", ".join(sorted({c["provider"] for c in calls})) or "Unknown",

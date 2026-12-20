@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .dreamer_publish import ProposalRejected
+from .dreamer_sources import load_sources
 from .dreamer_subscriptions import SubscriptionQuotaExhausted
 from .gitstore import Conflict
 
@@ -24,6 +25,11 @@ _PHASES = frozenset({
     "dreamer.run", "dreamer.attempt", "dreamer.snapshot", "dreamer.evidence",
     "dreamer.model", "dreamer.provider", "dreamer.validate", "dreamer.publish",
 })
+
+
+def document_sources():
+    scope = _RUN.get()
+    return scope.get("sources") if scope else None
 
 
 def active():
@@ -109,6 +115,10 @@ def run(*, dry_run, kind="scheduled"):
     tracer = None if provider is None else provider.get_tracer("secondbrain.dreamer", "1")
     started = time.monotonic_ns()
     run_state = {"receipt": receipt, "tracer": tracer, "started": started}
+    if kind == "scheduled":
+        # One snapshot across retries. Only counters belong in the persisted receipt.
+        run_state["sources"] = load_sources()
+        receipt["document_checks"] = run_state["sources"][1]
     token = _RUN.set(run_state)
     try:
         with span("dreamer.run"):
