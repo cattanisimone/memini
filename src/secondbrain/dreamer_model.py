@@ -361,6 +361,11 @@ def call_subscription(payload: dict, *, provider: str, model: str, guidance: str
             raise ValueError("invalid model response")
         if len(result) > 160_000:
             raise ValueError("model result too large")
+        if provider == "claude" and os.getenv("BRAIN_DREAM_JSON_FENCE") == "1":
+            wrapped = result.strip()
+            first, newline, body = wrapped.partition("\n")
+            if newline and first.strip().lower() in {"```", "```json"} and body.endswith("```"):
+                result = body[:-3].strip()
         obj = json.loads(result)
         if not isinstance(obj, dict) or not isinstance(obj.get("actions"), list):
             raise ValueError("invalid model response")

@@ -73,6 +73,11 @@ python -m secondbrain.supervisor run dreamer --config "$JOBS" --state "$STATE"
 python -m secondbrain.supervisor run indexer --config "$JOBS" --state "$STATE"
 ```
 
+A Claude installation can set `BRAIN_DREAM_JSON_FENCE=1` to accept a single
+JSON object inside one Markdown fence with either an empty label or the
+`json` label. All existing response and action checks still run. Prose and
+multiple blocks fail the turn. The default remains strict JSON.
+
 ### Personalize Dreamer
 
 The worker has a complete prompt and defaults. To add private preferences,
