@@ -197,5 +197,7 @@ episodes or an explicit durable personal introduction by the owner. Never profil
 the owner as another person. Work profiles contain only professional facts.
 A project requires a real objective and sustained activity or explicit mandate.
 Keep old and current roles distinct. Approve only grounded same-context links.
+Reject paraphrases of existing_facts submitted as new facts. A link alone
+can be approved when supported by the excerpts and an existing identity.
 Review all added facts, allowing unchanged prior cited material on existing pages.
 You cannot edit, run commands, look up information or write any prose."""

@@ -287,6 +287,12 @@ actually concerns a specific project. Keep tags concise and consistent.
 Use {} only when no meaningful classification is supportable. Never invent
 facts or sensitive personal inferences. The publisher validates all results.
 """
+    if payload.get("mode") == "entity-membership":
+        from .dreamer_entity_backfill import MEMBERSHIP
+        instructions = MEMBERSHIP
+    if payload.get("mode") == "entity-consolidation":
+        from .dreamer_entity_backfill import CONSOLIDATE
+        instructions = CONSOLIDATE
     if payload.get("mode") == "entity-audit":
         instructions = AUDIT
     if payload.get("mode") == "entity-backfill":
