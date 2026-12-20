@@ -14,6 +14,7 @@ from pathlib import Path
 
 import httpx
 
+from .source_urls import SOURCE_URL_PATTERN
 from . import telemetry
 from .dreamer_inputs import normalized_words
 from .dreamer_model import call_model
@@ -326,7 +327,7 @@ def _prompt_excerpt(path, page, limit, day, focus):
         f"[^{s['id']}]: <{s['resource']}>": s["id"] for s in sources
         if isinstance(s, dict) and isinstance(s.get("id"), str) and ids[s["id"]] == 1
         and isinstance(s.get("resource"), str)
-        and re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/blob/[0-9a-f]{40}/[^\s<>]+", s["resource"])
+        and re.fullmatch(SOURCE_URL_PATTERN + r"/[\w.-]+/[\w.-]+/blob/[0-9a-f]{40}/[^\s<>]+", s["resource"])
     }
     definitions = Counter(re.findall(r"^ {0,3}\[\^([a-zA-Z0-9._:-]+)\]:", body, re.MULTILINE))
     continuation = re.compile(r"(?:[ \t]*\r?\n)+(?: {4}|\t)")

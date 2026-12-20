@@ -1306,7 +1306,10 @@ async function readInspector(){
     }
     let count=0;
     for(const source of data.sources || []){
-      if(!/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/blob\/[0-9a-f]{40}\//.test(source.url))continue;
+      if(typeof source.url!=='string')continue;
+      const base=location.hostname==='127.0.0.1' && source.url.startsWith(location.origin+'/git/')
+        ? location.origin+'/git/' : 'https://github.com/';
+      if(!source.url.startsWith(base) || !/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/blob\/[0-9a-f]{40}\//.test(source.url.slice(base.length)))continue;
       const keys=(source.keys || [source.id]).filter(k=>direct.has(k)&&!unresolved.has(k));
       const labels=keys.map(k=>citation(k)+(groupByKey.has(k)?' group '+groupByKey.get(k):''));
       const parent=keys.length?pins:extra;

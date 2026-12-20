@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
+from .source_urls import SOURCE_URL_BASE
 from .dreamer_policy import (KEY, checked_request, digest, page_id, references, page_relations,
                              page_classification, classification_owner_managed)
 from .raw_layout import legacy_raw_path, raw_path_aliases
@@ -216,7 +217,7 @@ def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
                 key = "src-" + digest(f"{sha}:{path}:{offset}:{end}")[:20]
                 first = text.count("\n", 0, offset) + 1
                 last = first + text.count("\n", offset, end)
-                resource = f"https://github.com/{raw.repo}/blob/{sha}/{quote(path)}#L{first}-L{last}"
+                resource = f"{SOURCE_URL_BASE}/{raw.repo}/blob/{sha}/{quote(path)}#L{first}-L{last}"
                 if path.endswith(".json"):
                     resource = resource.split("#")[0]
                 record = {**source, "id": key, "resource": resource, "span": [offset, end]}
@@ -440,7 +441,7 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
             for dest, old in zip(hist, history):
                 dest["patch"] = (old.get("patch") or "")[:900]
         key = "wiki-" + digest(f"{sha}:{path}")[:20]
-        sources[key] = {"id": key, "resource": f"https://github.com/{wiki.repo}/blob/{sha}/{quote(path)}",
+        sources[key] = {"id": key, "resource": f"{SOURCE_URL_BASE}/{wiki.repo}/blob/{sha}/{quote(path)}",
                         "path": path, "sha": sha, "wiki_page_id": pid}
         for item in meta.get("sources", []):
             if isinstance(item, dict) and KEY.fullmatch(str(item.get("id", ""))) and item.get("resource"):

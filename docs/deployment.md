@@ -27,6 +27,18 @@ For typed links, upgrade the schema, Indexer and MCP gateway before enabling the
 
 For the question recovery update alone, use the same schema owner and a single transaction to reapply `src/secondbrain/sql/schema.sql`. Verify the existing grants and try the [same-language checks](../benchmarks/README.md#question-recovery) in a disposable database. An installation already using the current chunk format and typed links needs no re-embedding or new service for this update.
 
+## Local Git citations
+
+GitHub links are the default. If your installation serves immutable Git
+blobs on the same loopback origin as the Control room, set
+`BRAIN_SOURCE_URL_BASE=http://127.0.0.1:8765/git` for the Python workers
+and UI, using the actual port. Pass the same value as `sourceBase` to
+`brainTools` in the local gateway. Keep it stable for the lifetime of those
+stores. The readers only accept the selected origin and path prefix. This
+setting does not change repository credentials, provide a viewer or enable
+a local identity on the hosted endpoint. Retest pinned paths, line ranges
+and withdrawals before an upgrade.
+
 ## Reference topology
 
 This example runs scheduled jobs on a Mac. GitHub stores the private repositories. Supabase serves MCP requests, the search index and the optional E5 query encoder. Queries can still use the last published generation while the Mac sleeps. New content waits for the workers. Additional collectors and their schedules illustrate a possible installation.

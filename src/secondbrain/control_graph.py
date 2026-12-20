@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from io import BytesIO
 from urllib.parse import quote, unquote, urlsplit
 
+from .source_urls import SOURCE_URL_BASE
 from .atlas_clusters import link_communities
 from .control_support import page_support
 from .dreamer_policy import (REDIRECTS, markdown, page_id, references, page_classification,
@@ -35,9 +36,11 @@ def citation_ref(src):
         url = urlsplit(src["resource"])
     except ValueError:
         return None
-    if url.scheme != "https" or url.netloc != "github.com" or url.query:
+    base = urlsplit(SOURCE_URL_BASE)
+    prefix = base.path + "/"
+    if (url.scheme, url.netloc) != (base.scheme, base.netloc) or url.query or not url.path.startswith(prefix):
         return None
-    parts = url.path.strip("/").split("/", 4)
+    parts = url.path[len(prefix):].strip("/").split("/", 4)
     if len(parts) != 5 or parts[2] != "blob":
         return None
     owner, repo, _, sha, encoded_path = parts
@@ -88,7 +91,7 @@ def external_sources(meta, repo, raw_repo):
             family = "project"
         else:
             continue
-        url = f"https://github.com/{slug}/blob/{sha}/{quote(path)}"
+        url = f"{SOURCE_URL_BASE}/{slug}/blob/{sha}/{quote(path)}"
         result.append({"id": key, "keys": [key], "family": family, "repo": slug,
                        "path": path, "rev": sha, "anchor": anchor,
                        "url": url + ("#" + anchor if anchor else "")})

@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 import yaml
 
+from .source_urls import SOURCE_URL_PATTERN
 from .dreamer_policy import page_classification, page_relations
 from .dreamer_publish import dated_fact, FOOTNOTE, MANAGED_END, MANAGED_START, NAV_END, NAV_START
 
@@ -240,7 +241,7 @@ def passage_pins(body, items, sources, parts):
         resource = item.get("resource")
         if not isinstance(resource, str) or len(resource) > 400:
             return []
-        url = re.fullmatch(r"https://github\.com/[\w-]+/[\w.-]+/blob/([0-9a-f]{40})/([^?#\s<>]+)"
+        url = re.fullmatch(SOURCE_URL_PATTERN + r"/[\w-]+/[\w.-]+/blob/([0-9a-f]{40})/([^?#\s<>]+)"
                            r"(?:#L([1-9]\d*)(?:-L([1-9]\d*))?)?", resource, re.ASCII)
         if (not url or item.get("sha") != url[1] or item.get("path") != url[2] or
                 (url[4] and int(url[4]) < int(url[3])) or

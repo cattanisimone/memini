@@ -447,7 +447,7 @@ def check_browser():
                          "rev": RAW, "anchor": "L2-L4", "family": "mcp",
                          "url": f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4"}]
                 refs.append({**refs[0], "id": "extra", "path": "mcp/indirect.json",
-                             "url": refs[0]["url"].replace("synthetic", "indirect")})
+                             "url": f"{ORIGIN}/git/sample/raw/blob/{RAW}/mcp/indirect.json#L2-L4"})
                 for key in ("lineage", "ambiguous"):
                     refs.append({**refs[0], "id": key, "path": f"mcp/{key}.json",
                                  "url": refs[0]["url"].replace("synthetic", key)})
@@ -557,6 +557,8 @@ def check_browser():
         expect(drawer.get_by_role("link", name=re.compile("ambiguous.json"))).to_have_count(0)
         drawer.get_by_text("Other page references (2)").click()
         expect(drawer.get_by_role("link", name=re.compile("ambiguous.json"))).to_be_visible()
+        expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_have_attribute(
+            "href", f"{ORIGIN}/git/sample/raw/blob/{RAW}/mcp/indirect.json#L2-L4")
         expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_be_visible()
         assert "synthetic.json" not in page.evaluate("JSON.stringify(graph)")
         expect(page.locator('img[src*="invalid.example"]')).to_have_count(0)

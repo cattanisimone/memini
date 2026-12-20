@@ -3,8 +3,12 @@ import { Problem, digest, hexSHA, json, limitedText, object, parseForget, requir
 import {explainPage, modelSection, passageRefs, projectPage, searchOptions, topicMatch, validDay} from "./retrieval.mjs";
 
 const sizeLimit = 1024 * 1024;
-const githubPage = (repo,path,sha) =>
-  "https://github.com/" + repo + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
+function checkedBase(value) {
+  if (value === undefined || value === "https://github.com" || value === "https://github.com/") return "https://github.com";
+  const match=typeof value==="string" && value.match(/^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/git\/?$/);
+  if (!match || Number(match[1])>65535) throw new Error("Invalid source URL base");
+  return value.replace(/\/$/,"");
+}
 // Strip only a recognized question frame. Keep the entire reference and any
 // supplied title words. No stemming, partial numeric match or embedding call.
 function referenceQuestion(input) {
@@ -43,7 +47,10 @@ function blocked(entries,path,meta,markdown) {
   );
 }
 
-export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=>{},parseYaml,projects,forgetWriters = []}) {
+export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=>{},parseYaml,projects,forgetWriters = [],sourceBase}) {
+  const origin=checkedBase(sourceBase);
+  const sourcePage=(repo,path,sha) =>
+    origin + "/" + repo + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
   let cachedPolicy;
   async function policy() {
     const sha = await wiki.head();
@@ -87,14 +94,14 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
         const meta=frontmatter(text,parseYaml);
         if (blocked(active.entries,path,meta,text)) throw new Problem(404,"Page not found.");
         if (explanation) {
-          const result=explainPage(text,meta,wiki.repo,explanation,raw?.repo);
+          const result=explainPage(text,meta,wiki.repo,explanation,raw?.repo,origin);
           await stillCurrent(active);
           return {id:sha+":"+path,...result};
         }
         await stillCurrent(active);
         const title=typeof meta.title==="string" ? meta.title :
           (text.match(/^#\s+(.+)$/m)?.[1] || path);
-        return {id:sha+":"+path,title,...projectPage(text,meta,args),url:githubPage(wiki.repo,path,sha),path,sha};
+        return {id:sha+":"+path,title,...projectPage(text,meta,args,origin),url:sourcePage(wiki.repo,path,sha),path,sha};
       }
       if (!redirects) {
         const rawRedirects=await wiki.read(".brain/redirects.json",sha);
@@ -148,12 +155,12 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
          !["active","current",undefined].includes(meta.status)||
          (meta.depends_on!==undefined&&(!Array.isArray(meta.depends_on)||meta.depends_on.length))||
          blocked(active.entries,page.path,meta,text))throw unavailable();
-      const url=githubPage(wiki.repo,page.path,active.sha);
+      const url=sourcePage(wiki.repo,page.path,active.sha);
       first??=url;
       output.push(url);
       for(const section of page.sections){
         let part;
-        try { part=await modelSection(text,meta,raw?.repo,section,day); }
+        try { part=await modelSection(text,meta,raw?.repo,section,day,origin); }
         catch(error) {
           if(error instanceof Problem && error.status===404)throw unavailable();
           throw error;
@@ -186,7 +193,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     requireInput(graph?!!contextDB && wikiPath(path) && section===undefined:!!wiki.compare && path===undefined,
       "Unsupported read or invalid reference.");
     const result=graph?await context({id:sha+":"+path}):await changes({after:sha});
-    const url=graph?githubPage(wiki.repo,path,sha):"https://github.com/"+wiki.repo+"/commit/"+result.wiki_sha;
+    const url=graph?sourcePage(wiki.repo,path,sha):origin+"/"+wiki.repo+"/commit/"+result.wiki_sha;
     return {id:args.id,title:graph?"Wiki context":"Wiki changes",url,text:JSON.stringify(result)};
   }
 
@@ -244,9 +251,9 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
       data.metadata_ready===true&&!dated&&!precise&&options.group_by!=="passage"&&!options.include_indexes;
     const hint=complete&&limit>=3&&topicMatch(query,rows);
     return {...diagnostics,wiki_sha:data.wiki_sha??rows[0]?.wiki_sha,results:rows.map((r,i)=>({
-      direct_refs:complete&&i<3?passageRefs(r,raw?.repo):undefined,
+      direct_refs:complete&&i<3?passageRefs(r,raw?.repo,origin):undefined,
       ...(hint&&i===0?{recall_hint:"topic"}:{}),
-      id:r.wiki_sha+":"+r.path,title:r.title,url:githubPage(wiki.repo,r.path,r.wiki_sha),
+      id:r.wiki_sha+":"+r.path,title:r.title,url:sourcePage(wiki.repo,r.path,r.wiki_sha),
       path:r.path,sha:r.wiki_sha,section:r.anchor,excerpt:r.excerpt,context:r.context,score:r.score,
       type:r.type,fact:r.fact,
       compact_id:"brain:compact:"+r.wiki_sha+":"+r.path+(r.anchor?"#"+r.anchor:""),
@@ -268,7 +275,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
       data.related.length>limit || data.related.some(r=>!wikiPath(r?.path) || typeof r.title!=="string"))
       throw new Problem(503,"Invalid context response.");
     return {state:"ready",wiki_sha:sha,related:data.related.map(({path,title,reason,relation})=>({
-      id:sha+":"+path,title,path,reason,url:githubPage(wiki.repo,path,sha),
+      id:sha+":"+path,title,path,reason,url:sourcePage(wiki.repo,path,sha),
       ...(["links_to","linked_from"].includes(reason) && ["part_of","instance_of","related_to"].includes(relation) ? {relation} : {})
     }))};
   }

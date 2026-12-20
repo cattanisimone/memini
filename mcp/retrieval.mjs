@@ -59,7 +59,7 @@ function scan(lines,section,visit) {
 
 // Only prune complete, unused, generated Git pins. Handwritten notes, nested
 // references, duplicate source keys and code examples retain their original text.
-function unusedPins(lines, sources, defs, refs, start, end) {
+function unusedPins(lines, sources, defs, refs, start, end, base) {
   const remove=new Set();
   if (!Array.isArray(sources)) return remove;
   const pins=new Map(), keep=new Set(refs.keys());
@@ -74,7 +74,7 @@ function unusedPins(lines, sources, defs, refs, start, end) {
   for (const [id,i] of defs) {
     if (i<start || i>=end || keep.has(id)) continue;
     const url=pins.get(id);
-    if (!pinnedSource(url) || lines[i]!=="[^"+id+"]: <"+url+">") continue;
+    if (!pinnedSource(url,base) || lines[i]!=="[^"+id+"]: <"+url+">") continue;
     let next=i+1;
     while (next<lines.length && !lines[next].trim()) next++;
     if (!/^( {4}|\t)/.test(lines[next]||"")) remove.add(i);
@@ -82,7 +82,7 @@ function unusedPins(lines, sources, defs, refs, start, end) {
   return remove;
 }
 
-export function projectPage(text,meta,{view="full",section}) {
+export function projectPage(text,meta,{view="full",section},base) {
   requireInput(["full","compact"].includes(view) &&
     (section===undefined || typeof section==="string" && section.length<=4096),"Invalid view or section.");
   if(view==="full" && section===undefined) return {text};
@@ -99,7 +99,7 @@ export function projectPage(text,meta,{view="full",section}) {
     .filter(k=>Object.hasOwn(meta,k)).map(k=>[k,meta[k]]));
   const prefix=compact && header?"---\n"+JSON.stringify(metadata)+"\n---\n":header;
   const remove=compact && section!==undefined
-    ? unusedPins(lines,meta.sources,defs,refs,start,end) : null;
+    ? unusedPins(lines,meta.sources,defs,refs,start,end,base) : null;
   const selected=lines.slice(start,end);
   const body=remove?.size ? selected.filter((_,i)=>!remove.has(start+i)) : selected;
   for (const id of refs.keys()) {
@@ -117,9 +117,10 @@ export function validDay(value) {
 }
 
 // Return only a citation explicitly defined on the page and pinned to a Git blob.
-function pinnedSource(value) {
+function pinnedSource(value,base="https://github.com") {
   const match=typeof value==="string" && value.length<=2048 &&
-    value.match(/^https:\/\/github\.com\/([a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+)\/blob\/[a-f0-9]{40}\/([^?#\s]+)(?:#L([1-9]\d*)(?:-L([1-9]\d*))?)?$/);
+    value.startsWith(base+"/") &&
+    value.slice(base.length+1).match(/^([a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+)\/blob\/[a-f0-9]{40}\/([^?#\s]+)(?:#L([1-9]\d*)(?:-L([1-9]\d*))?)?$/);
   if (!match) return null;
   const [,repo,encoded,start,end]=match;
   if (end && (end.length<start.length || (end.length===start.length && end<start))) return null;
@@ -132,7 +133,7 @@ function pinnedSource(value) {
 
 // These links cover a single complete indexed body. The caller must still check
 // whether a specific statement answers the question and cites the relevant key.
-export function passageRefs(row,rawRepo) {
+export function passageRefs(row,rawRepo,base) {
   const refs=row.direct_refs, text=row.excerpt;
   if (!rawRepo || !Array.isArray(refs) || !refs.length || refs.length>2 || row.fact ||
       row.path.endsWith("/index.md") || ["index","profile","todo"].includes(row.type) ||
@@ -143,13 +144,13 @@ export function passageRefs(row,rawRepo) {
   for(const entry of refs){
     const {key,resource}=entry??{};
     if(typeof key!=="string"||!/^src-[a-f0-9]{20}$/.test(key)||!keys.delete(key)||
-       pinnedSource(resource)?.repo!==rawRepo||resource.length>400)return;
+       pinnedSource(resource,base)?.repo!==rawRepo||resource.length>400)return;
     checked.push({key,resource});
   }
   return checked;
 }
 
-export function explainPage(text,meta,repo,{claim_id,include_history,valid_at},rawRepo) {
+export function explainPage(text,meta,repo,{claim_id,include_history,valid_at},rawRepo,base) {
   const clean=text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/,"")
     .replace(/<!--[\s\S]*?(?:-->|$)/g,comment=>comment.replace(/[^\n]+/g," "));
   const lines=clean.split(/\r?\n/), candidates=[], byAnchor=new Map();
@@ -184,7 +185,7 @@ export function explainPage(text,meta,repo,{claim_id,include_history,valid_at},r
     const {prior,keys,...claim}=candidate;
     const direct_refs=[],premises=[],unresolved=[];
     for (const key of keys) {
-      const resource=sources.get(key), pin=pinnedSource(resource);
+      const resource=sources.get(key), pin=pinnedSource(resource,base);
       const target=defs.has(key)?lines[defs.get(key)].match(definition)[2].trim():"";
       if (ambiguous.has(key) || !pin || (target!==resource && target!=="<"+resource+">")) {
         unresolved.push(key);
@@ -230,14 +231,14 @@ export function topicMatch(query,rows) {
 // A model is an ordered selection of complete, cited Wiki lines. The recipe
 // stores no answers. Bind each slot to its section, surrounding text and Git
 // evidence so moving a paragraph cannot silently select its neighbour.
-export async function modelSection(text,meta,rawRepo,selector,day) {
+export async function modelSection(text,meta,rawRepo,selector,day,base) {
   const {anchor,lines:offsets}=selector??{};
   if(!limitedText(anchor,256)||!Array.isArray(offsets)||!offsets.length||offsets.length>6||
      !offsets.every((n,i)=>Number.isInteger(n)&&n>0&&(!i||n>offsets[i-1])))return null;
   const header=text.match(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/)?.[0];
   if(!header||!rawRepo||!Array.isArray(meta.sources))return null;
   const body=text.slice(header.length).replace(/<!--[\s\S]*?(?:-->|$)/g,s=>s.replace(/[^\n]+/g," "));
-  const lines=body.split(/\r?\n/), base=header.split("\n").length;
+  const lines=body.split(/\r?\n/), headerLines=header.split("\n").length;
   const eligible=new Set();
   let replaced=false, next=Infinity;
   const {start,end,defs,ambiguous}=scan(lines,anchor,(line,index,section)=>{
@@ -264,14 +265,14 @@ export async function modelSection(text,meta,rawRepo,selector,day) {
       const matches=meta.sources.filter(s=>s?.id===key);
       if(matches.length!==1||ambiguous.has(key))return null;
       const resource=matches[0].resource;
-      if(pinnedSource(resource)?.repo!==rawRepo||lines[defs.get(key)]!=="[^"+key+"]: <"+resource+">")return null;
+      if(pinnedSource(resource,base)?.repo!==rawRepo||lines[defs.get(key)]!=="[^"+key+"]: <"+resource+">")return null;
       evidence.push([key,resource]);
       keys.push(key);
     }
     // Only the wording may change automatically. Keep temporal boundaries,
     // type and previous-claim references part of the reviewed layout.
     layout[n]=[keys,fact?fact.slice(1,5):null];
-    quotes.push("L"+(base+i)+" · "+prose);
+    quotes.push("L"+(headerLines+i)+" · "+prose);
   }
   return {quotes,hash:await digest(JSON.stringify([layout,evidence]))};
 }
