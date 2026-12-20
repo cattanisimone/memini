@@ -1455,11 +1455,16 @@ def check_production_scale(context, record_page_error):
     # Reuse the response, including the paths used for clipping and hit testing.
     islands = page.get_by_label("Island layout", exact=True)
     expect(islands).to_have_value("relations")
-    # Keep room for platform-specific select widths without shrinking the map.
+    controls = page.get_by_role("group", name="Visualization settings")
+    expect(controls.get_by_label("Island layout", exact=True)).to_have_count(1)
     search = page.locator(".graph-search-row").bounding_box()
+    group = controls.get_by_label("Group layout", exact=True).bounding_box()
     control = islands.bounding_box()
-    assert search["x"]+search["width"] <= control["x"]
-    assert search["y"] <= control["y"] < search["y"]+search["height"]
+    color = controls.get_by_label("Color by", exact=True).bounding_box()
+    assert abs(search["width"] - controls.bounding_box()["width"]) < 1
+    assert search["y"] + search["height"] <= control["y"]
+    assert group["y"] == control["y"] == color["y"]
+    assert group["x"] < control["x"] < color["x"]
     page.set_viewport_size({"width":390, "height":844})
     settings = page.get_by_role("button", name="Map settings")
     expect(settings).to_be_visible()
