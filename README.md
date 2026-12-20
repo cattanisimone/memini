@@ -6,7 +6,7 @@
 
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
 
-[CLI](docs/cli.md) · [Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
+[CLI](docs/cli.md) · [Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [Release builds](docs/releases.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
 
 ## A decision you can trace
 

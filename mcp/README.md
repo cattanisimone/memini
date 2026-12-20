@@ -28,6 +28,19 @@ Expose the gateway over HTTPS and configure the OAuth authorization server to is
 | `BRAIN_ENABLE_EDGE_E5` | Set to `1` on the packaged Supabase gateway to enable the [optional E5 worker](../docs/supabase.md#optional-edge-e5). A configured `BRAIN_EMBED_URL` takes priority. |
 | `BRAIN_FORGET_WRITERS` | Comma-separated writer IDs allowed to enqueue typed forgetting directives. IDs are lowercase SHA256 of JWT issuer, one LF byte, then subject in UTF-8. Configure the same value in the Dreamer. The default admits no forgetting requests. |
 
+Behind a proxy that rewrites the resource path, unauthenticated Claude
+Code discovery receives a 401 with the metadata URL under the public path.
+A client name cannot grant any scopes. Direct and authenticated discovery
+still advertise the existing tools.
+
+For an installation that wants prior dismissals considered during review,
+set `BRAIN_IDEATOR_FEEDBACK=1` on the gateway. The authenticated Ideas worker
+can then call the internal `dismissal` method with an idea ID. It gets up
+to 480 characters of the latest dismissal for a still-visible dismissed
+idea. Other statuses return empty feedback. The worker cannot retrieve the
+event stream. The UI role cannot call this method. No new MCP tool or
+public scope is registered. Leave it unset to keep the existing boundary.
+
 ## Check discovery
 
 From a [configured CLI profile](../docs/cli.md#connect-a-gateway), run `memini doctor` for discovery and authenticated listing. Add `--query "tidal buoy"` to test search separately.

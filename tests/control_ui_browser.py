@@ -447,7 +447,7 @@ def check_browser():
                          "rev": RAW, "anchor": "L2-L4", "family": "mcp",
                          "url": f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4"}]
                 refs.append({**refs[0], "id": "extra", "path": "mcp/indirect.json",
-                             "url": refs[0]["url"].replace("synthetic", "indirect")})
+                             "url": f"{ORIGIN}/git/sample/raw/blob/{RAW}/mcp/indirect.json#L2-L4"})
                 for key in ("lineage", "ambiguous"):
                     refs.append({**refs[0], "id": key, "path": f"mcp/{key}.json",
                                  "url": refs[0]["url"].replace("synthetic", key)})
@@ -557,6 +557,8 @@ def check_browser():
         expect(drawer.get_by_role("link", name=re.compile("ambiguous.json"))).to_have_count(0)
         drawer.get_by_text("Other page references (2)").click()
         expect(drawer.get_by_role("link", name=re.compile("ambiguous.json"))).to_be_visible()
+        expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_have_attribute(
+            "href", f"{ORIGIN}/git/sample/raw/blob/{RAW}/mcp/indirect.json#L2-L4")
         expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_be_visible()
         assert "synthetic.json" not in page.evaluate("JSON.stringify(graph)")
         expect(page.locator('img[src*="invalid.example"]')).to_have_count(0)
@@ -604,10 +606,12 @@ def check_browser():
         expect(page.locator("#wiki-atlas")).to_have_css("background-image", "none")
         navigation.get_by_role("link", name="Ideas").click()
         expect(page.locator(".idea-page")).to_be_visible()
-        expect(rail).to_have_css("width", f"{before['width']}px")
-        assert navigation.locator(".nav-i").first.bounding_box() == first_item
+        # The response replaces the rail along with the page. Measure the loaded view.
         rows = page.locator(".idea-row")
         expect(rows).to_have_count(3)
+        expect(rail).to_have_css("width", f"{before['width']}px")
+        after = navigation.locator(".nav-i").first.bounding_box()
+        assert after == first_item, (first_item, after)
         expect(rows.nth(2).locator(".ir-kind")).to_have_text("Automation")
         page.locator("#ir-search").fill("exploratory")
         expect(rows).to_have_count(1)
@@ -741,6 +745,7 @@ def check_browser():
         expect(dreamer.locator(".arch-dot.fail")).to_have_count(1)
         dreamer.press("Enter")
         expect(drawer).to_contain_text("Checks repeated cited statements")
+        expect(drawer).to_contain_text("Optional instance guidance")
         expect(drawer.get_by_role("region",name="Execution history").get_by_role("link",name=re.compile("Rome"))).to_have_count(1)
         expect(drawer.get_by_text("Informational backlog.")).to_be_visible()
         drawer.get_by_role("button",name="Close details").click()
@@ -1113,8 +1118,8 @@ def check_architecture_map(page, views):
     }
     required = {
         "Memory": "ext:chatgpt ext:raw raw:dream dream:wiki wiki:index index:db mcp:wiki mcp:db hooks:capture capture:raw",
-        "Ideas": "review:bridge bridge:api mcp:api api:ideas api:raw wiki:mirror db:pairs pairs:ideator ideator:draft draft:gates gates:api",
-        "Deployment": "raw:dream dream:wiki index:db mcp:api mcp:raw bridge:api ideator:api api:ideas api:raw",
+        "Ideas": "review:bridge bridge:api mcp:api api:ideas api:raw wiki:mirror db:pairs pairs:ideator ideator:draft api:draft draft:gates api:gates gates:api",
+        "Deployment": "raw:dream dream:wiki index:db mcp:api mcp:raw bridge:api ideator:api api:ideator api:ideas api:raw",
     }
     legend = page.get_by_role("group", name="Highlight component type")
     expect(legend.locator("button")).to_have_text(["Storage", "API / MCP", "Worker"])
@@ -1156,6 +1161,10 @@ def check_architecture_map(page, views):
             if view == "Ideas":
                 expect(diagram.locator('.arch-edge-label').filter(has_text="Only if accepted")).to_have_count(1)
                 expect(diagram.locator('.arch-edge-label').filter(has_text="7 tools")).to_have_count(1)
+            if view in ("Ideas", "Deployment"):
+                target = "gates" if view == "Ideas" else "ideator"
+                feedback = diagram.locator(f'.arch-edge[data-from="api"][data-to="{target}"] + .arch-edge-label')
+                expect(feedback).to_have_text("Opt-in feedback")
             errors = diagram.evaluate(ARCH_GEOMETRY)
             assert not errors, (view, orientation, errors)
             positions = diagram.evaluate("""svg=>{
@@ -1206,7 +1215,7 @@ def check_architecture_map(page, views):
         check_document_activity(page)
         page.keyboard.press("Escape")
         expect(worker).to_be_focused()
-    for key, phrase in [("dream", "validates typed links"), ("dream", "short-lived local page hashes"),
+    for key, phrase in [("raw", "historical aliases preserve evidence identity"), ("dream", "validates typed links"), ("dream", "optional progress receipts"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                       ("wiki", "place whole islands"), ("wiki", "Inspector explains territory similarity"),
                       ("index", "Vectors stay on the host"),
@@ -1241,6 +1250,15 @@ def check_architecture_map(page, views):
     expect(drawer).to_contain_text("premises")
     expect(drawer).to_contain_text("Exploratory ideas need a fresh perspective")
     expect(drawer).to_contain_text("Practical ideas need feasibility")
+    expect(drawer).to_contain_text("Optional extended review")
+    for detail in ("BRAIN_EXTENDED_REVIEW=1", "BRAIN_IDEATOR_FEEDBACK=1", "Ideator and the gateway",
+                   "private dismissal reasons", "review model"):
+        expect(drawer).to_contain_text(detail)
+    feedback = drawer.locator('.arch-peers [data-arg="api"]').filter(has_text="Dismissal reasons (opt-in)")
+    expect(feedback).to_contain_text("← Ideas API")
+    feedback.click()
+    expect(drawer).to_contain_text("worker-only read")
+    expect(drawer.locator('.arch-peers [data-arg="gates"]').filter(has_text="Dismissal reasons (opt-in)")).to_contain_text("→ Proposal checks")
     page.keyboard.press("Escape")
     for key, text, url in [
         ("api", "Shared MCP gateway totals", "#ideas"),

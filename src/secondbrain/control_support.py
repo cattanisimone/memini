@@ -3,6 +3,7 @@ import re
 from collections import defaultdict
 from urllib.parse import unquote
 
+from .source_urls import SOURCE_URL_BASE
 from .dreamer_publish import FOOTNOTE, dated_fact
 from .wiki_index import CODE, FENCE, sections
 
@@ -39,7 +40,7 @@ def _support_pin(item, parse_pin):
     if not pin:
         return None
     resource = item["resource"]
-    if (len(resource) > 2048 or not resource.startswith(f"https://github.com/{pin[0]}/blob/")
+    if (len(resource) > 2048 or not resource.startswith(f"{SOURCE_URL_BASE}/{pin[0]}/blob/")
             or resource.partition("#")[0].endswith("/") or resource.endswith("#")
             or not pin[3].isascii() or re.search(r"\s|\?|%(?![0-9a-fA-F]{2})", resource)):
         return None

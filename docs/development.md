@@ -4,12 +4,13 @@ The public-facing name is Memini. Python imports retain the `secondbrain` namesp
 
 ## Checks
 
-From the repository root with a Python virtual environment active and a recent Node.js release installed, run the following.
+From the repository root with a Python virtual environment active and recent Node.js and Deno 2 releases installed, run the following.
 
 ```sh
 python -m pip install -e '.[test,telemetry]'
 python -m pytest -q tests deploy/local
 node --test mcp/*.test.mjs
+deno check --frozen mcp/mod.ts deploy/local/serve.ts deploy/supabase/functions/memini-mcp/index.ts
 ```
 
 The [CLI tests](../tests/test_cli.py) exercise the real MCP handler on loopback with synthetic stores and identities. Install a recent Node.js release to include these checks. Run `memini demo` to check a citation in a fresh Python installation.

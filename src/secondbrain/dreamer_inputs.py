@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import unicodedata
 from collections import Counter
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
+from .source_urls import SOURCE_URL_BASE
 from .dreamer_policy import (KEY, checked_request, digest, page_id, references, page_relations,
                              page_classification, classification_owner_managed)
 from .raw_layout import legacy_raw_path, raw_path_aliases
@@ -216,7 +218,7 @@ def collect_evidence(raw, sha, files, state, entries, limit, chunk_size):
                 key = "src-" + digest(f"{sha}:{path}:{offset}:{end}")[:20]
                 first = text.count("\n", 0, offset) + 1
                 last = first + text.count("\n", offset, end)
-                resource = f"https://github.com/{raw.repo}/blob/{sha}/{quote(path)}#L{first}-L{last}"
+                resource = f"{SOURCE_URL_BASE}/{raw.repo}/blob/{sha}/{quote(path)}#L{first}-L{last}"
                 if path.endswith(".json"):
                     resource = resource.split("#")[0]
                 record = {**source, "id": key, "resource": resource, "span": [offset, end]}
@@ -424,10 +426,16 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
 
         remaining.sort(key=idle_priority)
     selected += remaining[:max_pages - len(selected)]
+    extended = os.getenv("BRAIN_EXTENDED_REVIEW") == "1"
+    if extended:
+        from .extended_review import reading_copy, topics
     rows, editable, sources = [], set(), {}
     for path in selected:
         meta, body = pages[path]
         pid = page_id(path, meta)
+        original = body
+        if extended:
+            body = reading_copy(meta, body, body_limit)
         complete = len(body) <= body_limit
         if complete:
             editable.add(path)
@@ -440,7 +448,7 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
             for dest, old in zip(hist, history):
                 dest["patch"] = (old.get("patch") or "")[:900]
         key = "wiki-" + digest(f"{sha}:{path}")[:20]
-        sources[key] = {"id": key, "resource": f"https://github.com/{wiki.repo}/blob/{sha}/{quote(path)}",
+        sources[key] = {"id": key, "resource": f"{SOURCE_URL_BASE}/{wiki.repo}/blob/{sha}/{quote(path)}",
                         "path": path, "sha": sha, "wiki_page_id": pid}
         for item in meta.get("sources", []):
             if isinstance(item, dict) and KEY.fullmatch(str(item.get("id", ""))) and item.get("resource"):
@@ -453,6 +461,10 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
                "classification": page_classification(meta),
                "classification_reviewed": "classification" in meta,
                "classification_owner_managed": classification_owner_managed(meta)}
+        if extended and complete and len(body) > 3500 and (summary := topics(body)):
+            row["section_review"] = summary
+        if body != original:
+            row["generated_references_omitted"] = True
         row.update(type=meta.get("type"), context=meta.get("context", "general"))
         if is_owner(path, meta):
             row["owner_profile"] = True

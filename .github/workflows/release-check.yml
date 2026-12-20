@@ -1,0 +1,43 @@
+name: Check installable artifacts
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test the worker and gateway
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checks"
+          source "$RUNNER_TEMP/checks/bin/activate"
+          python -m pip install 'setuptools>=77.0.3' build wheel -e '.[test,telemetry]'
+          python scripts/check_public.py
+          python -m pytest -q tests deploy/local
+          node --test mcp/*.test.mjs
+          npx --yes --package=deno@2.9.9 deno check --frozen mcp/mod.ts deploy/local/serve.ts deploy/supabase/functions/memini-mcp/index.ts
+          python -m pip install --no-deps -e packages/mail
+          python -m pytest -q packages/mail/tests
+          python scripts/build_release.py "$RUNNER_TEMP/artifacts"
+      - name: Install outside the source tree
+        working-directory: ${{ runner.temp }}
+        run: |
+          cd artifacts
+          sha256sum --check SHA256SUMS
+          python3 -m venv ../installed
+          ../installed/bin/python -m pip install ./memini_workbench-*.whl
+          ../installed/bin/memini demo
+          ../installed/bin/python -c 'import importlib.util as u; assert not u.find_spec("memini_collector_mail")'
+          ../installed/bin/python -m pip install ./memini_collector_mail-*.whl
+          ../installed/bin/python -I -c 'import memini_collector_mail'
+          mkdir ../runtime
+          tar -xzf memini-runtime-*.tar.gz -C ../runtime
+          python3 ../runtime/deploy/supabase/stage.py ../edge

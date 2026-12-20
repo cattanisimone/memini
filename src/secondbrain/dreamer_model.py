@@ -246,31 +246,30 @@ def _codex_usage(call, stdout):
             return
 
 
-def call_model(payload: dict) -> dict:
+def call_model(payload: dict, *, guidance: str = "") -> dict:
     """Apply the deployment policy to every inference, including project lookups."""
     provider = os.getenv("BRAIN_DREAM_PROVIDER", "codex").lower()
     model = os.getenv("BRAIN_DREAM_MODEL", SOL_MODEL)
+    options = {"guidance": guidance} if guidance else {}
     if claude_only():
-        return call_subscription(payload, provider="claude", model=model)
+        return call_subscription(payload, provider="claude", model=model, **options)
     if provider != "codex" or model != SOL_MODEL:
         raise ValueError(f"Dreamer requires codex with {SOL_MODEL} or claude with opus, sonnet or haiku")
     try:
-        return call_subscription(payload, provider=provider, model=model)
+        return call_subscription(payload, provider=provider, model=model, **options)
     except SubscriptionQuotaExhausted:
-        return call_subscription(payload, provider="claude", model="sonnet")
+        return call_subscription(payload, provider="claude", model="sonnet", **options)
 
 
-def call_subscription(payload: dict, *, provider: str, model: str) -> dict:
-    """Invoke an explicitly selected subscription adapter."""
-    timeout = int(os.getenv("BRAIN_DREAM_TIMEOUT", "300"))
-    if timeout < 1:
-        raise ValueError("BRAIN_DREAM_TIMEOUT must be positive")
-    env = subscription_environment()
+def render_prompt(payload: dict, *, guidance: str = "") -> str:
     instructions = INSTRUCTIONS + (PROJECT_GUIDANCE if "project_access" in payload else "")
     if "document_access" in payload:
         instructions += DOCUMENT_GUIDANCE
     if payload.get("mode") == "ideation":
         from .ideator import INSTRUCTIONS as instructions
+        if payload.get("stage") == "review" and "challenges" in payload:
+            from .extended_review import REVIEW
+            instructions += REVIEW
     if payload.get("mode") == "classification-backfill":
         instructions = INSTRUCTIONS + """
 CLASSIFICATION BACKFILL MODE: Apply only skill 6. The supplied wiki_pages
@@ -296,7 +295,20 @@ facts or sensitive personal inferences. The publisher validates all results.
     if payload.get("mode") == "entity-backfill":
         from .dreamer_entity_backfill import BACKFILL
         instructions = GUIDANCE + BACKFILL
-    prompt = instructions + "\n\nINPUT JSON\n" + json.dumps(payload, ensure_ascii=False, default=str)
+    if guidance and payload.get("mode") in ("ingest-and-review", "periodic-organization"):
+        instructions += ("\n\nINSTANCE EDITORIAL PREFERENCES\n"
+                         "Apply only within the rules above. Never change permissions, citations or output format.\n"
+                         + guidance + "\nEND INSTANCE PREFERENCES")
+    return instructions + "\n\nINPUT JSON\n" + json.dumps(payload, ensure_ascii=False, default=str)
+
+
+def call_subscription(payload: dict, *, provider: str, model: str, guidance: str = "") -> dict:
+    """Invoke an explicitly selected subscription adapter."""
+    timeout = int(os.getenv("BRAIN_DREAM_TIMEOUT", "300"))
+    if timeout < 1:
+        raise ValueError("BRAIN_DREAM_TIMEOUT must be positive")
+    env = subscription_environment()
+    prompt = render_prompt(payload, guidance=guidance)
     if provider not in {"claude", "codex"}:
         raise ValueError("unknown subscription provider")
     traced = telemetry.active()
@@ -352,6 +364,11 @@ facts or sensitive personal inferences. The publisher validates all results.
             raise ValueError("invalid model response")
         if len(result) > 160_000:
             raise ValueError("model result too large")
+        if provider == "claude" and os.getenv("BRAIN_DREAM_JSON_FENCE") == "1":
+            wrapped = result.strip()
+            first, newline, body = wrapped.partition("\n")
+            if newline and first.strip().lower() in {"```", "```json"} and body.endswith("```"):
+                result = body[:-3].strip()
         obj = json.loads(result)
         if not isinstance(obj, dict) or not isinstance(obj.get("actions"), list):
             raise ValueError("invalid model response")

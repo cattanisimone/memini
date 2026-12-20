@@ -6,6 +6,12 @@ For an offline trial or to connect a terminal to a running gateway, use the [Mem
 
 For an existing instance, follow the [index upgrade steps](deployment.md#upgrading-an-existing-index) to enable typed links in MCP context.
 
+## Reusing an existing Raw archive
+
+Leave the layout settings unset for a fresh installation. If an earlier paired ChatGPT importer used a different logical prefix, set `BRAIN_PAIRED_IMPORT_ID` to that existing extractor ID (for example `harbor-imports`) before starting any reader or writer. Reserve the ID exclusively for the paired archive. Update the gateway repository exclusions and store IDs separately.
+
+For an existing Claude work profile that was already moved, `BRAIN_CLAUDE_PROFILE_MOVE` accepts the prior 64-character lowercase hex directory name followed by `=` and its destination date in YYYY-MM-DD format. This maps `extractors/claude-work-profile/<digest>/` to `extractors/claude/work/profile-<date>/`. The process reads both settings at startup. Keep them identical for ingestion, Dreamer, indexing, the control room and restores. Verify the aliases, old evidence identifiers, withdrawals and import retries on a copy before switching. These settings do not move data or create migration markers.
+
 ## Evidence selection upgrade
 
 Apply the updated [shared schema](../src/secondbrain/sql/schema.sql) to an existing index with the migration role. Update the gateway and Ideator to pick up the context changes. No index rebuild, new grant, job, or embedding refresh is needed. Verify [evidence selection](../benchmarks/README.md#evidence-selection) against a disposable database before rollout.

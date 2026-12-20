@@ -19,6 +19,15 @@ The [standard launcher](../src/secondbrain/dreamer_model.py) has two routes. Con
 
 Set both `BRAIN_DREAM_PROVIDER` and `BRAIN_DREAM_MODEL` together. An incompatible pair stops inference before evidence is sent. For [native document checks](dreamer-sources.md#use-a-native-claude-code-connector), select the Claude-only route and [pin the connector](dreamer-sources.md#pin-one-connector) when other services must stay disconnected. Existing name-only entries allow the CLI to start other servers. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer. Keep source settings out of Indexer. Checks share three lookup rounds with Git and can consume quota during previews.
 
+### Optional review settings
+
+Set these switches on individual workers. Leaving them unset preserves the standard prompts, reads and writes.
+
+- `BRAIN_EXTENDED_REVIEW=1` on Dreamer allows a long, unchanged generated page to fit the review budget by omitting regenerated source definitions from the reading copy. The prose, source metadata, citation checks and stored original stay intact. Editable long pages may include up to 20 section headings.
+- On Ideator the same switch includes up to four additional passages per proposal from eligible Wiki pages in the review prompt. This can increase token usage within the same model calls. The reviewer must address contrary evidence, simultaneous feasibility and external prerequisites. No live integrations are installed. A trusted caller may supply a verifier to `generate`. Unknown prerequisites block practical proposals.
+- To include private dismissal feedback, enable extended review on Ideator and set `BRAIN_IDEATOR_FEEDBACK=1` on both Ideator and the matching gateway. Allow up to eight internal reads per run. At most three relevant reasons of up to 480 characters each can reach the configured reviewer per proposal. A missing gateway capability stops the run. Enable this only if that transfer is acceptable.
+- `BRAIN_ENTITY_RECEIPTS=1` on the entity backfill command adds progress counters alongside changed pages and one completion commit after a nonempty run, even if all proposals were rejected. Wiki receives a revision, status, format and counts in `.brain/entity-backfill.json` or `.brain/entity-consolidation.json`. Dry runs never write. Keep the local resume file separate.
+
 ### Sign in for the standard launcher
 
 Install [Claude Code](https://code.claude.com/docs/en/setup) for the Claude-only route and skip the Codex steps. For the default route install the official [Codex CLI](https://developers.openai.com/codex/cli/) and Claude Code for fallback. Use each provider's interactive login on this host. Check the active account and plan privately.
@@ -66,12 +75,64 @@ memini dream --config "$JOBS" --state "$STATE" --dry-run
 
 The preview skips Git writes. It can still send evidence to a model or a configured document service and consume quota. A job with no pending evidence may exit without testing the model. For other preview options, the Mac bootstrap supports `python deploy/local/manage.py run dreamer --dry-run`. The direct command `python -m secondbrain.dreamer --dry-run` reads settings from the environment.
 
-**The next two commands write to the Wiki and index.** After reviewing the preview, run them with the same settings. Check the Wiki commit, then check the indexed revision.
+**The next two commands write to the Wiki and index.** For optional [Dreamer preferences](#personalize-dreamer), check the effective profile before running them. After reviewing the preview, run them with the same settings. Check the Wiki commit, then check the indexed revision.
 
 ```sh
 python -m secondbrain.supervisor run dreamer --config "$JOBS" --state "$STATE"
 python -m secondbrain.supervisor run indexer --config "$JOBS" --state "$STATE"
 ```
+
+A Claude installation can set `BRAIN_DREAM_JSON_FENCE=1` to accept a single
+JSON object inside one Markdown fence with either an empty label or the
+`json` label. All existing response and action checks still run. Prose and
+multiple blocks fail the turn. The default remains strict JSON.
+
+### Personalize Dreamer
+
+The worker has a complete prompt and defaults. To add private preferences,
+keep `instance.toml` outside the software installation, next to an
+`agents/dreamer.md` file. Omit any setting you do not need.
+
+```toml
+format = 1
+
+[agents.dreamer]
+page_limit = 8
+review_when_idle = false
+guidance_file = "agents/dreamer.md"
+```
+
+For example, the fictional Aurora team might put this in the Markdown file.
+
+> For instrument changes, include the documented reason and rejected
+> alternatives. Keep tentative proposals distinct from completed work.
+
+Inspect the profile offline with a synthetic empty input. This command prints
+private instructions to the terminal. Keep its output out of logs.
+
+```sh
+python -m secondbrain.dreamer --instance ./instance.toml --show-profile
+```
+
+Set `BRAIN_INSTANCE_FILE` to an absolute path in the worker settings or pass
+`--instance` to select the file for one invocation. The explicit path takes
+priority. The command-line `--page-limit` overrides the file (2 to 16, default
+6). Idle organization is enabled by default. Disabling it still allows new
+evidence and withdrawals to be processed. An external scheduler can skip
+starting the process entirely when it has checked for both.
+
+Only ingestion and periodic organization receive these preferences. Entity
+checks, classification, backfills and idea generation keep their own rules.
+The additional input can increase token usage on each model call, including
+retries and any configured fallback. It grants no tools, permissions or
+access to new sources. Keep secrets out of instructions. Enforce exclusions
+before evidence reaches the worker.
+
+Use a nonempty UTF-8 Markdown file within the instance directory, up to 4096
+bytes. Invalid settings fail before the stores are opened. Keep the previous
+file and profile fingerprint alongside the pinned software revision. Changing
+guidance invalidates disposable idle-review hints only. Removing the setting
+restores the base prompt on the next run. No automatic replay takes place.
 
 ### Review and typed links
 
