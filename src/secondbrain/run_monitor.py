@@ -243,9 +243,8 @@ def main():
     target = ROOT / "monitoring.json"
     previous = json.loads(target.read_bytes()) if target.exists() else {}
     coverage = previous.get("coverageStart", min([now]+[r["end"] for r in data]))
-    reader = CONF / "extractors"
-    ready = (reader / "google-token.json").is_file()
-    atomic(target, {**status, "coverageStart":coverage, "googleAuthorized":ready,
+    # Setup is an observed worker outcome. Credential storage is private to the collector.
+    atomic(target, {**status, "coverageStart":coverage,
                     **retain(previous,data,now)})
 
 

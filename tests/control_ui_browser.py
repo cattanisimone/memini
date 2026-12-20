@@ -834,11 +834,13 @@ def check_browser():
         expect(capacity).to_have_count(0)
         expect(page.locator(".dm-now").get_by_role("link",name="Open Cloud")).to_have_attribute("href","#monitoring/cloud")
         expect(page.get_by_text("Supabase · Healthy test quota")).to_have_count(0)
-        expect(page.get_by_text("Mail & Calendar",exact=True).first).to_be_visible()
+        # Missing receipts and an obsolete credential flag cannot prove a setup failure.
+        expect(page.locator(".dm-now")).not_to_contain_text("Mail & Calendar")
+        expect(navigation.locator('a[href="#monitoring/health"] .health-dot')).to_be_visible()
         page.get_by_role("combobox",name="Health period").select_option("30")
         expect(page.locator(".dm-dates span")).to_have_count(30)
         check_dashboard_fit(page,".dm-matrix",".dm-dates span")
-        expect(page.locator(".dm-now")).to_contain_text("Mail & Calendar")
+        expect(page.locator(".dm-now")).not_to_contain_text("Mail & Calendar")
         assert page.locator(".dm-key").evaluate("""el=>['pass','setup','danger'].map(t =>
             getComputedStyle(el.querySelector('.'+t)).color)""") == status_colors
         page.locator(".dm-cell.pass").first.click()
@@ -925,6 +927,11 @@ def check_monitoring_configuration(context, record_page_error):
     expect(page).to_have_url(ORIGIN + "/#monitoring/raw")
     page.goto(ORIGIN + "/#monitoring/health/Dreamer")
     expect(page.locator(".dm-now")).to_contain_text("Dreamer worker")
+    dot = page.locator('.dm-subnav .health-dot')
+    expect(dot).to_be_visible()
+    page.get_by_role("button", name="Collapse sidebar").click()
+    expect(dot).to_be_visible()
+    page.get_by_role("button", name="Expand sidebar").click()
     expect(page.locator(".dm-fresh")).to_contain_text("Indexed Wiki revision")
     expect(page.locator(".dm-matrix, [data-act=dmHealthJob]")).to_have_count(0)
     expect(page.locator("body")).not_to_contain_text("Grafana")
@@ -941,6 +948,8 @@ def check_monitoring_configuration(context, record_page_error):
     page.set_viewport_size({"width": 390, "height": 850})
     page.get_by_role("button", name="Open menu").click()
     expect(menu).to_have_text(["Raw", "Quality", "Health"])
+    expect(dot).to_be_visible()
+    expect(page.locator(".phone-top .health-dot")).to_be_visible()
     page.set_viewport_size({"width": 1400, "height": 960})
 
     config["cloud"] = True
@@ -975,6 +984,34 @@ def check_monitoring_configuration(context, record_page_error):
     outage = False
     page.get_by_role("button", name="Refresh", exact=True).click()
     expect(page.locator(".dm-warning")).to_contain_text("Grafana read unavailable")
+
+    # A setup receipt is actionable. An older success or a legacy token flag cannot override it.
+    status["signals"] = [s for s in status["signals"] if s["tone"] != "fail"]
+    now = time.time()
+    rows = [{"job":"Mail", "state":"ok", "end":now-120, "duration":4, "id":"a"*32, "origin":"Local"}]
+    runs["monitor"].update(at=now, read="OK", googleAuthorized=False, runs=rows)
+    page.goto(ORIGIN + "/#monitoring/health")
+    page.reload()
+    mail = page.locator(".dm-mrow").filter(has_text="Mail").locator(".dm-last")
+    expect(mail).to_have_text("Success")
+    expect(page.locator(".dm-now")).not_to_contain_text("Mail & Calendar")
+    expect(dot).to_have_count(0)
+    refresh = page.get_by_role("button", name="Refresh", exact=True)
+    rows.append(dict(rows[0], state="setup-required", end=now-80, id="b"*32))
+    refresh.click()
+    expect(mail).to_have_text("Setup needed")
+    expect(page.locator(".dm-now")).to_contain_text("Mail & Calendar")
+    expect(dot).to_have_count(0)
+    rows.append(dict(rows[0], state="error", end=now-40, id="c"*32))
+    refresh.click()
+    expect(mail).to_have_text("Failed")
+    expect(dot).to_be_visible()
+    expect(menu.filter(has_text="Health")).to_have_attribute("aria-description", re.compile("Mail & Calendar"))
+    rows.append(dict(rows[0], end=now, id="d"*32))
+    refresh.click()
+    expect(mail).to_have_text("Recovered")
+    expect(dot).to_have_count(0)
+    expect(page.locator(".dm-now")).not_to_contain_text("Mail & Calendar")
     page.close()
 
 
