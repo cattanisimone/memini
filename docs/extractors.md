@@ -13,6 +13,14 @@ Imagine two research stations that produce the same CSV format. Use one file ada
 
 Use [MCP capture](../mcp/README.md) for a single note. Use the existing [account importers](../src/secondbrain/ingest_dump.py) to preserve original account archives. A [Dreamer document check](dreamer-sources.md) follows an existing reference during synthesis. It never schedules a data import.
 
+## Optional readers
+
+Install [Mail](../packages/mail/README.md) separately for Gmail and optional
+Calendar. The host chooses each account, consent, session and selection
+policy. The core retains all built-in readers without installing this module.
+A private reader can register with the same runner without becoming a public
+package. Programs outside the ingestion path need no registration.
+
 ## Try it without credentials
 
 Install the Python package using [setup](setup.md). From a checkout, run these commands on a Unix worker.
