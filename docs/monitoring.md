@@ -14,7 +14,7 @@ Use the same `BRAIN_MONITOR_TIMEZONE` IANA name in the worker jobs JSON and cont
 
 Set `"BRAIN_DREAM_RUN_RECEIPTS": "1"` in the active private worker JSON. Run Dreamer and look for a new JSON receipt under the configured `BRAIN_STATE_DIR/receipts`. These files record timings, phase outcomes and available usage. Protect them and set a retention policy.
 
-[Document checks](dreamer-sources.md#publication-and-cost) appear in the Dreamer inspector and individual runs. The latest scheduled receipt distinguishes configured sources from actual reads. A search with candidates alone supplies no citable document. Raw material and worker settings stay out of the dashboard.
+[Document checks](dreamer-sources.md#publication-and-cost) appear in the Dreamer inspector and individual runs. The latest scheduled receipt distinguishes configured sources from actual reads. Claude Code entries report strict or profile discovery settings. A missing scope on an older receipt cannot establish isolation. A search with candidates alone supplies no citable document. Raw material and worker settings stay out of the dashboard.
 
 For Atlas, give the worker read access to a **separate, private Wiki clone**. The example assumes a Git credential helper with access to that store. Replace the login. Run the clone only once, then refresh it and the backlog together. Activate the worker environment and use the correct jobs file for your deployment.
 

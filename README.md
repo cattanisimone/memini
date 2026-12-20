@@ -69,7 +69,7 @@ An **extractor** reads one source and publishes evidence to **Raw**. The framewo
 
 MCP capture and account imports also feed Raw. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
 
-Each installation decides which document sources and operations it permits. [Check how the scheduled Dreamer accesses a connector](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector). The standard worker can use a [native Claude Code connector](docs/dreamer-sources.md#use-a-native-claude-code-connector) or a direct MCP endpoint to clarify a reference in Raw. The Wiki keeps the original evidence and a dated document citation.
+Each installation decides which document sources and operations it permits. [Check how the scheduled Dreamer accesses a connector](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector). The standard worker can use a [native Claude Code connector](docs/dreamer-sources.md#use-a-native-claude-code-connector) or a direct MCP endpoint to clarify a reference in Raw. [Pin a native connector](docs/dreamer-sources.md#pin-one-connector) to limit the session to one server. The Wiki keeps the original evidence and a dated document citation.
 
 [![Memory view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
 

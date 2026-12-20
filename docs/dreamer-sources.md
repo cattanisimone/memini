@@ -14,7 +14,7 @@ Keep each lookup tied to a link or term in the current Raw passage. A result can
 
 | What the installed job supports | Setup |
 | --- | --- |
-| Standard Dreamer with an eligible Claude.ai connector | [Use the native connector](#use-a-native-claude-code-connector). No endpoint or token is needed. |
+| Standard Dreamer with an eligible Claude.ai connector | [Use the native connector](#use-a-native-claude-code-connector). Pin the existing connector to limit startup to one server. Claude Code keeps the login. |
 | A custom launcher that supports native connectors | Use its instance settings and the provider’s permission controls. [Check what the scheduled process loads](#check-native-access) before enabling reads. |
 | The standard Memini worker and an existing read-only MCP endpoint | Follow the [endpoint setup](#connect-a-source). The worker handles discovery and reads separately from model inference. |
 | Only an interactive chat connection or an older CLI | Continue without that source until the scheduled account can verify permissions and run a test read. |
@@ -65,7 +65,7 @@ These are fictional services. The `url` points to the MCP server. The `hosts` li
 
 ## Use a native Claude Code connector
 
-1. Confirm the organization permits scheduled reads. Sign in as the job account with Claude Code and check that its Claude.ai connector is available to that user. Use a dedicated profile with only the intended services and collections. Review account hooks and server startup settings. The CLI may discover other services in that profile.
+1. Confirm the organization permits scheduled reads. Sign in as the job account with Claude Code and check that its Claude.ai connector is available to that user. Use a trusted account with only the intended collections. Review its hooks and managed settings. For a profile that also has other services, [pin each connector](#pin-one-connector) before testing.
 2. Set the following strings in the private job configuration used by the supervisor. When an installation generates that file, persist these options in its configuration source. Choose an allowed model and an absolute path outside the checkout. The [Claude-only route](workers.md#instance-and-provider-settings) requires **both** provider and model. This job never falls back to Codex. Apply the same provider choice to any other job that processes these excerpts.
 
 ```json
@@ -77,7 +77,7 @@ These are fictional services. The `url` points to the MCP server. The `hosts` li
 }
 ```
 
-3. Save the source file under the worker's ownership with mode `0600`. The following example permits a Notion read and a search for the fictional term only when it occurs in Raw. Verify the actual server name, argument names, tool permissions and hostnames for your account. Remove `search` and `terms` for link-only access.
+3. Save the source file under the worker's ownership with mode `0600`. The following example permits a Notion read and a search for the fictional term only when it occurs in Raw. Replace the fictional connector ID and verify the URL against the job account. Check the actual server name, argument names, tool permissions and hostnames. Remove `search` and `terms` for link-only access.
 
 ```json
 {
@@ -85,6 +85,10 @@ These are fictional services. The `url` points to the MCP server. The `hosts` li
     "transport": "claude",
     "kind": "documents",
     "server": "claude.ai Notion",
+    "connector": {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "url": "https://mcp.notion.com/mcp"
+    },
     "hosts": ["www.notion.so", "app.notion.com", "www.notion.com"],
     "read": {"tool": "notion-fetch", "argument": "id"},
     "search": {"tool": "notion-search", "argument": "query"},
@@ -95,15 +99,32 @@ These are fictional services. The `url` points to the MCP server. The `hosts` li
 
 4. [Test a read](#verify-a-read) with disposable data. Keep the company account, OAuth credentials and managed policies in Claude Code. Leave global settings, the installed checkout and the scheduler unchanged.
 
-The [native reader](../src/secondbrain/dreamer_native.py) starts Claude Code on demand. It sends control requests only, without a model prompt. It checks subscription login, requires `mcp_call_check_permissions_v1` on initialization, and uses `mcp_status` to verify one matching server from `claudeai` and exact read-only tools. A missing read annotation, destructive flag, ambiguous name, expired session, timeout or denial leaves the reference unverified. It requests `mcp_call` with `check_permissions: true` in `dontAsk` mode. It never approves a permission prompt.
+### Pin one connector
 
-This path uses the [Claude Agent SDK control protocol](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) through Claude Code. A synthetic CLI test used version 2.1.353. Recheck after upgrades. No SDK package, bridge, prefetch job or separate OAuth flow is needed. Other compatible Claude.ai document connectors may use their own exact tool names and single string arguments. The reader sends the full URL or the approved search term. Native bindings accept no endpoint, token, fixed arguments or arbitrary command. For Notion, an alternate URL must use an allowed Notion host and identify the same 32-digit hexadecimal page ID.
+For an existing installation, add only the `connector` object above to the private source entry. The ID identifies the connector. It differs from a page ID and from a tool name.
+
+1. In an **already authorized** Claude Code session, locate the exact server in the existing `mcp_status` result. Confirm `source` is `claudeai`, `config.type` is `claudeai-proxy`, and the selected tools are read-only. Use the same account as the job. Avoid starting a new unrestricted session to discover this information.
+2. Copy only `config.id` and `config.url` into `connector.id` and `connector.url`. Use the exact reported values. The [Notion MCP URL](https://developers.notion.com/guides/mcp/get-started-with-mcp) is an example. The URL identifies the existing cloud integration. The worker never connects to it directly. Keep the status output private. Never copy tokens, credentials or headers.
+3. If the metadata is missing, untrusted or blocked by policy, leave this entry disabled until it can be verified. To disable a source, remove the whole source entry. **Removing just `connector` enables profile discovery.**
+
+| Source settings | Startup and verification |
+| --- | --- |
+| `server` and `connector` | Claude Code receives `--strict-mcp-config` and a temporary mode-`0600` file with one native `claudeai-proxy` entry. The CLI reports this explicit configuration as `source: dynamic`. The worker requires exactly one server with the configured name, type, ID and URL before sending any argument. A mismatch or failed connection never triggers profile discovery. |
+| `server` alone | Older configurations keep profile discovery. Claude Code can start other user servers and cloud connectors, even if the worker never calls them. Only a matching `source: claudeai` may supply a tool. Use this mode only on a profile where startup of every configured service is acceptable. |
+
+Pin every native source when isolation is required. Each selected source gets its own session. The [native reader](../src/secondbrain/dreamer_native.py) sends control requests only, without a model prompt. Both modes retain account and managed settings, require subscription login and `mcp_call_check_permissions_v1`, check read-only annotations and send `mcp_call` with `check_permissions: true` in `dontAsk` mode. It never approves a permission prompt. If an administrator blocks explicit MCP configuration, leave the reference unverified.
+
+The [Claude Agent SDK control protocol](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) describes the native cloud transport. Synthetic startup tests on Claude Code 2.1.345 and 2.1.353 checked that unrelated user servers stayed stopped. Verify a real read after upgrades. No new proxy process, SDK package, prefetch job or separate OAuth flow is needed. Other compatible Claude.ai document connectors may use their own exact tool names and single string arguments.
+
+### Notion page links
+
+Use a canonical URL without a query or fragment in Raw. Notion may return the same page at another approved Notion host or append one numeric `?pvs=42` parameter. Dreamer accepts this only on a returned Notion link with a 32-digit hexadecimal page ID. For reads, the ID must match the requested page. The citation keeps the original URL. Search hits lose this parameter before the regular candidate checks. Other queries and fragments remain ineligible.
 
 ## Verify a read
 
 1. In a disposable instance, create a fictional capture with a link to a test page on an approved host. For example, “Does the handbook still require two reviewers? https://manual.example.test/release”. Replace the example URL with your test page. Confirm the capture is pending.
 2. Use the scheduled launcher’s preview mode with test data and the same permissions. For the standard worker, run `python -m secondbrain.dreamer --dry-run` with the test settings already in the environment. The module does not load a job file on its own. Its dry run skips Git writes but can contact the provider and document service and consume quota.
-3. Check the service log for a read of that page. Tool discovery, a search hit or a successful exit alone cannot confirm a read. If the model needed no lookup, record the result as unverified. A separate capture without an eligible reference should trigger no document call.
+3. For strict sessions, verify that only the selected server appears and unrelated services show no startup. Check the service log for a read of that page. Tool discovery, a search hit or a successful exit alone cannot confirm a read. If the model needed no lookup, record the result as unverified. A separate capture without an eligible reference should trigger no document call.
 4. To check publication, run a normal pass in the disposable instance and inspect the resulting Wiki page for both the Raw key and the dated document citation. Also try an inaccessible page. Its status must stay unknown. Verify denied writes with a synthetic service. Never attempt a live write.
 5. For rollback, remove only that entry or unset `BRAIN_DREAM_SOURCES_FILE` for all document checks. Preserve the authorized provider settings.
 
@@ -130,4 +151,4 @@ Each pass offers at most 12 initial choices per server. Document reads, searches
 
 The Wiki publisher requires the original Raw key alongside the external citation. It retains the URL, observation time, excerpt fingerprint and origin identifiers. A mutable document may change after the observation. Git revision checks still apply to [project sources](project-sources.md). The worker rejects substantial copied passages and applies typed withdrawal rules to the resource. It creates no Raw copy, new index or job. The existing Indexer sees the cited synthesis on its next run.
 
-With local run receipts enabled, open **Architecture → Memory** or **Deployment**, then **Dreamer → Document checks**. The latest scheduled receipt shows configured transports, successful reads, searches with candidates and unavailable checks. Dry runs and backfills do not replace this observation. Use **Monitoring** for an individual run. No receipt or an older receipt gives no evidence of use. Counters include retries and exclude names, terms, document links, credentials and content. Confirm publication from the Wiki citations.
+With local run receipts enabled, open **Architecture → Memory** or **Deployment**, then **Dreamer → Document checks**. The latest scheduled receipt shows configured transports, strict or profile discovery settings, successful reads, searches with candidates and unavailable checks. The scope describes the configuration. It cannot prove a connection was made. Older receipts lack scope information. Dry runs and backfills do not replace this observation. Use **Monitoring** for an individual run. No receipt or an older receipt gives no evidence of use. Counters include retries and exclude names, terms, document links, credentials and content. Confirm publication from the Wiki citations.
