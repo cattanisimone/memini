@@ -24,6 +24,11 @@ FINDER = {"name": "notion-search", "annotations": {"readOnly": True}}
 WRITER = {"name": "update", "annotations": {"destructive": True}}
 SERVER = {"name": "claude.ai Notion", "source": "claudeai", "status": "connected",
           "tools": [READER, FINDER, WRITER]}
+PIN = {"id": "44444444-4444-4444-8444-444444444444", "url": "https://connector.example.test/mcp"}
+PINNED = dict(SERVER, source="dynamic", config={"type": "claudeai-proxy", **PIN})
+PAGE_ID = "ac" * 16
+APP_LINK = "https://app.notion.com/p/" + PAGE_ID
+SHORT_LINK = "https://www.notion.so/" + PAGE_ID
 SPEC = {"transport": "claude", "server": SERVER["name"], "kind": "documents",
         "hosts": ["manual.example.test", "www.notion.so", "app.notion.com"],
         "read": {"tool": "notion-fetch", "argument": "id"},
@@ -77,7 +82,14 @@ def job(tmp_path, monkeypatch):
         assert args[0] == "claude" and args[args.index("--tools") + 1] == ""
         assert args[args.index("--permission-mode") + 1] == "dontAsk"
         assert not {"GITHUB_TOKEN", "BRAIN_DREAM_SOURCES_FILE", "ANTHROPIC_API_KEY"} & kw["env"].keys()
-        assert not any(Path(kw["cwd"]).iterdir())
+        if "--strict-mcp-config" in args:
+            config_path = Path(args[args.index("--mcp-config") + 1])
+            assert config_path.parent == Path(kw["cwd"])
+            assert config_path.stat().st_mode & 0o777 == 0o600
+            assert json.loads(config_path.read_text()) == {"mcpServers": {SERVER["name"]: PINNED["config"]}}
+            assert all(value not in str(args) for value in PIN.values())
+        else:
+            assert not any(Path(kw["cwd"]).iterdir())
         starts.append(args)
         return popen([sys.executable, "-c", PEER, json.dumps(config)], **kw)
 
@@ -109,7 +121,7 @@ def test_native_read_and_private_run_summary(job):
     receipt = job.receipt()
     for secret in (URL, EXCERPT, "notion-fetch", "Aurora manual", "Notion", "private-token"):
         assert secret not in json.dumps(receipt)
-    counts = dict(configured=1, searches=0, reads=1, unavailable=0)
+    counts = dict(configured=1, pinned=0, searches=0, reads=1, unavailable=0)
     receipt["document_checks"]["claude"]["secret"] = "private-token"
     assert run_model(receipt)["documentChecks"] == {"invalid": 0, "claude": counts}
     receipt["document_checks"]["claude"]["reads"] = True
@@ -247,3 +259,108 @@ time.sleep(2)
                 native._Channel(proc).request("mcp_call", time.monotonic() + 0.4)
         finally:
             proc.kill()
+
+
+@pytest.mark.parametrize("link", [APP_LINK, SHORT_LINK])
+@pytest.mark.parametrize("strict", [False, True])
+def test_notion_pvs_only_on_the_response_preserves_citations(job, link, strict):
+    if strict:
+        configure(job.settings, handbook=dict(SPEC, connector=PIN))
+        job.config["servers"] = [PINNED]
+    job.config["result"] = {"structuredContent": {"url": APP_LINK + "?pvs=42", "text": EXCERPT}}
+    wiki = MemoryGit()
+    run_once(raw(link), wiki, model=synthesize)
+    args, = job.starts
+    assert ("--strict-mcp-config" in args) is strict
+    if strict:
+        assert not Path(args[args.index("--mcp-config") + 1]).exists()
+    assert job.calls()[0]["arguments"] == {"id": link}
+    meta, text = markdown(wiki.read(PAGE, wiki.head()))
+    doc, seed = sorted(meta["sources"], key=lambda s: s["id"])
+    assert doc["resource"] == link and doc["raw_key"] == seed["id"] and doc["observed_at"]
+    assert link in text and "?pvs" not in text and "?pvs" not in str(meta)
+    receipt = job.receipt()
+    assert all(value not in str(receipt) for value in PIN.values())
+    counts = run_model(receipt)["documentChecks"]["claude"]
+    assert counts == dict(configured=1, pinned=int(strict), reads=1, searches=0, unavailable=0)
+    receipt["document_checks"]["claude"]["pinned"] = 2
+    assert "documentChecks" not in run_model(receipt)
+
+
+def test_pvs_is_never_an_outbound_argument(job):
+    def no_candidates(payload):
+        assert "document_access" not in payload
+        return derivation(payload)
+
+    run_once(raw(APP_LINK + "?pvs=42"), MemoryGit(), model=no_candidates)
+    assert not job.starts
+    job.config["hits"] = [{"url": APP_LINK + "?pvs=42"}, {"url": APP_LINK + "?other=42"}]
+    job.config["result"] = {"structuredContent": {"url": APP_LINK + "?pvs=92", "text": EXCERPT}}
+
+    def model(payload):
+        access = payload["document_access"]
+        if len(access["results"]) < 2:
+            choice, = access["candidates"]
+            if choice["operation"] == "read":
+                assert choice["target"] == APP_LINK
+            return ask(choice["candidate"])
+        return synthesize(payload)
+
+    run_once(raw("Aurora manual"), MemoryGit(), model=model)
+    assert [r["arguments"] for r in job.calls()] == [{"query": "Aurora manual"}, {"id": APP_LINK}]
+
+
+@pytest.mark.parametrize("returned", [
+    APP_LINK + "?pvs=42&token=private", APP_LINK + "?pvs=42#block", APP_LINK + "?pvs=-1",
+    APP_LINK + "?pvs=42&pvs=1", APP_LINK + "?pvs=", APP_LINK + "?other=42", APP_LINK + "#block",
+    APP_LINK.replace(PAGE_ID, "b" * 32) + "?pvs=1", APP_LINK.replace("app.", "private.") + "?pvs=1",
+    APP_LINK.replace("app.notion.com", "manual.example.test") + "?pvs=42",
+    APP_LINK.replace("https:", "http:") + "?pvs=42",
+])
+def test_pvs_never_relaxes_other_url_checks(job, returned):
+    job.config["result"] = {"structuredContent": {"url": returned, "text": EXCERPT}}
+
+    def model(payload):
+        results = payload["document_access"]["results"]
+        if not results:
+            return ask("d1")
+        reply, = results
+        assert reply["status"] == "unavailable" and "source" not in reply
+        return derivation(payload)
+
+    run_once(raw(SHORT_LINK), MemoryGit(), model=model)
+    assert job.receipt()["document_checks"]["claude"]["unavailable"] == 1
+
+
+@pytest.mark.parametrize("connector", [
+    {}, None, {"url": PIN["url"]}, dict(PIN, type="stdio"), dict(PIN, command="whoami"),
+    dict(PIN, headers={"Authorization": "example"}), dict(PIN, id="${TOKEN}"),
+    dict(PIN, url="http://example.test/mcp"), dict(PIN, url="https://user@example.test/mcp"),
+    dict(PIN, url=PIN["url"] + "?key=private"), dict(PIN, url=PIN["url"] + "#part"),
+])
+def test_invalid_pin_never_falls_back_to_profile(job, connector):
+    configure(job.settings, handbook=dict(SPEC, connector=connector))
+    run_once(raw(), MemoryGit(), model=derivation)
+    assert not job.starts and job.receipt()["document_checks"] == {"invalid": 1}
+
+
+@pytest.mark.parametrize("servers", [
+    [SERVER], [dict(PINNED, source="user")], [dict(PINNED, name="claude_ai_Notion")],
+    [dict(PINNED, status="failed")], [dict(PINNED, config={})],
+    [dict(PINNED, config=dict(PINNED["config"], id="another"))],
+    [dict(PINNED, config=dict(PINNED["config"], url="https://other.example.test/mcp"))],
+    [dict(PINNED, config=dict(PINNED["config"], type="http"))],
+    [dict(PINNED, tools=[WRITER])], [PINNED, dict(SERVER, name="Other")],
+])
+def test_strict_session_rejects_mismatches_and_extra_servers_before_dispatch(job, servers):
+    configure(job.settings, handbook=dict(SPEC, connector=PIN))
+    job.config["servers"] = servers
+    run_once(raw(), MemoryGit(), model=lambda p: DONE if p["document_access"]["results"] else ask("d1"))
+    assert not job.calls() and len(job.starts) == 1 and "--strict-mcp-config" in job.starts[0]
+    assert job.receipt()["document_checks"]["claude"]["unavailable"] == 1
+
+
+def test_dynamic_source_without_pin_is_still_rejected(job):
+    job.config["servers"] = [PINNED]
+    run_once(raw(), MemoryGit(), model=lambda p: DONE if p["document_access"]["results"] else ask("d1"))
+    assert not job.calls()

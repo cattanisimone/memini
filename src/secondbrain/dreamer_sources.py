@@ -30,6 +30,15 @@ def _settings():
     return servers
 
 
+def _check_connector(connector):
+    """Only opaque cloud metadata from Claude Code's mcp_status belongs here."""
+    if (not isinstance(connector, dict) or set(connector) != {"id", "url"}
+            or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", connector["id"])
+            or not re.fullmatch(r"https://[a-zA-Z0-9.-]{1,253}(?:/[a-zA-Z0-9._~/-]{0,512})?", connector["url"])
+            or set(connector["url"].split("/")) & {".", ".."}):
+        raise ValueError("Invalid Claude connector metadata")
+
+
 def _source(name, spec):
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", name) or not isinstance(spec, dict):
         raise ValueError("Invalid source alias or rule")
@@ -45,10 +54,12 @@ def _source(name, spec):
         return {"transport": "http", "read": {"tool": "fetch", "argument": "id"},
                 "search": {"tool": "search", "argument": "query"}, **spec}
     if (spec["transport"] != "claude" or kind != "documents" or not claude_only()
-            or set(spec) - {"kind", "hosts", "terms", "quoted_titles", "transport", "server", "read", "search"}
+            or set(spec) - {"kind", "hosts", "terms", "quoted_titles", "transport", "server", "read", "search", "connector"}
             or not re.fullmatch(r"claude[._]ai[ _][a-zA-Z0-9][a-zA-Z0-9 ._-]{0,80}", spec["server"])
             or "__" in spec["server"] or not spec["read"]):
         raise ValueError("Invalid native source or provider")
+    if "connector" in spec:
+        _check_connector(spec["connector"])
     names = set()
     for op in ("read", "search"):
         rule = spec.get(op)
@@ -81,6 +92,8 @@ def load_sources():
         specs[name] = spec
         counts = stats.setdefault(spec["transport"], dict.fromkeys(COUNTERS, 0))
         counts["configured"] += 1
+        if spec["transport"] == "claude":
+            counts["pinned"] = counts.get("pinned", 0) + int("connector" in spec)
     return specs, stats
 
 
@@ -99,4 +112,8 @@ def public_counts(data):
                     or not row["configured"]):
                 return None
             result[key] = {k: row[k] for k in COUNTERS}
+            if key == "claude" and "pinned" in row:
+                if not count(row["pinned"]) or row["pinned"] > row["configured"]:
+                    return None
+                result[key]["pinned"] = row["pinned"]
     return result

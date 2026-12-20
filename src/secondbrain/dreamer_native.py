@@ -8,6 +8,7 @@ import tempfile
 import time
 import uuid
 from contextlib import contextmanager
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .dreamer_mcp import LIMIT, decode_result
@@ -61,15 +62,26 @@ class _Channel:
         raise ValueError("Claude Code control request unavailable")
 
 
+def _strict_args(workdir, server, connector):
+    # This is Claude Code's own cloud transport. Never accept a command, headers or a
+    # caller-selected MCP type. Keep private connector metadata out of process arguments.
+    path = Path(workdir) / "connector.json"
+    config = {"type": "claudeai-proxy", "id": connector["id"], "url": connector["url"]}
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as stream:
+        json.dump({"mcpServers": {server: config}}, stream)
+    return ["--strict-mcp-config", "--mcp-config", str(path)]
+
+
 @contextmanager
-def _control(tools):
+def _control(tools, server, connector):
     env = subscription_environment()
     with tempfile.TemporaryDirectory(prefix="dreamer-documents-") as workdir:
         try:
             require_claude_subscription(workdir, env, 15)
         except (RuntimeError, subprocess.TimeoutExpired) as exc:
             raise ValueError("No Claude subscription") from exc
-        args = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json",
+        selection = _strict_args(workdir, server, connector) if connector is not None else []
+        args = ["claude", "-p", *selection, "--input-format", "stream-json", "--output-format", "stream-json",
                 "--verbose", "--no-session-persistence", "--disable-slash-commands", "--tools", "",
                 "--setting-sources", "user", "--settings", '{"forceLoginMethod":"claudeai","fastMode":false}',
                 "--permission-mode", "dontAsk", "--allowedTools", *tools]
@@ -98,18 +110,30 @@ def _read_only(tools, name):
     return hints.get("readOnly") is True and hints.get("destructive", False) is False
 
 
-def _verify(channel, server, *required):
+def _verify(channel, server, connector, *required):
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
-        status = channel.request("mcp_status", deadline)
-        matches = [s for s in status["mcpServers"] if _slug(s["name"]) == _slug(server)]
+        servers = channel.request("mcp_status", deadline)["mcpServers"]
+        matches = [s for s in servers if _slug(s["name"]) == _slug(server)]
+        if connector is not None and len(servers) != len(matches):
+            break  # Unexpected server in a strict session. Do not send the argument.
         if not matches or (len(matches) == 1 and matches[0]["status"] == "pending"):
             time.sleep(0.25)
             continue
-        if (len(matches) != 1 or matches[0].get("source") != "claudeai"
-                or matches[0]["status"] != "connected"):
+        if len(matches) != 1 or matches[0]["status"] != "connected":
             break
-        if all(_read_only(matches[0]["tools"], tool) for tool in required):
+        entry = matches[0]
+        if connector is None:
+            if entry.get("source") != "claudeai":
+                break
+        else:
+            # --mcp-config entries report source=dynamic, including native cloud connectors.
+            config = entry.get("config") or {}
+            if (entry["name"] != server or entry.get("source") != "dynamic"
+                    or config.get("type") != "claudeai-proxy"
+                    or config.get("id") != connector["id"] or config.get("url") != connector["url"]):
+                break
+        if all(_read_only(entry["tools"], tool) for tool in required):
             return
         break
     raise ValueError("No unique, read-only Claude connector tool")
@@ -117,14 +141,24 @@ def _verify(channel, server, *required):
 
 def _page_id(url, hosts):
     """Notion may drop a title or change its own hostname when returning a page."""
-    if not isinstance(url, str):
+    if (not isinstance(url, str) or not url.startswith("https://") or not url.isprintable()
+            or "?" in url or "#" in url):
         return None
     parts = urlsplit(url)
-    if (parts.scheme != "https" or parts.netloc not in hosts or parts.query or parts.fragment
+    if (parts.netloc not in hosts
             or parts.netloc not in {"www.notion.so", "www.notion.com", "app.notion.com", "notion.so"}):
         return None
     match = re.fullmatch(r"/(?:[a-zA-Z0-9_-]+/)?(?:[a-zA-Z0-9_-]+-)?([0-9a-fA-F]{32})", parts.path)
     return match[1].lower() if match else None
+
+
+def _response_url(url, hosts):
+    """Only a Notion response may add its numeric page-view parameter."""
+    if isinstance(url, str):
+        page, _, query = url.partition("?")
+        if re.fullmatch(r"pvs=[0-9]+", query) and _page_id(page, hosts):
+            return page
+    return url
 
 
 class NativeSession:
@@ -133,6 +167,7 @@ class NativeSession:
     def __init__(self, spec, stack):
         self.server = spec["server"]
         self.hosts = spec["hosts"]
+        self.connector = spec.get("connector")
         self.stack = stack
         self.reads = {op: spec[op] for op in ("read", "search") if spec.get(op)}
         self.tools = {op: f'mcp__{_slug(self.server)}__{rule["tool"]}' for op, rule in self.reads.items()}
@@ -143,14 +178,21 @@ class NativeSession:
         if not claude_only() or (operation == "read" and expected_url != value):
             raise ValueError("Native sources require the Claude route")
         if self.channel is None:
-            self.channel = self.stack.enter_context(_control(self.tools.values()))
+            self.channel = self.stack.enter_context(_control(self.tools.values(), self.server, self.connector))
         # Do not send search terms to a connector that cannot also read its hits.
-        _verify(self.channel, self.server, self.reads["read"]["tool"], rule["tool"])
+        _verify(self.channel, self.server, self.connector, self.reads["read"]["tool"], rule["tool"])
         result = self.channel.request("mcp_call", time.monotonic() + 20, tool=self.tools[operation],
                                       arguments={rule["argument"]: value}, check_permissions=True)
         data = decode_result(result, rule, None)
-        if expected_url and isinstance(data, dict) and data.get("url", expected_url) != expected_url:
+        if operation == "search":
+            hits = data.get("results") if isinstance(data, dict) else data
+            if isinstance(hits, list):
+                for hit in hits:
+                    if isinstance(hit, dict) and "url" in hit:
+                        hit["url"] = _response_url(hit["url"], self.hosts)
+        elif expected_url and isinstance(data, dict) and data.get("url", expected_url) != expected_url:
             page = _page_id(expected_url, self.hosts)
-            if not page or page != _page_id(data["url"], self.hosts):
+            returned = _response_url(data["url"], self.hosts)
+            if not page or page != _page_id(returned, self.hosts):
                 raise ValueError("Conflicting document URL")
         return data

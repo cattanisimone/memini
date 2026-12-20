@@ -17,7 +17,7 @@ The [standard launcher](../src/secondbrain/dreamer_model.py) has two routes. Con
 | `codex` | `gpt-6.2-sol` | Default. Only recognized subscription exhaustion triggers a Claude Code attempt with `sonnet`. |
 | `claude` | `opus`, `sonnet` or `haiku` | Explicit Claude-only route without cross-provider fallback. |
 
-Set both `BRAIN_DREAM_PROVIDER` and `BRAIN_DREAM_MODEL` together. An incompatible pair stops inference before evidence is sent. For [native document checks](dreamer-sources.md#use-a-native-claude-code-connector), select the Claude-only route. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer. Keep source settings out of Indexer. Checks share three lookup rounds with Git and can consume quota during previews.
+Set both `BRAIN_DREAM_PROVIDER` and `BRAIN_DREAM_MODEL` together. An incompatible pair stops inference before evidence is sent. For [native document checks](dreamer-sources.md#use-a-native-claude-code-connector), select the Claude-only route and [pin the connector](dreamer-sources.md#pin-one-connector) when other services must stay disconnected. Existing name-only entries allow the CLI to start other servers. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer. Keep source settings out of Indexer. Checks share three lookup rounds with Git and can consume quota during previews.
 
 ### Sign in for the standard launcher
 

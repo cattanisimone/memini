@@ -2448,6 +2448,12 @@ function documentDescription(){
   return 'The worker sends a selected Raw reference or approved term to '+client+
     '. Search results suggest pages. Only a read can supply a dated citation alongside Raw. An unavailable page leaves its status unknown.';
 }
+function connectorScope(row){
+  if(!Number.isInteger(row.pinned))return 'Connector scope unreported';
+  if(row.pinned===row.configured)return 'Strict configuration · one connector per session';
+  const shared=row.configured-row.pinned;
+  return (row.pinned?row.pinned+' strict · ':'')+shared+' using profile discovery · other servers may start';
+}
 function documentActivity(run,link=false){
   const stats=run?.documentChecks;
   if(!stats)return '';
@@ -2460,7 +2466,8 @@ function documentActivity(run,link=false){
     const details=[count(configured,'source')+' configured',searches?searches+(searches===1?' search':' searches')+' with candidates':'',
       unavailable?unavailable+' unavailable':''].filter(Boolean).join(' · ');
     return `<div class="document-row"><strong>${label}</strong><span class="document-result">${esc(state)}</span></div>
-      <small>${esc(details)}</small>`;
+      <small>${esc(details)}</small>
+      ${key==='claude'?'<small>'+esc(connectorScope(row))+'</small>':''}`;
   }).join('');
   const time=link?`<a href="#runs/${encodeURIComponent(run.id)}">Last run · ${esc(archDate(run.finishedAt||run.time))}</a>`:'';
   return `<section class="document-activity" aria-label="Document activity">
@@ -2491,7 +2498,7 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
-  docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],
+  docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. A pinned connector limits each Claude session to one configured server. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
   pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
   draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it.'],
