@@ -293,6 +293,26 @@ class IndexDatabaseTest(unittest.TestCase):
             self.assertEqual((link["path"], link["reason"], link["relation"]),
                              (f"wiki/{target}.md", reason, "instance_of"))
 
+    def test_synthesis_enters_search_and_expires_without_removing_history(self):
+        from test_dreamer_reflection import records, attempt, review
+        pages = records()
+        state = {}
+        self.assertEqual(attempt(pages, state), {"outcome": "published"})
+        path, = [p for p in pages if p.startswith(review.PREFIX)]
+        git = Wiki({p: render(*row).decode() for p, row in pages.items()})
+        reconcile(self.db, git, self.encoder)
+        hits = self.search("When does the restore pass?", context="personal", limit=3)
+        self.assertIn(path, [row[1] for row in hits])
+        self.assertFalse(self.search("restore", context="work"))
+        self.assertIn("mirror-0", [row[0] for row in self.search("July")])
+        meta, body = pages["wiki/notes/mirror-1.md"]
+        pages["wiki/notes/mirror-1.md"] = meta, body + "\nThe requirements changed."
+        self.assertEqual(attempt(pages, state, enabled=False), {"withdrawn": 1})
+        git.data = {p: render(*row).decode() for p, row in pages.items()}
+        reconcile(self.db, git, self.encoder)
+        self.assertFalse(self.search("restore"))
+        self.assertIn("mirror-0", [row[0] for row in self.search("July")])
+
     def test_complete_passage_refs_and_local_metadata_upgrade(self):
         import tempfile
         from secondbrain.gitstore import git_blob_id

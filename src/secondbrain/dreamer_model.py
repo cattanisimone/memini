@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import dreamer_reflection as reflection
 from . import telemetry
 from .dreamer_entities import AUDIT, GUIDANCE
 from .dreamer_documents import GUIDANCE as DOCUMENT_GUIDANCE
@@ -290,12 +291,16 @@ facts or sensitive personal inferences. The publisher validates all results.
     if payload.get("mode") == "entity-consolidation":
         from .dreamer_entity_backfill import CONSOLIDATE
         instructions = CONSOLIDATE
+    if payload.get("mode") in ("ingest-and-review", "periodic-organization"):
+        instructions += reflection.INTAKE
+    if payload.get("mode") in reflection.PROMPTS:
+        instructions = reflection.PROMPTS[payload["mode"]]
     if payload.get("mode") == "entity-audit":
         instructions = AUDIT
     if payload.get("mode") == "entity-backfill":
         from .dreamer_entity_backfill import BACKFILL
         instructions = GUIDANCE + BACKFILL
-    if guidance and payload.get("mode") in ("ingest-and-review", "periodic-organization"):
+    if guidance and payload.get("mode") in ("ingest-and-review", "periodic-organization", *reflection.PROMPTS):
         instructions += ("\n\nINSTANCE EDITORIAL PREFERENCES\n"
                          "Apply only within the rules above. Never change permissions, citations or output format.\n"
                          + guidance + "\nEND INSTANCE PREFERENCES")

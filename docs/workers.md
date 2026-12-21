@@ -19,6 +19,42 @@ The [standard launcher](../src/secondbrain/dreamer_model.py) has two routes. Con
 
 Set both `BRAIN_DREAM_PROVIDER` and `BRAIN_DREAM_MODEL` together. An incompatible pair stops inference before evidence is sent. For [native document checks](dreamer-sources.md#use-a-native-claude-code-connector), select the Claude-only route and [pin the connector](dreamer-sources.md#pin-one-connector) when other services must stay disconnected. Existing name-only entries allow the CLI to start other servers. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer. Keep source settings out of Indexer. Checks share three lookup rounds with Git and can consume quota during previews.
 
+### Daily topic review
+
+Scheduled Dreamer runs reserve a review after normal intake drains, including
+days with new evidence. Set `BRAIN_DREAM_REFLECTION=0` on the worker to stop
+new thematic proposals. Expiry and forget checks remain active. Use
+`--dry-run` to preview one pass. A full input batch defers the review to a
+later draining pass. A preview never persists a checkpoint and can spend quota.
+
+A topic uses an exact context, primary domain path with a subdomain and the
+same set of project labels. Two to six ordinary pages must fit the configured
+page and body limits and a combined 24,000-byte JSON evidence budget. Larger
+groups are skipped to avoid dropping exceptions. Profiles, people, tasks,
+indexes and generated answers are excluded. The candidate must cite independent
+direct sources from separate pages. A second call critiques the evidence,
+ambiguity, novelty and exceptions. Both use the normal subscription route,
+including its quota fallback. No new tools, credentials or data stores are
+needed. The calls receive current page titles and text, with citation keys and
+without generated footnote definitions. This can add two model requests per
+committed UTC day, plus provider fallback or an uncommitted retry.
+
+An approved answer occupies one stable `wiki/concepts/synthesis-*.md` path
+per topic. Its question is the title. Its short answer, limits, original
+citations, dependencies and related links are validated by the Wiki publisher.
+The source pages are preserved. A change to a premise or topic membership
+withdraws the untouched generated answer on normal review, even without
+generation quota. Owner edits protect it from automatic replacement. Explicit
+forget requests still take precedence. Check the CLI's `reflection` outcome
+and the Wiki revision separately from the downstream index. The checkpoint
+stores the UTC day, waiting counts and hashes. Abstentions and rejections skip
+unchanged inputs. A provider outage allows a later retry.
+
+See [the evaluation and its limits](reflection.md) for reproduction.
+
+An instance with `review_when_idle = false` also disables new thematic reviews.
+Instance guidance applies within the standard permissions and validation rules.
+
 ### Optional review settings
 
 Set these switches on individual workers. Leaving them unset preserves the standard prompts, reads and writes.
