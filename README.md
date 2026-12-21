@@ -10,10 +10,10 @@ Memini gives your AI assistants a shared, private Markdown wiki. Save a note in 
 
 ## Get started
 
-Try a fictional note in memory with [uv](https://docs.astral.sh/uv/) and Git. The first run downloads the code and dependencies. The demo itself runs offline.
+The `memini` command comes from [memini-workbench on PyPI](https://pypi.org/project/memini-workbench/). Try it with [uv](https://docs.astral.sh/uv/) and Git. The first run downloads the package and dependencies. The demo uses a fictional note and runs offline.
 
 ```sh
-uvx --from git+https://github.com/cattanisimone/memini.git memini demo
+uvx --python 3.12 --from memini-workbench memini demo
 ```
 
 **Want to keep your notes?** Choose where they live. Both options run Dreamer on your computer.
@@ -26,8 +26,6 @@ uvx --from git+https://github.com/cattanisimone/memini.git memini demo
 | While your computer sleeps | Unavailable | Capture and the last indexed results can stay online |
 | Setup | [Start on one computer](docs/standalone.md) | [Prepare cloud services](docs/setup.md) |
 
-The Python distribution is `memini-workbench` and the command is `memini`. The examples below use a Git tag. Once 0.5.0 is published on PyPI, the equivalent install commands are `uv tool install --python 3.12 'memini-workbench[local]==0.5.0'` for local use and `uv tool install --python 3.12 'memini-workbench[embeddings]==0.5.0'` for the hybrid worker. Choose one installation for your machine.
-
 ### Install locally
 
 Start in a personal account on macOS or Linux with Git, [uv](https://docs.astral.sh/uv/) and Node.js 22+. Already using Memini? Check [upgrades and rollback](docs/releases.md#upgrade-or-roll-back-with-uv) first.
@@ -35,8 +33,7 @@ Start in a personal account on macOS or Linux with Git, [uv](https://docs.astral
 Choose **local** in the guide and accept the defaults to save a fictional Aurora note. Memini retrieves the page and verifies its citation before creating your instance. No hosted account, API key, Docker or model download is required.
 
 ```sh
-memini_version=v0.5.0
-uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
+uv tool install --python 3.12 'memini-workbench[local]'
 memini init
 memini doctor --local --query Aurora
 memini local ui
@@ -58,10 +55,10 @@ uv, Node.js 22+, existing installations and port 8787. Preserve existing
 profiles and stores. Choose a new private directory outside Git and sync
 folders. Record the revision installed and use that revision's instructions.
 
-Install the tagged local version using uv. Run memini init --local
-with the chosen root and port. Keep Git data on this device. Check
-memini doctor --local --query Aurora with that root. Use only fictional
-notes. Verify idempotent capture, offline Dreamer, local search,
+Install memini-workbench[local] from PyPI with uv and Python 3.12.
+Run memini init --local with the chosen root and port. Keep Git data
+on this device. Run memini doctor --local --query Aurora with that root.
+Use only fictional notes. Verify idempotent capture, offline Dreamer, local search,
 fetch and the source citation in the loopback UI. Check MCP over stdio
 in read-only mode. Give me the exact client configuration for this root.
 Do not enable write access, models, Docker, imports or scheduled jobs
@@ -75,8 +72,7 @@ without asking me. Report the paths, test results and backup procedure.
 Install the worker with its embedding dependencies, then generate a private configuration, SQL schema and Supabase project on this computer.
 
 ```sh
-memini_version=v0.5.0
-uv tool install --python 3.12 "memini-workbench[embeddings] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
+uv tool install --python 3.12 'memini-workbench[embeddings]'
 memini setup --hybrid
 memini doctor --hybrid
 ```
@@ -90,8 +86,9 @@ memini doctor --hybrid
 Help me install https://github.com/cattanisimone/memini with local workers
 and a hosted gateway. Read README.md, docs/setup.md, docs/workers.md,
 docs/supabase.md and docs/deployment.md at the revision you install.
-Check for existing stores and services. Use memini setup --hybrid in a
-new private directory. Use memini doctor --hybrid with that root to
+Check for existing stores and services. Install memini-workbench[embeddings]
+from PyPI with uv and Python 3.12. Run memini setup --hybrid in a new
+private directory. Use memini doctor --hybrid with that root to
 check staging. Keep secrets out of chat, Git and logs.
 
 Show me costs, permissions and data flows before creating GitHub or
