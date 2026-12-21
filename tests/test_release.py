@@ -29,6 +29,19 @@ def test_single_distribution_with_bundled_readers():
     assert caps["guided_init"] == caps["local_doctor"] == caps["file_collectors"] == 1
 
 
+def test_local_map_dependency_matches_the_runtime_on_each_python():
+    from packaging.requirements import Requirement
+
+    extras = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["optional-dependencies"]
+    runtime = (ROOT / "requirements-control-ui.txt").read_text().splitlines()
+    for version in ("3.11", "3.12", "3.13", "3.14", "3.15"):
+        for sources in (runtime, extras["local"], extras["test"]):
+            pins = [Requirement(s) for s in sources if s.startswith("shapely")]
+            chosen, = [str(dep.specifier) for dep in pins
+                       if not dep.marker or dep.marker.evaluate({"python_version": version})]
+            assert chosen == ("==2.2.0" if version == "3.15" else "==2.1.2")
+
+
 def test_release_is_pinned_repeatable_and_installable(tmp_path):
     pytest.importorskip("build")
     if not (ROOT / ".git").exists():

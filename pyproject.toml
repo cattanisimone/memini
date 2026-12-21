@@ -30,11 +30,18 @@ memini = "secondbrain.cli:main"
 memini-extract = "secondbrain.extractors.runner:main"
 
 [project.optional-dependencies]
-local = ["shapely==2.1.2"]
+local = [
+  "shapely==2.1.2; python_version < '3.15'",
+  "shapely==2.2.0; python_version >= '3.15'",
+]
 extractors = []  # Compatibility extra. Normalized readers use the base dependencies.
 telemetry = ["opentelemetry-sdk>=1.46,<2", "opentelemetry-exporter-otlp-proto-http>=1.46,<2"]
 embeddings = ["sentence-transformers>=3.4,<6", "scipy==1.16.3"]
-test = ["shapely==2.1.2", "pytest>=8,<10", "scipy==1.16.3"]
+test = [
+  "shapely==2.1.2; python_version < '3.15'",
+  "shapely==2.2.0; python_version >= '3.15'",
+  "pytest>=8,<10", "scipy==1.16.3",
+]
 
 [tool.setuptools]
 include-package-data = false

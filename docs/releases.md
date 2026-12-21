@@ -2,7 +2,7 @@
 
 ## Upgrade or roll back with uv
 
-Version `v0.5.0` includes four [file readers](collectors.md) in one Python distribution. Existing choices and import receipts stay in the instance. New instances start with all readers disabled. The `memini_collector_mail` Python import remains available to account adapters.
+Version `v0.5.0` includes four [file readers](collectors.md) in one Python distribution. Existing choices and import receipts stay in the instance. New instances start with all readers disabled. The `memini_collector_mail` Python import remains available to account adapters. The local map uses Shapely 2.2.0 on Python 3.15 and keeps 2.1.2 on earlier Python versions. Use Python 3.12 for the embedding and development extras.
 
 Version `v0.4.0` adds [instance extensions](instance-extensions.md) for writers, process descriptions, project exclusions, agent preferences and worker selection. Keep affected jobs stopped if rolling back to a version that lacks their settings.
 
