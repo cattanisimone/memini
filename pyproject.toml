@@ -33,7 +33,7 @@ package-dir = {"" = "src", "secondbrain.mcp" = "mcp", "secondbrain.config" = "co
 
 [tool.setuptools.package-data]
 "secondbrain.config" = ["jobs.example.json", "capabilities.json"]
-"secondbrain.mcp" = ["handler.mjs", "ideas.mjs", "projects.mjs", "retrieval.mjs", "service.mjs", "util.mjs"]
+"secondbrain.mcp" = ["standalone.mjs", "handler.mjs", "ideas.mjs", "projects.mjs", "retrieval.mjs", "service.mjs", "util.mjs"]
 secondbrain = ["sql/*.sql", "ui/index.html", "ui/*.js", "ui/*.png"]
 
 [tool.pytest.ini_options]

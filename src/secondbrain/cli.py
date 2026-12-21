@@ -37,6 +37,22 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--hybrid", action="store_true", help="stage worker and database files for hosted services")
     setup.add_argument("--root", type=Path, help="dedicated instance directory outside Git")
     setup.add_argument("--port", type=int, help="fixed local citation and UI port (default 8787)")
+    local = command(commands, "local", "operate a standalone instance without a hosted gateway")
+    local.add_argument("--root", type=Path, help="directory created by setup --local")
+    actions = local.add_subparsers(dest="action", required=True)
+    command(actions, "status", "verify private stores and show revisions")
+    note = command(actions, "remember", "save a local note")
+    note.add_argument("text", nargs="?")
+    note.add_argument("--key", help="retry with the same key and text")
+    dream = command(actions, "dream", "publish cited notes offline or choose a model explicitly")
+    dream.add_argument("--provider", choices=("offline", "claude", "codex"), default="offline")
+    dream.add_argument("--model", help="Claude model name or the supported Codex model")
+    search = command(actions, "search", "search local Wiki passages")
+    search.add_argument("query")
+    search.add_argument("--limit", type=int, default=5)
+    command(actions, "fetch", "read a cited Wiki page").add_argument("id")
+    server = command(actions, "mcp", "serve the local tools over stdio")
+    server.add_argument("--allow-capture", action="store_true", help="allow writing new Raw notes")
     init = command(commands, "init", "configure a client for an existing MCP gateway")
     init.add_argument("--url", help="HTTPS gateway URL or HTTP loopback")
     init.add_argument("--token-file", type=Path, help="read the OAuth token from a private file")
@@ -351,6 +367,9 @@ def main(argv=None):
                                args.state.expanduser().resolve(), dry_run=getattr(args, "dry_run", False))
             finally:
                 os.umask(previous)
+        if args.command == "local":
+            from .local import run
+            return run(args)
         if args.command == "setup":
             from .installation import setup, describe
             result = setup(args)

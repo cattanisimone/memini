@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "src/secondbrain/sql/schema.sql"
 RUNTIME = (
     "LICENSE", "deno.lock", "requirements-control-ui.txt", "config/jobs.example.json", "config/capabilities.json", SCHEMA,
-    "mcp/mod.ts", "mcp/github.mjs", "mcp/handler.mjs", "mcp/ideas.mjs", "mcp/projects.mjs",
+    "mcp/standalone.mjs", "mcp/mod.ts", "mcp/github.mjs", "mcp/handler.mjs", "mcp/ideas.mjs", "mcp/projects.mjs",
     "mcp/retrieval.mjs", "mcp/service.mjs", "mcp/util.mjs",
     "deploy/local/README.md", "deploy/local/manage.py", "deploy/local/check.py",
     "deploy/local/compose.yaml", "deploy/local/database.sql", "deploy/local/serve.ts",

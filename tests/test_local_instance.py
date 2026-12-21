@@ -60,6 +60,84 @@ def test_refuse_unrelated_directories_and_store_links(tmp_path):
     cli("setup", "--local", "--root", home, expected=1)
 
 
+def local(root, *args, **kw):
+    return json.loads(cli("local", "--json", "--root", root, *args, **kw))
+
+
+def test_isolated_round_trip(tmp_path):
+    root = tmp_path / "aurora"
+    setup(root, "local", "--port", "18787")
+    env = {**os.environ, "BRAIN_SOURCE_URL_BASE": "https://example.invalid",
+           "BRAIN_DREAM_PROVIDER": "bad", "BRAIN_DATABASE_URL": "bad", "BRAIN_STATE_DIR": str(tmp_path / "other")}
+    text = "Il faro di Aurora apre all'alba."
+    first = local(root, "remember", text, "--key", "aurora", env=env)
+    assert first["created"]
+    assert local(root, "remember", text, "--key", "aurora") == {**first, "created": False}
+    cli("local", "--root", root, "remember", "changed", "--key", "aurora", expected=1)
+    assert local(root, "search", "Aurora")["results"] == []
+    dream = local(root, "dream", env=env)
+    assert dream["episodes_examined"] == 1
+    assert not (tmp_path / "other").exists()
+    hit, = local(root, "search", "faro Aurora")["results"]
+    assert hit["url"].startswith("http://127.0.0.1:18787/git/local/wiki/blob/")
+    page = local(root, "fetch", hit["id"])
+    assert "faro" in page["text"] and ("/git/local/raw/blob/" + first["sha"]) in page["text"]
+    assert local(root, "dream")["episodes_examined"] == 0
+    assert local(root, "status")["wiki_sha"] == dream["wiki_sha"]
+    assert "Aurora" not in cli("local", "--root", root, "status")
+    cli("local", "--root", root, "dream", "--provider", "other", expected=2)
+
+
+def request(i, method, params):
+    return {"jsonrpc": "2.0", "id": i, "method": method, "params": params}
+
+
+def stdio(root, messages, *args):
+    lines = "\n".join(json.dumps(m) for m in messages) + "\n"
+    return [json.loads(line) for line in cli("local", "--root", root, "mcp", *args,
+                                             stdin=lines).splitlines()]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node required for stdio")
+def test_stdio_only_grants_capture_on_request(tmp_path):
+    root = tmp_path / "notes"
+    setup(root)
+    init = request(1, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                    "clientInfo": {"name": "demo", "version": "1"}})
+    listing = request(2, "tools/list", {})
+    save = request(3, "tools/call", {"name": "capture", "arguments": {
+        "kind": "note", "key": "bravo", "payload": {"text": "Blue buoy"}}})
+    before = local(root, "status")
+    hello, tools, denied = stdio(root, [init, listing, save])
+    assert hello["result"]["protocolVersion"] == "2025-11-25"
+    assert {t["name"] for t in tools["result"]["tools"]} == {"search", "fetch", "explain", "changes"}
+    assert "error" in denied or denied["result"]["isError"]
+    assert local(root, "status") == before
+    _, tools, saved = stdio(root, [init, listing, save], "--allow-capture")
+    assert "capture" in {t["name"] for t in tools["result"]["tools"]}
+    assert json.loads(saved["result"]["content"][0]["text"])["created"]
+    assert not local(root, "remember", "Blue buoy", "--key", "bravo")["created"]
+    local(root, "dream")
+    lookup = request(4, "tools/call", {"name": "search", "arguments": {"query": "buoy"}})
+    _, response = stdio(root, [init, lookup])
+    hit, = json.loads(response["result"]["content"][0]["text"])["results"]
+    assert "Blue buoy" in hit["excerpt"]
+
+
+def test_local_search_respects_forget(tmp_path):
+    from secondbrain.local_store import LocalStore
+    root = tmp_path / "archive"
+    setup(root)
+    local(root, "remember", "Northwind field notes")
+    local(root, "dream")
+    page, = local(root, "search", "Northwind")["results"]
+    wiki = LocalStore(root, "wiki", write=True)
+    mask = {"version": 1, "entries": [{"id": "redaction", "paths": [page["path"]], "page_ids": [], "evidence_ids": []}]}
+    wiki.commit(wiki.head(), {".brain/forget.json": json.dumps(mask).encode()}, "Withdraw")
+    assert local(root, "search", "Northwind")["results"] == []
+    cli("local", "--root", root, "fetch", page["id"], expected=1)
+
+
 def test_hybrid_stages_only_templates_and_preserves_settings(tmp_path):
     home = tmp_path / "hosted"
     data = setup(home, "hybrid")

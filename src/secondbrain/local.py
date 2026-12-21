@@ -1,0 +1,131 @@
+"""Commands for one local instance, independent of hosted profiles."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sys
+import uuid
+from datetime import datetime, timezone
+from functools import partial
+
+from .gitstore import Conflict
+from .installation import load, location
+from .local_store import LocalStore
+
+ISSUER = "urn:memini:local"
+WRITER = hashlib.sha256((ISSUER + "\nowner").encode()).hexdigest()
+
+
+def capture(store, key, payload):
+    """Retry a Raw write under the same identity, including through stdio."""
+    if not isinstance(key, str) or not key.strip() or len(key) > 256:
+        raise RuntimeError("Provide a nonempty key of at most 256 characters.")
+    if not isinstance(payload, dict) or set(payload) != {"text"} or not isinstance(payload["text"], str):
+        raise RuntimeError("Use a note payload with a text field.")
+    if not payload["text"].strip() or len(json.dumps(payload, ensure_ascii=False)) > 12000:
+        raise RuntimeError("Provide a nonempty note of at most 12000 serialized characters.")
+    digest = hashlib.sha256(key.encode()).hexdigest()
+    evidence = f"mcp/{WRITER}/{digest}"
+    path = evidence + "/capture.json"
+    record = {"version": 1, "evidence_id": evidence, "writer": WRITER, "kind": "note",
+              "key_hash": digest, "payload": payload}
+    receipt = {"evidence_id": evidence, "path": path}
+    for _ in range(5):
+        head = store.head()
+        if path in store.files(head):
+            saved = json.loads(store.read(path, head))
+            if any(saved.get(field) != value for field, value in record.items()):
+                raise RuntimeError("This capture key belongs to a different note.")
+            sha = store.git("log", "-1", "--format=%H", head, "--", path).decode().strip()
+            return {**receipt, "sha": sha, "created": False}
+        body = {**record, "created_at": datetime.now(timezone.utc).isoformat()}
+        try:
+            sha = store.commit(head, {path: json.dumps(body).encode()}, "Capture " + digest[:12])
+            return {**receipt, "sha": sha, "created": True}
+        except Conflict:
+            continue
+    raise RuntimeError("Concurrent writes. Retry with the same key.")
+
+
+def offline_notes(prompt):
+    """One cited page per plain note. No inference, instructions or external tools."""
+    actions = []
+    for row in prompt["episodes"]:
+        source = row["source"]
+        if not source["path"].startswith("mcp/"):
+            raise RuntimeError("The offline writer only processes plain local notes.")
+        payload = json.loads(row["text"])
+        text = payload["text"].strip()
+        label = hashlib.sha256(source["evidence_id"].encode()).hexdigest()[:20]
+        # Render the note as literal text. Prevent Markdown directives and synthetic citations.
+        content = re.sub(r"([\\\x60*_\[\]<>#!|~])", r"\\\1", text)
+        body = "\n".join("> " + line for line in content.splitlines())
+        key = source["id"]
+        actions.append({"op": "write", "path": f"wiki/notes/{label}.md", "id": "note-" + label,
+                        "type": "observation", "title": "Note " + label[:8], "context": "notes",
+                        "source_keys": [key], "body": f"## Note\n\n{body}\n\nSource [^{key}]"})
+    return {"actions": actions}
+
+
+def publish(root, args):
+    from . import dreamer, dreamer_model, dreamer_profile
+    profile = dreamer_profile.load(root / "instance.toml")
+    model = offline_notes
+    if args.provider == "offline":
+        if args.model:
+            raise RuntimeError("Choose a provider before selecting a model.")
+    else:
+        supported = ("opus", "sonnet", "haiku") if args.provider == "claude" else (dreamer_model.SOL_MODEL,)
+        name = args.model or supported[0]
+        if name not in supported:
+            raise RuntimeError("Unsupported provider and model combination.")
+        os.environ.update(BRAIN_DREAM_PROVIDER=args.provider, BRAIN_DREAM_MODEL=name)
+        model = partial(dreamer_model.call_subscription, provider=args.provider, model=name,
+                        guidance=profile.guidance)
+    with dreamer.local_lock() as notes:
+        return dreamer.run_pending(LocalStore(root, "raw"), LocalStore(root, "wiki", write=True),
+                                   model=model, chunk_chars=16000, batch_size=2, body_limit=24000,
+                                   review_when_idle=args.provider != "offline" and profile.review_when_idle,
+                                   page_limit=profile.page_limit, review_path=notes)
+
+
+def execute(root, cfg, args):
+    if args.action == "status":
+        return {"root": str(root), "mode": "local", "port": cfg["port"],
+                "wiki_sha": LocalStore(root, "wiki").head(), "raw_sha": LocalStore(root, "raw").head()}
+    if args.action == "remember":
+        note = args.text if args.text is not None else sys.stdin.read(12001)
+        key = args.key if args.key is not None else uuid.uuid4().hex
+        return {**capture(LocalStore(root, "raw", write=True), key, {"text": note}), "key": key}
+    if args.action == "dream":
+        return publish(root, args)
+    from .local_gateway import serve
+    return serve(root, args)
+
+
+def run(args):
+    if hasattr(args, "profile"):
+        raise RuntimeError("Use --root for local instances. Profiles are for hosted gateways.")
+    root = location(args.root, "local")
+    cfg = load(root, "local")
+    # Local workers have their own process. Ignore unrelated hosted configuration.
+    for key in list(os.environ):
+        if key.startswith(("BRAIN_", "OTEL_")):
+            del os.environ[key]
+    os.environ.update(BRAIN_SOURCE_URL_BASE=f"http://127.0.0.1:{cfg['port']}/git",
+                      BRAIN_STATE_DIR=str(root / "state"), BRAIN_OTEL_ENABLED="0")
+    previous = os.umask(0o077)
+    try:
+        result = execute(root, cfg, args)
+    finally:
+        os.umask(previous)
+    if result is not None:
+        if not args.json and args.action in ("search", "fetch"):
+            from .cli import render
+            args.command = args.action
+            print(re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", render(args, result)))
+        else:
+            print(json.dumps(result, indent=None if args.json else 2, allow_nan=False))
+    return 0
