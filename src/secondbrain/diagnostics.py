@@ -87,6 +87,14 @@ def diagnose(args):
         check("files", lambda: staged(root), "Check jobs.json, schema.sql and the staged Supabase project.")
         return result
     check("stores", lambda: stores(root), "Check both private Git stores. Use a verified backup for recovery.")
+    from . import backup
+    if (root / backup.SETTINGS).exists():
+        hours = check("backup", lambda: backup.age_hours(root),
+                      "Check the backup key, disk and archive. Run backup create.", optional=True)
+        if hours is not None:
+            checks["backup"]["age_hours"] = round(hours, 2)
+            if hours >= 36:
+                checks["backup"].update(state="warn", advice="Backup is stale. Run backup create.")
     from .collectors import catalog
     check("collectors", lambda: all(item["installed"] or not item["enabled"] for item in catalog(root)),
           "Check private collector flags and any enabled Mail package.")
@@ -128,7 +136,8 @@ def diagnose(args):
 def report(result):
     lines = [f"Memini {result['version']} · {result['mode']}"]
     for name, item in result["checks"].items():
-        lines.append(f"{item['state'].upper():4}  {name}  {item.get('advice', '')}".rstrip())
+        detail = f"{item['age_hours']} hours ago " if "age_hours" in item else ""
+        lines.append(f"{item['state'].upper():4}  {name}  {detail}{item.get('advice', '')}".rstrip())
     search = result["search"]
     if result["mode"] == "hybrid":
         lines.append("Staging only. Deployment and authentication untested.")

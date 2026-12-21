@@ -9,5 +9,6 @@
   "standalone_setup": 1,
   "guided_init": 1,
   "local_doctor": 1,
-  "file_collectors": 1
+  "file_collectors": 1,
+  "encrypted_backup": 1
 }

@@ -21,6 +21,10 @@ instance.toml
 /agents/
 
 *.key
+*.age
+backup-history.json
+backup.json
+policy.toml
 *.p12
 *.pfx
 *.sqlite*

@@ -11,7 +11,7 @@ The [guided installation](../README.md#install-locally) uses `memini init`. For 
 If you have already installed the CLI, skip the first command. If you have already initialized this instance, start with `memini local status`.
 
 ```sh
-memini_version=v0.1.1
+memini_version=v0.2.0
 uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini setup --local
 memini local status
@@ -123,6 +123,8 @@ Run `memini local index` after Dreamer changes the Wiki. Check the returned Wiki
 
 ## Backup and recovery
 
-Backups are manual. Choose a protected destination, such as an encrypted external drive or a folder of encrypted archives synchronized by your storage provider. Keep the live repositories outside synchronized folders. Stop clients and writers, stop the optional index and back up the entire private instance directory to protected storage. Keep the installed version and model preferences with the backup. Git retains prior versions, including withdrawn material. Restrict access to all copies. A database volume is a separate copy of derived data.
+Use [encrypted snapshots and verified restore](backups.md) to protect Git history, or make a manual copy. Scheduled encrypted backups require explicit setup.
+
+For a manual copy choose a protected destination, such as an encrypted external drive or a folder of encrypted archives synchronized by your storage provider. Keep the live repositories outside synchronized folders. Stop clients and writers, stop the optional index and back up the entire private instance directory to protected storage. Keep the installed version and model preferences with the backup. Git retains prior versions, including withdrawn material. Restrict access to all copies. A database volume is a separate copy of derived data.
 
 To verify a restore, use an isolated machine or account with the same port, no running writers and no access to the original Docker daemon. Restore the directory with owner-only permissions. Check both bare stores with `git fsck`, then run `memini local status`. Rebuild a configured index with `memini local index`. Verify one search, fetch and citation before reconnecting clients. Avoid running two copies with the same Compose project on the same host.

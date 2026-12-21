@@ -33,7 +33,7 @@ Start in a personal account on macOS or Linux with Git, [uv](https://docs.astral
 Choose **local** in the guide and accept the defaults to save a fictional Aurora note. Memini retrieves the page and verifies its citation before creating your instance. No hosted account, API key, Docker or model download is required.
 
 ```sh
-memini_version=v0.1.1
+memini_version=v0.2.0
 uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini init
 memini doctor --local --query Aurora
@@ -42,7 +42,7 @@ memini local ui
 
 Open [the local map](http://127.0.0.1:8787/) while the last command runs. Press Ctrl-C to stop the viewer. The offline writer quotes each note with its source. Keep using the same `--root` if you chose a custom directory.
 
-[Connect an assistant](docs/standalone.md#connect-an-assistant) · [Add a note](docs/standalone.md#first-note) · [Choose a model](docs/standalone.md#choose-a-model) · [Import a file](docs/collectors.md) · [Try the two-week beta](docs/beta.md)
+[Connect an assistant](docs/standalone.md#connect-an-assistant) · [Add a note](docs/standalone.md#first-note) · [Choose a model](docs/standalone.md#choose-a-model) · [Import a file](docs/collectors.md) · [Encrypted backups](docs/backups.md) · [Try the two-week beta](docs/beta.md)
 
 <details>
 <summary><strong>Copy a local installation prompt</strong></summary>
@@ -71,7 +71,7 @@ without asking me. Report the paths, test results and backup procedure.
 Install the worker with its embedding dependencies, then generate a private configuration, SQL schema and Supabase project on this computer.
 
 ```sh
-memini_version=v0.1.1
+memini_version=v0.2.0
 uv tool install --python 3.12 "memini-workbench[embeddings] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini setup --hybrid
 memini doctor --hybrid
