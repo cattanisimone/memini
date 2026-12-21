@@ -35,6 +35,12 @@ jobs:
           python3 -m venv ../installed
           ../installed/bin/python -m pip install ./memini_workbench-*.whl
           ../installed/bin/memini demo
+          ../installed/bin/memini setup --local --root "$RUNNER_TEMP/notes"
+          ../installed/bin/memini local --root "$RUNNER_TEMP/notes" remember "Aurora buoy" --key first-note
+          ../installed/bin/memini local --root "$RUNNER_TEMP/notes" dream
+          ../installed/bin/memini local --root "$RUNNER_TEMP/notes" --json search "Aurora" | python3 -c 'import json,sys; assert len(json.load(sys.stdin)["results"]) == 1'
+          ../installed/bin/memini setup --hybrid --root "$RUNNER_TEMP/hybrid"
+          test -f "$RUNNER_TEMP/hybrid/supabase/functions/_shared/memini/mod.ts"
           ../installed/bin/python -c 'import importlib.util as u; assert not u.find_spec("memini_collector_mail")'
           ../installed/bin/python -m pip install ./memini_collector_mail-*.whl
           ../installed/bin/python -I -c 'import memini_collector_mail'

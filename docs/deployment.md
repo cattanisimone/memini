@@ -2,7 +2,9 @@
 
 [Installation](setup.md) · [Local workers](workers.md) · [Supabase](supabase.md) · [Local Mac](../deploy/local/README.md) · [Monitoring](monitoring.md)
 
-A good first installation for a personal knowledge base is a **hybrid deployment**. Run the jobs on a computer you already own. Host the MCP gateway and search index on Supabase if you want to use an assistant while that computer sleeps. Start with local receipts and add Grafana Cloud when you want remote monitoring.
+For private Git on one machine, use [standalone setup](standalone.md). Its default search uses the current Wiki directly. E5 and a local PostgreSQL index are optional. The table below compares two alternatives that serve remote clients.
+
+A **hybrid deployment** keeps search available when the worker sleeps. Run the jobs on a computer you already own. Host the MCP gateway and search index on Supabase if you want to use an assistant while that computer sleeps. Start with local receipts and add Grafana Cloud when you want remote monitoring.
 
 | Decision | Hybrid | Mac-hosted |
 | --- | --- | --- |

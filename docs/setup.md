@@ -1,5 +1,22 @@
 # Install Memini
 
+For local Git and stdio, [install on one computer](standalone.md). The instructions below apply to the **hosted** paths. Both store Raw and Wiki in separate private GitHub repositories.
+
+## Prepare a hybrid deployment
+
+After [installing the CLI with embeddings](../README.md#set-up-a-hybrid-instance), run `memini setup --hybrid`. It stages the following files under `~/.local/share/memini/hybrid`. Use `--root` for another private, unused directory outside the checkout.
+
+| File | Next step |
+| --- | --- |
+| `jobs.json` | Edit the example settings after steps 2 and 3. Pass this specific path to workers with `--config`. Skip copying the example again in step 4. |
+| `instance.toml` | Optional [Dreamer profile](workers.md). Select this file with `BRAIN_INSTANCE_FILE` in the worker settings. |
+| `schema.sql` | Use this copy for step 1 of the [Supabase guide](supabase.md) on a fresh project. |
+| `supabase/` | The staged functions from step 3. Set `STAGE` to the instance root. Skip the staging script. |
+
+The command makes no network requests and provisions no accounts. Rerunning verifies the existing directory and leaves its contents unchanged. For upgrades, generate files in a fresh directory, review the changes and follow the [index upgrade instructions](deployment.md#upgrading-an-existing-index). Keep the previous runtime, configuration and backups until verification succeeds.
+
+## Hosted deployment prerequisites
+
 Choose a [deployment path](deployment.md) and start from a Memini checkout. These examples assume a fresh account on the worker host. Keep each installation’s data, credentials and schedules isolated.
 
 For an offline trial or to connect a terminal to a running gateway, use the [Memini CLI](cli.md).

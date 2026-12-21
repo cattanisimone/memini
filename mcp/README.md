@@ -1,5 +1,11 @@
 # Memini MCP
 
+## Standalone stdio
+
+[Set up local Git](../docs/standalone.md#connect-an-assistant) and launch `memini local mcp` as a child process. The executable starts Node.js 22+ on private pipes and serves one local reader. Discovery returns `search`, `fetch`, `changes` and `explain`, plus `context` when the vector database is enabled. Explicit `--allow-capture` adds a plain-note writer. The CLI and stdio clients share a single local writer ID. Use the same key and payload for retries. Each line contains a JSON-RPC message. There is no HTTP listener or OAuth login for this transport.
+
+## Hosted gateways
+
 The [local gateway](../deploy/local/README.md) and the [optional Supabase Edge wrapper](../docs/supabase.md) import the same stateless Streamable HTTP handler. It supports MCP 2026-07-28 with per-request metadata and `server/discover`. It also supports the `initialize` handshake for 2025-11-25, 2025-06-18 and 2025-03-26. Modern calls use matching `MCP-Protocol-Version` and `Mcp-Method` headers and include `Mcp-Name` for `tools/call`. Server sessions and SSE streams are unnecessary for these synchronous tools.
 
 ```ts

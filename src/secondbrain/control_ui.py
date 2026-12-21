@@ -793,7 +793,7 @@ CSP = ("default-src 'none'; manifest-src 'self'; script-src 'self' 'unsafe-inlin
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, host, port, reader, *, dns_name=None):
+    def __init__(self, host, port, reader, *, dns_name=None, handler=None):
         self.allowed_hosts = {host}
         if host == "127.0.0.1":
             self.allowed_hosts.add("localhost")
@@ -813,7 +813,7 @@ class Server(ThreadingHTTPServer):
         self.app_icons["/apple-touch-icon-precomposed.png"] = self.app_icons["/apple-touch-icon.png"]
         self.icon = files("secondbrain").joinpath("ui/second-brain-icon.png").read_bytes()
         self.phone_brand_icon = files("secondbrain").joinpath("ui/phone-brand-icon.png").read_bytes()
-        super().__init__((host, port), Handler)
+        super().__init__((host, port), handler or Handler)
 
 
 class Handler(BaseHTTPRequestHandler):

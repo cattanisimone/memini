@@ -401,6 +401,62 @@ def check_phone(browser, route_request, record_page_error):
     phone.close()
 
 
+def check_standalone(browser):
+    """Use a fresh OS directory, with no gateway profile or network services."""
+    import socket
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    with tempfile.TemporaryDirectory() as directory:
+        root = str(Path(directory) / "notes")
+        cli = [sys.executable, "-m", "secondbrain.cli"]
+        subprocess.run([*cli, "setup", "--local", "--root", root, "--port", str(port)], check=True)
+        cmd = [*cli, "local", "--root", root]
+        subprocess.run([*cmd, "remember", "Daybreak at the harbor."], check=True)
+        subprocess.run([*cmd, "dream"], check=True)
+        with subprocess.Popen([*cmd, "ui"]) as child:
+            try:
+                for _ in range(100):
+                    assert child.poll() is None
+                    try:
+                        with urlopen(origin + "/healthz", timeout=1):
+                            break
+                    except OSError:
+                        time.sleep(.1)
+                page = browser.new_page(viewport={"width": 1280, "height": 900})
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.goto(origin + "/#architecture")
+                views = page.get_by_role("group", name="Architecture view")
+                expect(views.locator("button")).to_have_text(["Memory", "Deployment"], timeout=5000)
+                for theme, direction in (("dark", "Left → right"), ("light", "Top → bottom")):
+                    page.emulate_media(color_scheme=theme)
+                    for name in ("Memory", "Deployment"):
+                        views.get_by_role("button", name=name).click()
+                        page.get_by_role("button", name=direction).click()
+                        diagram = page.locator(".arch-graph")
+                        expect(diagram).to_contain_text("Local Git")
+                        expect(diagram).not_to_contain_text("GitHub")
+                        assert not diagram.evaluate(ARCH_GEOMETRY)
+                        expect(diagram.locator('.arch-edge[data-from="dream"][data-to="wiki"]')).to_have_count(1)
+                page.set_viewport_size({"width": 390, "height": 844})
+                expect(page.locator(".arch-graph")).to_have_count(0)
+                expect(page.locator(".arch-board")).to_contain_text("Local Git")
+                page.set_viewport_size({"width": 1280, "height": 900})
+                page.goto(origin + "/#graph")
+                atlas = page.locator("#wiki-atlas")
+                expect(atlas).to_have_attribute("data-territory-engine", "relational", timeout=20000)
+                expect(atlas).to_be_visible()
+                expect(atlas.locator(".relational-page").first).to_be_attached()
+                expect(atlas.locator('.relational-page[aria-label*="Daybreak"]')).to_have_count(1)
+                assert not errors, errors
+                page.close()
+            finally:
+                child.terminate()
+                child.wait(timeout=10)
+
+
 def check_browser():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
@@ -976,6 +1032,7 @@ def check_browser():
         check_monitoring_configuration(context, record_page_error)
         check_phone(browser, route_request, record_page_error)
         check_production_scale(context, record_page_error)
+        check_standalone(browser)
         assert not page_errors, page_errors
         assert not unexpected_requests, unexpected_requests
 

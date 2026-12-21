@@ -6,7 +6,95 @@
 
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
 
-[CLI](docs/cli.md) · [Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [Release builds](docs/releases.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
+[Get started](#get-started) · [CLI](docs/cli.md) · [Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [Release builds](docs/releases.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
+
+## Get started
+
+Try a fictional note in memory with [uv](https://docs.astral.sh/uv/) and Git. The first run downloads the code and dependencies. The demo itself runs offline.
+
+```sh
+uvx --from git+https://github.com/cattanisimone/memini.git memini demo
+```
+
+**Want to keep your notes?** Choose where they live. Both options run Dreamer on your computer.
+
+| | Local | Hybrid |
+| --- | --- | --- |
+| Notes and Wiki | Two private Git stores on this computer | Two private GitHub repositories |
+| Assistant access | Local MCP over stdio | HTTPS with OAuth |
+| Search | Local word search, optional E5 and pgvector | Supabase, optional query encoder |
+| While your computer sleeps | Unavailable | Capture and the last indexed results can stay online |
+| Setup | [Start on one computer](docs/standalone.md) | [Prepare cloud services](docs/setup.md) |
+
+### Install locally
+
+Use macOS or Linux with Git, uv and Node.js 22+. Start in a personal account with no existing Memini instance. The first four Memini commands below create persistent stores, save one note, publish a cited page and find it again. No GitHub data repositories, API key, model download or Docker required.
+
+```sh
+uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git"
+memini setup --local
+memini local remember "The buoy samples at dawn." --key first-note
+memini local dream
+memini local search "buoy"
+memini local ui
+```
+
+Open [the local map](http://127.0.0.1:8787/) while the last command runs. Press Ctrl-C to stop the viewer. The default Dreamer quotes each note with its source. [Connect an assistant](docs/standalone.md#connect-an-assistant) or [choose a model](docs/standalone.md#choose-a-model) when ready.
+
+<details>
+<summary><strong>Copy a local installation prompt</strong></summary>
+
+```text
+Install a standalone instance of https://github.com/cattanisimone/memini
+on this computer. Read README.md and docs/standalone.md first. Check Git,
+uv, Node.js 22+, existing installations and port 8787. Preserve existing
+profiles and stores. Choose a new private directory outside Git and sync
+folders. Record the revision installed and use that revision's instructions.
+
+Run memini setup --local. Keep Git data on this device. Use only a
+fictional note. Verify idempotent capture, offline Dreamer, local search,
+fetch and the source citation in the loopback UI. Check MCP over stdio
+in read-only mode. Give me the exact client configuration for this root.
+Do not enable write access, models, Docker, imports or scheduled jobs
+without asking me. Report the paths, test results and backup procedure.
+```
+
+</details>
+
+### Set up a hybrid instance
+
+Install the worker with its embedding dependencies, then generate a private configuration, SQL schema and Supabase project on this computer.
+
+```sh
+uv tool install --python 3.12 "memini-workbench[embeddings] @ git+https://github.com/cattanisimone/memini.git"
+memini setup --hybrid
+```
+
+**Cloud provisioning is a separate step.** Continue with [private GitHub stores and workers](docs/setup.md) and [Supabase and OAuth](docs/supabase.md). Review where model requests go before using real notes. To serve remote clients from your own Mac with GitHub storage, see the [Mac-hosted guide](deploy/local/README.md).
+
+<details>
+<summary><strong>Copy a hybrid installation prompt</strong></summary>
+
+```text
+Help me install https://github.com/cattanisimone/memini with local workers
+and a hosted gateway. Read README.md, docs/setup.md, docs/workers.md,
+docs/supabase.md and docs/deployment.md at the revision you install.
+Check for existing stores and services. Use memini setup --hybrid in a
+new private directory and verify the staged files. Keep secrets out of
+chat, Git and logs.
+
+Show me costs, permissions and data flows before creating GitHub or
+Supabase resources, registering OAuth, deploying or using a model.
+With my approval, use dedicated private Raw and Wiki repositories,
+a scoped GitHub App, a fresh Supabase project and separate database roles.
+Select the model and fallback policy explicitly. Follow the first
+end-to-end check with the fictional Aurora note. Verify duplicate capture,
+read-only denial, Dreamer, indexing, search, fetch and the Git citation.
+Leave optional collectors and schedules disabled. Report the revision,
+what is staged, what is running, any blockers and recovery steps.
+```
+
+</details>
 
 ## A decision you can trace
 
@@ -143,12 +231,12 @@ The [test](tests/test_pipeline.py) imports a fictional field note, uses a determ
 
 ## Run your own installation
 
-Start with the [deployment guide](docs/deployment.md) for the deployment view, a cost checklist and a first capture-to-search exercise. Both paths use private Git stores. Model calls may send selected content to your provider.
+Start with the [deployment guide](docs/deployment.md) for the deployment view, a cost checklist and a first capture-to-search exercise. The hosted recipes below use GitHub. [Standalone instances](docs/standalone.md) keep both Git stores on this computer. Model calls may send selected content to your provider.
 
 | Goal | Guide |
 | --- | --- |
 | Keep capture and search available while the worker sleeps | [Supabase gateway and index](docs/supabase.md) · [Auth0 with GitHub sign-in](docs/auth0.md) · [Optional Edge E5](docs/supabase.md#optional-edge-e5) |
-| Serve MCP and the index from a Mac | [Local bootstrap with Keycloak and Docker Compose](deploy/local/README.md) |
+| Serve remote MCP clients from a Mac | [Mac-hosted bootstrap with Keycloak and Docker Compose](deploy/local/README.md) |
 | Check a document mentioned in Raw | [Can Dreamer use my existing connector?](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector) |
 | Use an existing model subscription | [Claude-only or Codex with quota fallback and job scheduling](docs/workers.md) |
 | Inspect the graph, runs and usage | [Control room, local receipts and optional Grafana Cloud](docs/monitoring.md) |
@@ -156,7 +244,7 @@ Start with the [deployment guide](docs/deployment.md) for the deployment view, a
 | Configure an extractor | [Guide](docs/extractors.md) · [Instance templates](integrations/extractors/instances.example.yaml) · [Custom adapter](integrations/extractors/custom.py) |
 | Add a source or a proposal queue | [Agent capture](integrations/README.md) · [Project sources](docs/project-sources.md) · [Ideas](docs/ideas.md) |
 
-Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is required. Start with [private stores and worker configuration](docs/setup.md) before connecting real data.
+Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is required. For hosted instances, start with [private stores and worker configuration](docs/setup.md) before connecting real data.
 
 ## Project status
 

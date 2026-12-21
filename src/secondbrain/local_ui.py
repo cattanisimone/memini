@@ -1,0 +1,102 @@
+"""Read the current Wiki directly. There is no remote mirror or status sampler."""
+import re
+import sys
+from urllib.parse import unquote, urlsplit
+
+from .control_graph import Checkout
+from .control_ui import Handler, Reader, Server, timestamp
+from .indexer import read_snapshot
+from .local_store import LocalStore
+from .source_urls import SOURCE_URL_BASE
+
+
+class LocalCheckout(Checkout):
+    def __init__(self, root):
+        self.store = LocalStore(root, "wiki")
+        super().__init__(self.store.path, self.store.repo)
+
+    def git(self, *args, input_data=b""):
+        return self.store.git(*args, input_data=input_data)
+
+
+class LocalReader(Reader):
+    def __init__(self, root):
+        from .control_graph import WikiReader
+        self.root = root
+        state = root / "state"
+        super().__init__({"BRAIN_STATE_DIR": str(state)})
+        self.dreamer_lock = state / "dreamer.lock"
+        self._wiki = WikiReader(LocalCheckout(root), "local/raw", self.verified_wiki_head)
+
+    def verified_wiki_head(self):
+        return LocalStore(self.root, "wiki").head()
+
+    def graph(self, *, for_layout=False):
+        with self.lock:
+            graph = self._wiki.graph()
+            return {key: graph[key] for key in ("revision", "nodes", "edges", "communities",
+                                                "classification_coverage")} | {"topics": None, "affinity": None}
+
+    def status(self):
+        observed = timestamp()
+        revisions = {name: LocalStore(self.root, name).head() for name in ("raw", "wiki")}
+        signals = [{"key": name, "label": name.capitalize(), "tone": "ok", "source": "Local Git",
+                    "state": "Readable", "detail": "Verified main revision.", "observedAt": observed}
+                   for name in revisions]
+        return {"observedAt": observed, "timezone": "UTC", "signals": signals, "revisions": revisions,
+                "monitoring": self.monitoring, "schedules": {}, "extractorHistory": []}
+
+    def source(self, url):
+        match = re.fullmatch(r"/git/local/(raw|wiki)/blob/([0-9a-f]{40})/(.+)", url)
+        if not match:
+            raise ValueError()
+        kind, sha, encoded = match.groups()
+        path = unquote(encoded, errors="strict")
+        wiki = LocalStore(self.root, "wiki")
+        active = wiki.head()
+        view = read_snapshot(wiki, active, {})
+        if kind == "wiki":
+            if sha != active:
+                if view.ledger.paths or view.ledger.evidence or view.ledger.pages:
+                    raise ValueError()
+                view = read_snapshot(wiki, sha, {})
+            if path not in view.pages:
+                raise ValueError()
+            data = wiki.read(path, sha)
+        else:
+            link = SOURCE_URL_BASE.removesuffix("/git") + url
+            if (not re.fullmatch(r"mcp/[0-9a-f]{64}/[0-9a-f]{64}/capture.json", path)
+                    or not any(link in page["sources"] for page in view.pages.values())):
+                raise ValueError()
+            data = LocalStore(self.root, "raw").read(path, sha)
+        if wiki.head() != active:
+            raise ValueError()
+        return data
+
+
+class LocalHandler(Handler):
+    def do_POST(self):
+        self.reply(405, {"error": "Read-only resource"})
+
+    def do_GET(self):
+        if (self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or
+                self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none")):
+            return self.reply(403, {"error": "Origin denied"})
+        path = urlsplit(self.path).path
+        if path == "/api/mac-inventory":
+            return self.reply(404, {"error": "Unavailable"})
+        if path.startswith("/git/"):
+            try:
+                content = self.server.reader.source(path)
+            except (OSError, ValueError, RuntimeError):
+                return self.reply(404, {"error": "Source unavailable"})
+            return self.reply(200, content, "text/plain; charset=utf-8")
+        super().do_GET()
+
+
+def serve_ui(root, cfg):
+    with Server("127.0.0.1", cfg["port"], LocalReader(root), handler=LocalHandler) as server:
+        mode = b"vector" if (root / "vector.active").is_file() else b"lexical"
+        server.document = server.document.replace(b'<html lang="en">', b'<html lang="en" data-standalone="' + mode + b'">', 1)
+        print(f"Memini on http://127.0.0.1:{cfg['port']}/  (Ctrl-C to stop)", file=sys.stderr, flush=True)
+        server.serve_forever()
