@@ -16,6 +16,7 @@ from contextlib import closing, contextmanager, nullcontext
 from functools import partial
 from pathlib import Path
 
+from . import dreamer_reflection as reflection
 from . import dreamer_notes, dreamer_profile, telemetry
 from .dreamer_inputs import (
     collect_evidence, collect_requests, context_pages, evidence_units, raw_paths, record_handling,
@@ -105,18 +106,18 @@ def wiki_snapshot(wiki, sha, files, blobs):
 
 def run_once(raw, wiki, *, model=call_model, projects=None, dry_run=False, writers=(),
              batch_size=4, chunk_chars=5500, page_limit=6, body_limit=16000,
-             review_when_idle=True, guidance="", validation_feedback=(), wiki_blobs=None, review_path=None, semantic=None):
+             topic_review=False, review_when_idle=True, guidance="", validation_feedback=(), wiki_blobs=None, review_path=None, semantic=None):
     with telemetry.run(dry_run=dry_run) as monitor, telemetry.span("dreamer.attempt"):
         result = _pass(raw, wiki, model=model, projects=projects, dry_run=dry_run, writers=writers,
                        batch_size=batch_size, chunk_chars=chunk_chars, page_limit=page_limit,
-                       body_limit=body_limit, review_when_idle=review_when_idle, guidance=guidance,
+                       body_limit=body_limit, topic_review=topic_review, review_when_idle=review_when_idle, guidance=guidance,
                        validation_feedback=validation_feedback, wiki_blobs=wiki_blobs, review_path=review_path, semantic=semantic)
         telemetry.annotate_summary(result, monitor)
         return result
 
 
 def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_chars, page_limit,
-          body_limit, review_when_idle, guidance, validation_feedback, wiki_blobs, review_path, semantic):
+          body_limit, topic_review, review_when_idle, guidance, validation_feedback, wiki_blobs, review_path, semantic):
     if not ((batch_size is None or 1 <= batch_size <= 16) and 256 <= chunk_chars <= 16000
             and 2 <= page_limit <= 16 and 256 <= body_limit <= 24000):
         raise ValueError("invalid Dreamer batch or context bounds")
@@ -228,6 +229,14 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 if erased_again:
                     raise ValueError("model proposed content covered by an active forget request")
 
+    # A full batch may still have a correction pending. Reserve the review for
+    # the draining pass, even after busy intake. Expiry never needs inference.
+    reflection_result = {}
+    if not forget_pass:
+        reflection_result = reflection.review(
+            model, pages, state, entries, links["paths"],
+            enabled=topic_review and len(rows) < batch_size,
+            page_limit=page_limit, body_limit=body_limit)
     refresh_navigation(pages, entries)
     changes = {p: None for p in originals.keys() - pages.keys()}
     for path, (meta, body) in pages.items():
@@ -240,6 +249,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     summary = {"mode": "forget" if forget_pass else ("ingest" if rows else "review"),
                "raw_sha": raw_sha, "wiki_base": wiki_sha, "dry_run": dry_run,
                "changes": sorted(changes), "episodes_examined": len(rows), "last_batch_size": batch_size}
+    if reflection_result:
+        summary["reflection"] = reflection_result
     with telemetry.span("dreamer.publish"):
         if consulted_projects:
             projects.verify()
@@ -253,7 +264,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
 
 
 def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
-                project_scope=nullcontext, wiki_cache=None, review_when_idle=True, **pass_options):
+                project_scope=nullcontext, wiki_cache=None, topic_review=False, review_when_idle=True, **pass_options):
     """Publish successive passes until the current raw queue is empty."""
     if not 0 <= retries <= 5:
         raise ValueError("retries must be between 0 and 5")
@@ -271,6 +282,7 @@ def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
                     with project_scope() as projects:
                         result = run_once(
                             raw, wiki, dry_run=dry_run, batch_size=batch_size, projects=projects,
+                            topic_review=topic_review and attempt == 0 and review_when_idle,
                             review_when_idle=review_when_idle and passes == 0, validation_feedback=validation_feedback, wiki_blobs=wiki_blobs,
                             **pass_options)
                     break
@@ -289,6 +301,12 @@ def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
             episodes_examined += result["episodes_examined"]
             if summary is None:
                 summary = result.copy()
+            if "reflection" in result:
+                previous = summary.get("reflection", {}) if passes > 1 else {}
+                latest = result["reflection"]
+                summary["reflection"] = {**previous, **latest}
+                if "withdrawn" in previous:
+                    summary["reflection"]["withdrawn"] = previous["withdrawn"] + latest.get("withdrawn", 0)
             summary["raw_sha"] = result["raw_sha"]
             summary["last_batch_size"] = result["last_batch_size"]
             if result["mode"] == "ingest":
@@ -342,7 +360,7 @@ def main(argv=None):
     if args.show_profile:
         sample = {"mode": "ingest-and-review", "episodes": [], "wiki_pages": []}
         print(json.dumps({"page_limit": profile.page_limit, "review_when_idle": profile.review_when_idle,
-                          "fingerprint": profile.fingerprint(INSTRUCTIONS),
+                          "fingerprint": profile.fingerprint(INSTRUCTIONS + reflection.INTAKE),
                           "prompt": render_prompt(sample, guidance=profile.guidance)}, ensure_ascii=False))
         return
     raw = GitStore.from_env("raw", wait_for_rate_limit=True)
@@ -355,6 +373,7 @@ def main(argv=None):
             result = run_pending(raw, wiki, dry_run=args.dry_run, retries=args.retries,
                                  project_scope=open_project_scope, writers=writers, semantic=semantic,
                                  review_path=review_path,
+                                 topic_review=os.environ.get("BRAIN_DREAM_REFLECTION", "1") == "1",
                                  wiki_cache=wiki_cache,
                                  batch_size=args.batch_size, page_limit=profile.page_limit,
                                  review_when_idle=profile.review_when_idle, guidance=profile.guidance,

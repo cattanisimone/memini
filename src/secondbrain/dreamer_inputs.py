@@ -333,6 +333,8 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
     """Combine topical matches and a rotating sweep, including no-ingest runs."""
     from .dreamer_policy import NAV, TODO_INDEX
 
+    # Generated answers never become premises, merge targets or ordinary edits.
+    pages = {p: row for p, row in pages.items() if not row[0].get("reflection_topic")}
     paths = sorted(set(pages) - {NAV, TODO_INDEX})
     if not paths:
         return [], set(), {}
