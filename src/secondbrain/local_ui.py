@@ -95,8 +95,12 @@ class LocalHandler(Handler):
 
 
 def serve_ui(root, cfg):
+    from .collectors import catalog
+    active = [item["name"] for item in catalog(root) if item["enabled"] and item["installed"]]
+    readers = b' data-imports="' + ", ".join(active).encode("ascii") + b'"' if active else b""
     with Server("127.0.0.1", cfg["port"], LocalReader(root), handler=LocalHandler) as server:
         mode = b"vector" if (root / "vector.active").is_file() else b"lexical"
-        server.document = server.document.replace(b'<html lang="en">', b'<html lang="en" data-standalone="' + mode + b'">', 1)
+        tag = b'<html lang="en" data-standalone="' + mode + b'"' + readers + b'>'
+        server.document = server.document.replace(b'<html lang="en">', tag, 1)
         print(f"Memini on http://127.0.0.1:{cfg['port']}/  (Ctrl-C to stop)", file=sys.stderr, flush=True)
         server.serve_forever()

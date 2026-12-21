@@ -71,7 +71,7 @@ def _write(root, name, data):
         file.write(data)
 
 
-def setup(args):
+def setup(args, *, preferences=None, verify=None):
     if hasattr(args, "profile"):
         raise RuntimeError("Gateway profiles are separate from installation directories.")
     mode = "local" if args.local else "hybrid"
@@ -89,6 +89,8 @@ def setup(args):
             cfg = {"format": 1, "mode": mode}
             if args.local:
                 cfg["port"] = args.port or PORT
+                if preferences:
+                    cfg.update(preferences)
                 for kind, seed in SEEDS.items():
                     LocalStore.create(folder, kind, seed)
             else:
@@ -102,6 +104,8 @@ def setup(args):
             _write(folder, "instance.toml", PROFILE)
             _write(folder, PRIVATE, (json.dumps(cfg, indent=2) + "\n").encode())
             load(folder, mode)
+            if verify:
+                verify(folder)
             if root.exists() or root.is_symlink():
                 raise RuntimeError("Destination appeared during setup. Retry.")
             folder.rename(root)

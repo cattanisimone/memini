@@ -54,6 +54,11 @@ def test_vector_round_trip(tmp_path):
         data = call("search", "stazione del porto")
         assert data["mode"] == "hybrid" and data["results"]
         assert call("fetch", data["results"][0]["id"])["sha"] == index["wiki_sha"]
+        report = json.loads(subprocess.check_output(
+            [*cli, "doctor", "--json", "--local", "--root", root, "--query", "porto"],
+            text=True, timeout=220))
+        assert report["ok"] and report["checks"]["index_port"]["state"] == "ok"
+        assert report["search"]["mode"] == "hybrid" and report["search"]["fetched"]
         assert call("index")["status"] == "current"
         assert call("stop-index")["mode"] == "lexical"
         assert call("search", "harbor")["mode"] == "lexical"

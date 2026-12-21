@@ -28,18 +28,21 @@ uvx --from git+https://github.com/cattanisimone/memini.git memini demo
 
 ### Install locally
 
-Use macOS or Linux with Git, uv and Node.js 22+. Start in a personal account with no existing Memini instance. The first four Memini commands below create persistent stores, save one note, publish a cited page and find it again. No GitHub data repositories, API key, model download or Docker required.
+Start in a personal account on macOS or Linux with Git, [uv](https://docs.astral.sh/uv/) and Node.js 22+. Already using Memini? Check [upgrades and rollback](docs/releases.md#upgrade-or-roll-back-with-uv) first.
+
+Choose **local** in the guide and accept the defaults to save a fictional Aurora note. Memini retrieves the page and verifies its citation before creating your instance. No hosted account, API key, Docker or model download is required.
 
 ```sh
-uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git"
-memini setup --local
-memini local remember "The buoy samples at dawn." --key first-note
-memini local dream
-memini local search "buoy"
+memini_version=v0.1.1
+uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
+memini init
+memini doctor --local --query Aurora
 memini local ui
 ```
 
-Open [the local map](http://127.0.0.1:8787/) while the last command runs. Press Ctrl-C to stop the viewer. The default Dreamer quotes each note with its source. [Connect an assistant](docs/standalone.md#connect-an-assistant) or [choose a model](docs/standalone.md#choose-a-model) when ready.
+Open [the local map](http://127.0.0.1:8787/) while the last command runs. Press Ctrl-C to stop the viewer. The offline writer quotes each note with its source. Keep using the same `--root` if you chose a custom directory.
+
+[Connect an assistant](docs/standalone.md#connect-an-assistant) · [Add a note](docs/standalone.md#first-note) · [Choose a model](docs/standalone.md#choose-a-model) · [Import a file](docs/collectors.md) · [Try the two-week beta](docs/beta.md)
 
 <details>
 <summary><strong>Copy a local installation prompt</strong></summary>
@@ -51,8 +54,10 @@ uv, Node.js 22+, existing installations and port 8787. Preserve existing
 profiles and stores. Choose a new private directory outside Git and sync
 folders. Record the revision installed and use that revision's instructions.
 
-Run memini setup --local. Keep Git data on this device. Use only a
-fictional note. Verify idempotent capture, offline Dreamer, local search,
+Install the tagged local version using uv. Run memini init --local
+with the chosen root and port. Keep Git data on this device. Check
+memini doctor --local --query Aurora with that root. Use only fictional
+notes. Verify idempotent capture, offline Dreamer, local search,
 fetch and the source citation in the loopback UI. Check MCP over stdio
 in read-only mode. Give me the exact client configuration for this root.
 Do not enable write access, models, Docker, imports or scheduled jobs
@@ -66,8 +71,10 @@ without asking me. Report the paths, test results and backup procedure.
 Install the worker with its embedding dependencies, then generate a private configuration, SQL schema and Supabase project on this computer.
 
 ```sh
-uv tool install --python 3.12 "memini-workbench[embeddings] @ git+https://github.com/cattanisimone/memini.git"
+memini_version=v0.1.1
+uv tool install --python 3.12 "memini-workbench[embeddings] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini setup --hybrid
+memini doctor --hybrid
 ```
 
 **Cloud provisioning is a separate step.** Continue with [private GitHub stores and workers](docs/setup.md) and [Supabase and OAuth](docs/supabase.md). Review where model requests go before using real notes. To serve remote clients from your own Mac with GitHub storage, see the [Mac-hosted guide](deploy/local/README.md).
@@ -80,8 +87,8 @@ Help me install https://github.com/cattanisimone/memini with local workers
 and a hosted gateway. Read README.md, docs/setup.md, docs/workers.md,
 docs/supabase.md and docs/deployment.md at the revision you install.
 Check for existing stores and services. Use memini setup --hybrid in a
-new private directory and verify the staged files. Keep secrets out of
-chat, Git and logs.
+new private directory. Use memini doctor --hybrid with that root to
+check staging. Keep secrets out of chat, Git and logs.
 
 Show me costs, permissions and data flows before creating GitHub or
 Supabase resources, registering OAuth, deploying or using a model.

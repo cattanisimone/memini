@@ -27,7 +27,7 @@ def parser() -> argparse.ArgumentParser:
                                 allow_abbrev=False, **kwargs)
 
     root = argparse.ArgumentParser(prog="memini", description=__doc__, parents=[shared], allow_abbrev=False,
-                                   epilog="Try memini demo offline, then use memini init --url https://example.org/mcp")
+                                   epilog="Try memini demo offline, then run memini init for guided setup.")
     root.add_argument("--version", action="version", version="%(prog)s " + version("memini-workbench"))
     commands = root.add_subparsers(dest="command", required=True, metavar="COMMAND")
     command(commands, "demo", "follow a fictional note to a cited passage offline")
@@ -37,6 +37,17 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--hybrid", action="store_true", help="stage worker and database files for hosted services")
     setup.add_argument("--root", type=Path, help="dedicated instance directory outside Git")
     setup.add_argument("--port", type=int, help="fixed local citation and UI port (default 8787)")
+    from .collectors import CATALOG
+    readers = command(commands, "collectors", "manage opt-in imports of selected files into local Raw")
+    readers.add_argument("--root", type=Path, help="directory created by init --local")
+    manage = readers.add_subparsers(dest="action", required=True)
+    command(manage, "list", "show available readers and activation for this instance")
+    for action, description in (("enable", "allow manual imports"), ("disable", "stop manual imports"),
+                                ("preview", "validate one file without saving it"), ("run", "save one file to Raw")):
+        reader = command(manage, action, description)
+        reader.add_argument("name", choices=tuple(CATALOG))
+        if action in ("preview", "run"):
+            reader.add_argument("file", type=Path)
     local = command(commands, "local", "operate a standalone instance without a hosted gateway")
     local.add_argument("--root", type=Path, help="directory created by setup --local")
     actions = local.add_subparsers(dest="action", required=True)
@@ -45,7 +56,9 @@ def parser() -> argparse.ArgumentParser:
     note.add_argument("text", nargs="?")
     note.add_argument("--key", help="retry with the same key and text")
     dream = command(actions, "dream", "publish cited notes offline or choose a model explicitly")
-    dream.add_argument("--provider", choices=("offline", "claude", "codex"), default="offline")
+    choice = dream.add_mutually_exclusive_group()
+    choice.add_argument("--provider", choices=("offline", "claude", "codex"), default="offline")
+    choice.add_argument("--configured", action="store_true", help="use the provider chosen at init for this pass")
     dream.add_argument("--model", help="Claude model name or the supported Codex model")
     search = command(actions, "search", "search local Wiki passages")
     search.add_argument("query")
@@ -57,8 +70,16 @@ def parser() -> argparse.ArgumentParser:
     command(actions, "ui", "open the read-only Control room on loopback")
     server = command(actions, "mcp", "serve the local tools over stdio")
     server.add_argument("--allow-capture", action="store_true", help="allow writing new Raw notes")
-    init = command(commands, "init", "configure a client for an existing MCP gateway")
-    init.add_argument("--url", help="HTTPS gateway URL or HTTP loopback")
+    init = command(commands, "init", "start a local memory, stage a hybrid instance or connect to a gateway")
+    target = init.add_mutually_exclusive_group()
+    target.add_argument("--url", help="HTTPS gateway URL or HTTP loopback")
+    target.add_argument("--local", action="store_true", help="create and test a standalone instance")
+    target.add_argument("--hybrid", action="store_true", help="stage the hybrid project only")
+    init.add_argument("--root", type=Path, help="private instance directory")
+    init.add_argument("--port", type=int, help="fixed local port for UI and citations")
+    init.add_argument("--empty", action="store_true", help="skip the fictional first note")
+    init.add_argument("--provider", choices=("offline", "claude", "codex"), help="choice for dream --configured")
+    init.add_argument("--model", help="optional model for the chosen provider")
     init.add_argument("--token-file", type=Path, help="read the OAuth token from a private file")
     profiles = command(commands, "profile", "manage saved gateways").add_subparsers(dest="action", required=True)
     command(profiles, "list", "show saved profiles and the active default")
@@ -67,10 +88,17 @@ def parser() -> argparse.ArgumentParser:
     remove.add_argument("name")
     remove.add_argument("--confirm", action="store_true", required=True)
     command(commands, "status", "show local configuration without reading tokens or calling the network")
-    doctor = command(commands, "doctor", "check discovery and authentication without writing")
+    doctor = command(commands, "doctor", "check local stores, staged files or a gateway without writing")
+    diagnostic = doctor.add_mutually_exclusive_group()
+    diagnostic.add_argument("--local", action="store_true")
+    diagnostic.add_argument("--hybrid", action="store_true", help="check the staged project only")
+    doctor.add_argument("--root", type=Path, help="instance directory for --local or --hybrid")
     doctor.add_argument("--query", help="also test real search with this query and report diagnostics only")
     connect = command(commands, "connect", "preview client setup without credentials or hooks")
     connect.add_argument("client", choices=["claude-code", "codex", "cursor"])
+    connect.add_argument("--local", action="store_true", help="register local stdio instead of a hosted profile")
+    connect.add_argument("--root", type=Path)
+    connect.add_argument("--allow-capture", action="store_true", help="enable Raw note writes for this local client")
     connect.add_argument("--apply", action="store_true", help="run the Claude Code or Codex registration command")
 
     search = command(commands, "search", "find cited Wiki passages", aliases=["recall"])
@@ -184,13 +212,17 @@ def connect(profile, args):
         argv = ["claude", "mcp", "add", "--transport", "http", name, "--scope", "user", profile.url]
     else:
         argv = ["codex", "mcp", "add", name, "--url", profile.url]
-    if args.apply:
+    return register(argv, args.apply)
+
+
+def register(argv, apply):
+    if apply:
         env = {k: v for k, v in os.environ.items() if not k.startswith("MEMINI_TOKEN")}
         try:
             subprocess.run(argv, check=True, env=env, stdout=sys.stderr)
         except (OSError, subprocess.CalledProcessError):
             raise RuntimeError("Client registration failed. Check the client installation and existing entry.") from None
-    return {"command": shlex.join(argv), "registered": args.apply}
+    return {"command": shlex.join(argv), "registered": apply}
 
 
 def note_payload(args):
@@ -288,6 +320,9 @@ def render(args, data):
                 f"{data['question']}\n{data['excerpt']}\n\n"
                 f"Raw → {data['page']}#{data['section']} → passage\n"
                 "Citation verified against the original note in memory.")
+    if args.command == "collectors":
+        from .collectors import describe
+        return describe(data)
     if args.command == "profile":
         return "\n".join(f"{'*' if p['name'] == data['current'] else ' '} {p['name']}  {p['url']}"
                          for p in data["profiles"]) or "No profiles. Run memini init --url URL."
@@ -310,7 +345,9 @@ def render(args, data):
                 lines.append("Revision  " + search["wiki_sha"])
         return "\n".join(lines)
     if args.command == "connect" and "command" in data:
-        return ("Registered. Complete OAuth in the client." if data["registered"] else data["command"])
+        if not data["registered"]:
+            return data["command"]
+        return "Registered local stdio." if args.local else "Registered. Complete OAuth in the client."
     if args.command in ("search", "recall"):
         hits = data["results"]
         mode = data["mode"]
@@ -379,7 +416,25 @@ def main(argv=None):
             result = setup(args)
             print(json.dumps(result) if args.json else describe(result))
             return 0
-        if args.command == "demo":
+        if args.command == "doctor" and (args.local or args.hybrid or args.root is not None
+                                         or (not hasattr(args, "profile") and not read_profiles()[0])):
+            from .diagnostics import diagnose, report
+            result = diagnose(args)
+            print(json.dumps(result) if args.json else report(result))
+            return 0 if result["ok"] else 1
+        if args.command == "init":
+            from .onboarding import initialize, welcome
+            result = initialize(args)
+            if result is not None:
+                print(json.dumps(result) if args.json else welcome(result))
+                return 0
+        if args.command == "collectors":
+            from .collectors import manage
+            result = manage(args)
+        elif args.command == "connect" and (args.local or args.root is not None or args.allow_capture):
+            from .onboarding import connect_local
+            result = connect_local(args)
+        elif args.command == "demo":
             from .cli_demo import demo
             result = demo()
         else:

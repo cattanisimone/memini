@@ -36,6 +36,7 @@ def test_local_ui_and_citations(tmp_path):
             else:
                 pytest.fail("No local UI")
             assert 'data-standalone="lexical"' in client.get("/").text
+            assert 'data-imports="' not in client.get("/").text
             assert client.get("/api/graph").json()["nodes"]
             assert client.get("/api/status").json()["revisions"]["wiki"]
             assert client.get("/api/mac-inventory").status_code == 404

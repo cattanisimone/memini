@@ -4,7 +4,7 @@ For local Git and stdio, [install on one computer](standalone.md). The instructi
 
 ## Prepare a hybrid deployment
 
-After [installing the CLI with embeddings](../README.md#set-up-a-hybrid-instance), run `memini setup --hybrid`. It stages the following files under `~/.local/share/memini/hybrid`. Use `--root` for another private, unused directory outside the checkout.
+After [installing the CLI with embeddings](../README.md#set-up-a-hybrid-instance), run `memini setup --hybrid`. Check the prepared project with `memini doctor --hybrid` before provisioning. Setup stages the following files under `~/.local/share/memini/hybrid`. Use `--root` for another private, unused directory outside the checkout.
 
 | File | Next step |
 | --- | --- |

@@ -5,6 +5,11 @@ The CLI ships with the Python workers. Choose the command that matches your goal
 | Command | Effect |
 | --- | --- |
 | `memini demo` | Try a fictional in-memory note. |
+| `memini init` | Choose local, hybrid or an existing gateway interactively. |
+| `memini init --local` | Verify a first offline note in a new private directory. Use `--empty` to skip it. |
+| `memini doctor --local --query Aurora` | Check the local installation and try a real read. |
+| `memini doctor --hybrid` | Check staged files offline. Deployment stays untested. |
+| `memini collectors list` | Check available [file readers](collectors.md) and opt-in flags. |
 | `memini setup --local` | Create [persistent Git stores](standalone.md) on this computer. Use `memini local --help` for the local workflow. |
 | `memini setup --hybrid` | [Prepare worker configuration, SQL and Supabase functions](setup.md#prepare-a-hybrid-deployment). Provision hosted services separately. |
 | `memini init --url …` | Connect this terminal to an existing HTTP gateway. |
@@ -27,6 +32,14 @@ The Aurora demo answers “Why sample at dawn?” It passes a fictional Raw reco
 
 To install a specific revision without touching a development checkout, create a separate environment and run `python -m pip install "git+https://github.com/cattanisimone/memini.git@$REVISION"` with a reviewed commit SHA. Keep the prior environment while checking the new one. Switching environments changes the CLI version only. Follow the [deployment guide](deployment.md) separately for server updates, schema migrations and backups.
 
+## Diagnose a setup
+
+When a gateway profile is selected, `memini doctor` keeps checking that gateway. Without one it checks the default local instance. Prefer the explicit `--local` or `--hybrid` flags for instance checks. Pass `--root PATH` for a custom directory. Add `--json` to obtain the checks, advice and version. Failures return 1. A warning, such as a busy UI port while the viewer runs, leaves other checks available.
+
+Local checks cover Git connectivity and permissions, the Dreamer profile, collector configuration, Node.js, MCP tool discovery in read-only mode and the optional index port. A present provider CLI does not establish a subscription. Add `--query Aurora` to search and fetch one hit. Expect a match and a successful fetch for the sample. Zero hits verify neither relevance nor the presence of a page. The check omits queries, note text and credentials from its output. Use a fictional query as command arguments can be visible in shell history.
+
+The hybrid check inspects local job settings, SQL and staged Supabase files. Test the deployed gateway separately with the commands below.
+
 ## Connect a gateway
 
 Use a trusted gateway URL with HTTPS. Plain HTTP is supported on loopback only. Obtain a short-lived OAuth access token for this gateway from your configured issuer. Start with `brain:read`. Have a secret manager supply `MEMINI_TOKEN` to the process or select a private token file during setup. The CLI consumes the token as supplied. Your issuer or credential helper handles login and renewal.
@@ -38,7 +51,7 @@ memini doctor
 memini doctor --query "tidal buoy"
 ```
 
-- `init` stores the endpoint and credential source for a profile. It leaves infrastructure, agents and hooks untouched.
+- `init --url` stores the endpoint and credential source for a profile. It leaves infrastructure, agents and hooks untouched.
 - `status` reports local configuration offline. `doctor` checks protocol discovery and authenticated tool listing. The list can include Ideas descriptors before consent. A successful listing says nothing about search quality or permission to write.
 - `doctor --query` also sends the given query through the ordinary search path with limit 1. It reports mode, fallback reason, revision when available and match count. A successful request with zero hits still leaves recall unverified. A live search can call an embedding service and consume gateway and database quota.
 

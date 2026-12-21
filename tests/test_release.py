@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tarfile
+import tomllib
 import zipfile
 
 import pytest
@@ -14,6 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_matching_core_and_optional_mail_versions():
+    core = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    mail = tomllib.loads((ROOT / "packages/mail/pyproject.toml").read_text())["project"]
+    assert mail["version"] == core["version"]
+    caps = json.loads((ROOT / "config/capabilities.json").read_text())
+    assert caps["guided_init"] == caps["local_doctor"] == caps["file_collectors"] == 1
 
 
 def test_release_is_pinned_repeatable_and_installable(tmp_path):
@@ -45,6 +54,7 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
         assert z.read("secondbrain/ui/index.html") and z.read("secondbrain/dreamer.py")
         assert not any("collector_mail" in name for name in z.namelist())
         assert z.read("secondbrain/mcp/standalone.mjs")
+        assert all(z.read(f"secondbrain/{mod}.py") for mod in ("collectors", "diagnostics", "onboarding"))
         assert z.read("secondbrain/deploy/supabase/functions/memini-mcp/index.ts")
         assert z.read("secondbrain/config/jobs.example.json")
     with tarfile.open(runtime) as bundle:

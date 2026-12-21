@@ -84,18 +84,22 @@ def offline_notes(prompt):
     return {"actions": actions}
 
 
+def model_name(provider, model):
+    if provider == "offline" and model is None:
+        return None
+    from .dreamer_model import SOL_MODEL
+    options = {"claude": ("opus", "sonnet", "haiku"), "codex": (SOL_MODEL,)}
+    if provider not in options or (model is not None and model not in options[provider]):
+        raise RuntimeError("Unsupported provider and model combination.")
+    return model or options[provider][0]
+
+
 def publish(root, args):
     from . import dreamer, dreamer_model, dreamer_profile
     profile = dreamer_profile.load(root / "instance.toml")
     model = offline_notes
-    if args.provider == "offline":
-        if args.model:
-            raise RuntimeError("Choose a provider before selecting a model.")
-    else:
-        supported = ("opus", "sonnet", "haiku") if args.provider == "claude" else (dreamer_model.SOL_MODEL,)
-        name = args.model or supported[0]
-        if name not in supported:
-            raise RuntimeError("Unsupported provider and model combination.")
+    name = model_name(args.provider, args.model)
+    if args.provider != "offline":
         os.environ.update(BRAIN_DREAM_PROVIDER=args.provider, BRAIN_DREAM_MODEL=name)
         model = partial(dreamer_model.call_subscription, provider=args.provider, model=name,
                         guidance=profile.guidance)
@@ -116,6 +120,10 @@ def execute(root, cfg, args):
         key = args.key if args.key is not None else uuid.uuid4().hex
         return {**capture(LocalStore(root, "raw", write=True), key, {"text": note}), "key": key}
     if args.action == "dream":
+        if args.configured:
+            if args.model:
+                raise RuntimeError("Use --provider to override the configured model.")
+            args.provider, args.model = cfg.get("provider", "offline"), cfg.get("model")
         return publish(root, args)
     if args.action in ("index", "stop-index"):
         from .local_vectors import index

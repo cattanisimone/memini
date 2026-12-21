@@ -17,6 +17,8 @@ A **hybrid deployment** keeps search available when the worker sleeps. Run the j
 
 Both routes use separate **private** Git stores for original evidence (Raw) and cited pages (Wiki). Both can send selected content to model providers. Hosting the gateway yourself does not make inference offline. Each instance has one readership across its wiki. Use separate instances for different trust boundaries.
 
+The [first-run guide](standalone.md) uses the existing local CLI, Raw, Dreamer and MCP. The local architecture map includes [file imports](collectors.md) on this computer when enabled. Each manual run writes one note to Raw. Setup and diagnostics add no scheduler or remote endpoint.
+
 ## Updating Ideas and search clients
 
 Deploy the gateway and Ideator together before the next publishing run. Upgrade the gateway first when installing manually. The new worker and publisher agree on [purpose and four checks](ideas.md#review-by-purpose). Existing documents remain readable. Update client instructions to recognize the optional topic hint. The gateway requires no migration, reindex, schedule, credential or permission change. Automatic reminders use available results. A client can still perform its ordinary lookup when it needs previous context.

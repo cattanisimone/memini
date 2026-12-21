@@ -4,10 +4,15 @@ Use this path when Raw and Wiki should stay in local Git repositories and your a
 
 ## First note
 
-Install [uv](https://docs.astral.sh/uv/), Git and Node.js 22+ on macOS or Linux. Run the following in a fresh account. Downloading software requires network access. The note exercise runs locally.
+Install [uv](https://docs.astral.sh/uv/), Git and Node.js 22+ on macOS or Linux. Downloading software requires network access. The note exercise runs locally.
+
+The [guided installation](../README.md#install-locally) uses `memini init`. For automation, `memini init --local` does the same offline trial in a new directory and prints a read-only MCP entry. A failed trial discards the staging directory. Repeating the command on an existing instance preserves its settings and leaves the queue alone. Choose `--empty` or use the lower-level setup path below to start without a sample.
+
+If you have already installed the CLI, skip the first command. If you have already initialized this instance, start with `memini local status`.
 
 ```sh
-uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git"
+memini_version=v0.1.1
+uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini setup --local
 memini local status
 memini local remember "The buoy samples at dawn." --key first-note
@@ -35,6 +40,16 @@ Setup creates a private directory with bare Git stores `raw.git` and `wiki.git`,
 
 ## Connect an assistant
 
+Preview the entry for your client. For a custom instance include `--root PATH` after `--local`.
+
+```sh
+memini connect codex --local
+memini connect claude-code --local
+memini connect cursor --local
+```
+
+For Codex or Claude Code, check for an existing `memini-local` entry before adding `--apply`. Cursor prints JSON for manual integration. Grant `--allow-capture` only if you want to let this client write notes. Preview and application use the same setting. Refresh the registration after changing the executable path.
+
 Register the installed executable as a **stdio** server in a trusted local client. Use the absolute path printed by `command -v memini` if the client has a different PATH. For clients that accept JSON, this example uses the default root.
 
 ```json
@@ -60,6 +75,8 @@ Run `memini local dream` before searching for a new note. Read-only clients cann
 
 ## Choose a model
 
+During guided setup you can save a provider and model for this instance. For unattended setup the equivalent is `memini init --local --provider claude --model sonnet`. Memini keeps the preference in `memini.json`. Both the first note and plain `memini local dream` stay offline. Running `memini local dream --configured` explicitly uses that saved choice for one pass. Selecting a hosted model may incur usage charges and sends selected excerpts to its provider.
+
 Use the default offline writer first. To send selected Raw and Wiki excerpts to a provider, sign in under the worker's account and explicitly choose **one** of the following commands for that pass.
 
 ```sh
@@ -80,6 +97,14 @@ review_when_idle = false
 guidance_file = "preferences.md"
 ```
 
+### Sensitivity labels
+
+A model-backed Dreamer can use [instance guidance](workers.md#instance-and-provider-settings) to classify pages. For example, put the following instruction in the Markdown file selected by `guidance_file`.
+
+> When supported by evidence, use the classification dimensions `sensitivity` with paths `internal` or `confidential`, and `ownership` with `company-ip`. Leave uncertain dimensions absent. Preserve existing owner classifications.
+
+These are descriptive categories. They do not restrict access, redact content or block model requests, client reads, exports or backups. The offline writer quotes notes without assigning sensitivity. Keep restricted material in a separate instance with approved clients, storage and providers. Never rely on missing labels to establish that a page is safe to share.
+
 ## Optional multilingual search
 
 For local E5 embeddings, install the `[local,embeddings]` extras together and start Docker with Compose v2 on a local Unix socket context. Use a separate environment for the expanded installation if you already have the CLI. Keep the prior environment available during upgrades.
@@ -98,6 +123,6 @@ Run `memini local index` after Dreamer changes the Wiki. Check the returned Wiki
 
 ## Backup and recovery
 
-Stop clients and writers, stop the optional index and back up the entire private instance directory to protected storage. Keep the installed version and model preferences with the backup. Git retains prior versions, including withdrawn material. Restrict access to all copies. A database volume is a separate copy of derived data.
+Backups are manual. Choose a protected destination, such as an encrypted external drive or a folder of encrypted archives synchronized by your storage provider. Keep the live repositories outside synchronized folders. Stop clients and writers, stop the optional index and back up the entire private instance directory to protected storage. Keep the installed version and model preferences with the backup. Git retains prior versions, including withdrawn material. Restrict access to all copies. A database volume is a separate copy of derived data.
 
 To verify a restore, use an isolated machine or account with the same port, no running writers and no access to the original Docker daemon. Restore the directory with owner-only permissions. Check both bare stores with `git fsck`, then run `memini local status`. Rebuild a configured index with `memini local index`. Verify one search, fetch and citation before reconnecting clients. Avoid running two copies with the same Compose project on the same host.
