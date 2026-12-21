@@ -37,8 +37,9 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--hybrid", action="store_true", help="stage worker and database files for hosted services")
     setup.add_argument("--root", type=Path, help="dedicated instance directory outside Git")
     setup.add_argument("--port", type=int, help="fixed local citation and UI port (default 8787)")
-    from . import backup
+    from . import backup, export_policy
     backup.arguments(command, commands)
+    export_policy.arguments(command, commands)
     from .collectors import CATALOG
     readers = command(commands, "collectors", "manage opt-in imports of selected files into local Raw")
     readers.add_argument("--root", type=Path, help="directory created by init --local")
@@ -430,7 +431,10 @@ def main(argv=None):
             if result is not None:
                 print(json.dumps(result) if args.json else welcome(result))
                 return 0
-        if args.command == "backup":
+        if args.command in ("classify", "export"):
+            from .export_policy import run
+            result = run(args)
+        elif args.command == "backup":
             from .backup import run
             result = run(args)
         elif args.command == "collectors":

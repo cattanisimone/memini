@@ -165,7 +165,7 @@ def preferences(root):
     from .collectors import CATALOG, enabled
     files = {installation.PRIVATE, "instance.toml"}
     files.update(f"collector-{name}.json" for name in CATALOG if enabled(root, name))
-    for optional in ("policy.toml", "architecture.json"):
+    for optional in ("policy.toml", "classifications.json", "architecture.json"):
         if (root / optional).exists():
             files.add(optional)
     agents = tomllib.loads((root / "instance.toml").read_text()).get("agents", {})
@@ -220,7 +220,7 @@ def unpack(plain, folder):
                 path = Path(entry.filename.removeprefix("config/"))
                 if (path.is_absolute() or ".." in path.parts or entry.file_size > 1024 * 1024
                         or (path.suffix != ".md" and not re.fullmatch(
-                            r"(memini\.json|instance\.toml|policy\.toml|architecture\.json|collector-[a-z]+\.json)",
+                            r"(memini\.json|instance\.toml|policy\.toml|classifications\.json|architecture\.json|collector-[a-z]+\.json)",
                             path.as_posix()))):
                     raise ValueError("Unexpected preference")
                 target = folder / path

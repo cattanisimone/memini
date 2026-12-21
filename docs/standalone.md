@@ -11,7 +11,7 @@ The [guided installation](../README.md#install-locally) uses `memini init`. For 
 If you have already installed the CLI, skip the first command. If you have already initialized this instance, start with `memini local status`.
 
 ```sh
-memini_version=v0.2.0
+memini_version=v0.3.0
 uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini setup --local
 memini local status
@@ -103,7 +103,7 @@ A model-backed Dreamer can use [instance guidance](workers.md#instance-and-provi
 
 > When supported by evidence, use the classification dimensions `sensitivity` with paths `internal` or `confidential`, and `ownership` with `company-ip`. Leave uncertain dimensions absent. Preserve existing owner classifications.
 
-These are descriptive categories. They do not restrict access, redact content or block model requests, client reads, exports or backups. The offline writer quotes notes without assigning sensitivity. Keep restricted material in a separate instance with approved clients, storage and providers. Never rely on missing labels to establish that a page is safe to share.
+Labels describe a page. An optional [export policy](export-policy.md) enforces allowed labels for a reviewed text copy and can restrict provider calls. Client reads and backups retain the full content. The offline writer quotes notes without assigning sensitivity. Keep restricted material in a separate instance with approved clients, storage and providers. Never rely on missing labels to establish that a page is safe to share.
 
 ## Optional multilingual search
 

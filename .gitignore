@@ -25,6 +25,7 @@ instance.toml
 backup-history.json
 backup.json
 policy.toml
+classifications.json
 *.p12
 *.pfx
 *.sqlite*

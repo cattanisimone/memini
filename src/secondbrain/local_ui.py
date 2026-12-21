@@ -95,10 +95,12 @@ class LocalHandler(Handler):
 
 
 def serve_ui(root, cfg):
-    from . import backup
+    from . import backup, export_policy
     from .collectors import catalog
     active = [item["name"] for item in catalog(root) if item["enabled"] and item["installed"]]
     readers = b' data-imports="' + ", ".join(active).encode("ascii") + b'"' if active else b""
+    if (root / export_policy.POLICY).exists() and export_policy.load(root).get("targets"):
+        readers += b' data-exports="configured"'
     if (root / backup.SETTINGS).is_file():
         readers += b' data-backup="configured"'
     with Server("127.0.0.1", cfg["port"], LocalReader(root), handler=LocalHandler) as server:
