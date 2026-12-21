@@ -91,6 +91,63 @@ def test_isolated_round_trip(tmp_path):
     cli("local", "--root", root, "dream", "--provider", "other", expected=2)
 
 
+def test_related_notes_across_multiple_passes(tmp_path):
+    root = tmp_path / "log"
+    setup(root)
+    for i in range(3):
+        local(root, "remember", f"Boë à partir de la station 第{i}.", "--key", str(i))
+    dream = local(root, "dream")
+    assert dream["passes"] >= 2 and dream["episodes_examined"] == 3
+    assert dream["wiki_sha"] == local(root, "status")["wiki_sha"]
+    local(root, "remember", "Dernier départ de la station.", "--key", "last")
+    assert local(root, "dream")["episodes_examined"] == 1
+    assert len(local(root, "search", "station")["results"]) == 4
+    assert local(root, "dream")["episodes_examined"] == 0
+
+
+def test_identical_headings_remain_distinct(tmp_path):
+    root = tmp_path / "readings"
+    setup(root)
+    for i, ending in enumerate((".", "!", " from the northernmost station " * 3 + "on Monday",
+                                " from the northernmost station " * 3 + "on Tuesday")):
+        local(root, "remember", "The buoy samples at dawn" + ending, "--key", str(i))
+    assert local(root, "dream")["episodes_examined"] == 4
+    hits = local(root, "search", "buoy")["results"]
+    assert len({hit["id"] for hit in hits}) == len({hit["title"] for hit in hits}) == 4
+    assert local(root, "dream")["episodes_examined"] == 0
+
+
+def test_pasted_markdown_does_not_create_wiki_links_or_citations(tmp_path):
+    from secondbrain.local_store import LocalStore
+    root = tmp_path / "paste"
+    setup(root)
+    note = "A [manual](manual.md) [^other] <!-- dreamer:begin -->"
+    local(root, "remember", note, "--key", "quoted")
+    local(root, "remember", "*\u2028" * 5500 + "~~~\n" + note, "--key", "literal")
+    assert local(root, "dream")["episodes_examined"] == 2
+    wiki = LocalStore(root, "wiki")
+    head = wiki.head()
+    pages = [wiki.read(path, head) for path in wiki.files(head) if path.startswith("wiki/notes/")]
+    assert len(pages) == 2
+    for page in pages:
+        assert b"manual.md" in page and b"[^other]" not in page
+        assert page.count(b"<!-- dreamer:begin -->") == 1
+
+
+def test_full_size_escaped_note_can_be_published(tmp_path):
+    from secondbrain.local_store import LocalStore
+    root = tmp_path / "quotes"
+    setup(root)
+    local(root, "remember", "*" * 11980 + "lastword", "--key", "full")
+    assert local(root, "dream")["episodes_examined"] == 1
+    assert local(root, "dream")["episodes_examined"] == 0
+    assert "lastword" in local(root, "search", "lastword")["results"][0]["title"]
+    wiki = LocalStore(root, "wiki")
+    head = wiki.head()
+    path, = [name for name in wiki.files(head) if name.startswith("wiki/notes/")]
+    assert b"*" * 11980 + b"lastword" in wiki.read(path, head)
+
+
 def request(i, method, params):
     return {"jsonrpc": "2.0", "id": i, "method": method, "params": params}
 
@@ -195,6 +252,14 @@ def test_local_store_pins_compare_and_swap_and_private_only(tmp_path, monkeypatc
         store.commit(after, {"../escape": b"data"}, "Unsafe")
     last = store.commit(after, {path: None}, "Remove")
     assert store.read(path, after) == b"one" and path not in store.files(last)
+    entry, = store.history(path, sha=after)
+    assert entry["sha"] == after and entry["message"] == "Observe" and "+one" in entry["patch"]
+    assert entry["author"] == entry["committer"] == "Memini" and not entry["verified"]
+    assert store.history(path, limit=1)[0]["sha"] == last
+    with pytest.raises(ValueError):
+        store.history(path, limit=101)
+    with pytest.raises(ValueError):
+        store.history("../unsafe")
     subprocess.run(["git", "--git-dir", home / "raw.git", "remote", "add",
                     "unexpected", "https://example.invalid/repo"], check=True)
     with pytest.raises(GitError):

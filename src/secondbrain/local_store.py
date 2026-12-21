@@ -105,6 +105,24 @@ class LocalStore:
             raise GitError("Content differs from its Git identifier.")
         return data
 
+    def history(self, path, limit=10, *, sha=None):
+        """Read only this file's history at the revision selected by Dreamer."""
+        if not 1 <= limit <= 100:
+            raise ValueError("History limit must be between 1 and 100")
+        self._check()
+        start = oid(sha) if sha is not None else self.head()
+        revisions = self.git("log", f"-n{limit}", "--format=%H", start, "--", valid_path(path))
+        entries = []
+        for revision in revisions.decode().splitlines():
+            detail = self.git("show", "--no-ext-diff", "--no-textconv", "--no-color",
+                              "--format=%cI%x00%an%x00%cn%x00%B%x00", "--patch",
+                              oid(revision), "--", path)
+            date, author, committer, message, patch = detail.decode("utf-8", "replace").split("\0", 4)
+            entries.append({"sha": revision, "message": message.rstrip("\n"), "date": date,
+                            "author": author or None, "committer": committer or None,
+                            "verified": False, "patch": patch.lstrip("\n")[:16000] or None})
+        return entries
+
     def commit(self, base_sha, changes, message):
         if not self.write:
             raise GitError("Read-only local store.")

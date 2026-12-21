@@ -49,6 +49,22 @@ def capture(store, key, payload):
     raise RuntimeError("Concurrent writes. Retry with the same key.")
 
 
+def quoted_note(text, key):
+    """Keep the entire note and its citation within the publisher's body limit."""
+    citation = f"\n\nSource [^{key}]"
+    content = re.sub(r"([\\\x60*_\[\]()<>#!|~])", r"\\\1", text)
+    quote = "\n".join("> " + line for line in content.splitlines())
+    body = "## Note\n\n" + quote + citation
+    if len(body) <= 24000:
+        return body
+    # Fenced text needs no per-character Markdown escaping. The publisher
+    # still recognizes control markers, dated facts and citations in code.
+    literal = text.replace("<!--", r"<\!--").replace("[^", r"[\^")
+    lines = [("\\" if re.match(r" {0,3}~~~|- \[", line) else "") + line
+             for line in literal.splitlines()]
+    return "## Note\n\n~~~text\n" + "\n".join(lines) + "\n~~~" + citation
+
+
 def offline_notes(prompt):
     """One cited page per plain note. No inference, instructions or external tools."""
     actions = []
@@ -59,14 +75,12 @@ def offline_notes(prompt):
         payload = json.loads(row["text"])
         text = payload["text"].strip()
         label = hashlib.sha256(source["evidence_id"].encode()).hexdigest()[:20]
-        # Render the note as literal text. Prevent Markdown directives and synthetic citations.
-        title = " ".join(re.findall(r"[\w'-]+", text))[:72].strip(" '-_") or "Note " + label[:8]
-        content = re.sub(r"([\\\x60*_\[\]<>#!|~])", r"\\\1", text)
-        body = "\n".join("> " + line for line in content.splitlines())
+        heading = " ".join(re.findall(r"[\w'-]+", text))[:72].strip(" '-_") or "Note"
+        title = f"{heading} · {label[:12]}"
         key = source["id"]
         actions.append({"op": "write", "path": f"wiki/notes/{label}.md", "id": "note-" + label,
                         "type": "observation", "title": title, "context": "notes",
-                        "source_keys": [key], "body": f"## Note\n\n{body}\n\nSource [^{key}]"})
+                        "source_keys": [key], "body": quoted_note(text, key)})
     return {"actions": actions}
 
 
