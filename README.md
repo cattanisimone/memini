@@ -164,6 +164,9 @@ The Dreamer can turn separate, cited observations into one searchable
 question and a short answer with limits. It checks for contrary evidence,
 keeps the original pages, and withdraws untouched syntheses when their
 premises change. See [the comparison and its limits](docs/reflection.md).
+Dreamer records which version wrote a page. When an editorial rule improves,
+it can [recheck older pages during normal review](docs/workers.md#incremental-knowledge-review)
+without a full backfill.
 
 An **extractor** reads one source and publishes evidence to **Raw**. The framework handles retries and checkpoints. An adapter defines how to read the source. Your private configuration gives each instance an ID, source settings and schedule. [Preview two fictional readings or build an adapter](docs/extractors.md).
 
