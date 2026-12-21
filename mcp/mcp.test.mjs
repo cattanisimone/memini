@@ -1011,3 +1011,146 @@ test("reference question preserves original hits and refuses to mix revisions",a
   const changing=service({searchDB:async p=>({wiki_sha:p.p_query===query?head:old,metadata_ready:true,results:[]})});
   await assert.rejects(changing.search({query}),/index change/);
 });
+
+import {referenceRanking, referenceVariants, synthesisRanking} from "./search-shadow.mjs";
+
+const topic="a1".repeat(12), subject="wiki/concepts/synthesis-"+topic+".md";
+const prompt="Which constraints matter across field surveys?";
+const variant="Quali vincoli contano in più campagne di ricerca?";
+const sample=i=>({path:i==="S"?subject:"wiki/notes/page-"+i+".md",wiki_sha:head,
+  context:"survey",type:"concept",title:"Example",excerpt:"Test passage"});
+function comparison({initial=[1,2,3],other=["S",2],numeric=true,synthesis=true,
+  active=true,forgotten=[],metadata={},skip=false,mutate=r=>r,profile="demo",fail=false,relaxed=true}={}) {
+  const events=[],queue=[],calls=[],embeddings=[],reads=[];
+  let rev=head;
+  const meta={id:"synthesis-"+topic,reflection_topic:topic,reflection_version:"8".repeat(64),
+    reflection_stamp:"9".repeat(64),type:"concept",context:"survey",depends_on:["field-a","field-b"],
+    sources:[{id:"case-a"},{id:"case-b"}],...metadata};
+  const svc=brainTools({wiki:{repo:"sample/wiki",head:async()=>rev,
+    read:async(path,sha)=>{
+      reads.push([path,sha]);
+      if(path===".brain/forget.json") return enc(JSON.stringify({version:1,entries:forgotten}));
+      return skip?null:enc("---\ncontent: test\n---\nBody");
+    }},
+    parseYaml:()=>meta,
+    embed:async q=>{embeddings.push(q);return {profile:embeddings.length===1?"demo":profile,embedding:[1]};},
+    searchDB:async p=>{
+      calls.push(p);
+      if(fail&&calls.length>1) throw Error("error containing private terms");
+      const data={wiki_sha:head,metadata_ready:true,relaxed,
+        results:(calls.length===1?initial:other).map(sample)};
+      return calls.length===1?data:mutate(data);
+    },shadow:active?{numeric,synthesis,defer:f=>queue.push(f),report:d=>events.push(d)}:null});
+  return {svc,queue,events,calls,embeddings,reads,change(){rev=old;}};
+}
+const synthesisRequest={query:prompt,filters:{synthesis_query:variant,context:"survey",type:"concept",project:"orchard",limit:5}};
+const datedQuestion="Che cosa è successo al sensore Station il 12 luglio 2025?";
+
+test("search discovery publishes the optional translation only for participating hosts",async()=>{
+  for(const enabled of [false,true,false]){
+    const handle=makeHandler({...config,service:service(),synthesisShadow:enabled});
+    const response=await (await handle(rpc(message("tools/list")))).json();
+    const search=response.result.tools.find(t=>t.name==="search");
+    assert.equal(search.inputSchema.properties.filters.properties.synthesis_query?.maxLength,enabled?512:undefined);
+    assert.deepEqual(search.securitySchemes[0].scopes,["brain:read"]);
+  }
+  for(const synthesis_query of [42,"","a\nb","x".repeat(513)]) {
+    await assert.rejects(service().search({query:prompt,filters:{synthesis_query}}),/alternate/);
+  }
+});
+
+test("secondary search is deferred, bounded, scoped and invisible to the caller",async()=>{
+  const base=comparison({active:false});
+  const expected=await base.svc.search(synthesisRequest);
+  assert.equal(base.queue.length,0);
+  const c=comparison();
+  const actual=await c.svc.search(synthesisRequest);
+  assert.deepEqual(actual,expected);
+  assert.equal(c.calls.length,1);
+  assert.equal(c.queue.length,1);
+  assert.equal(c.events.length,0);
+  await c.queue[0]();
+  assert.deepEqual(actual,expected);
+  assert.deepEqual(c.embeddings,[prompt,variant]);
+  assert.equal(c.calls.length,2);
+  assert.deepEqual(c.calls[1],{...c.calls[0],p_query:variant});
+  assert.deepEqual(c.calls[0].p_filters,{type:"concept",project:"orchard"});
+  assert.deepEqual(c.reads.at(-1),[subject,head]);
+  const [event]=c.events;
+  assert.equal(event.position,3);
+  assert.equal(event.outcome,"alternate");
+  assert.deepEqual(Object.keys(event).sort(),["arm","baseline_count","baseline_ms","encodings","lookups",
+    "outcome","position","result_count","shadow_ms"]);
+  assert.ok(!JSON.stringify(event).includes("survey"));
+});
+
+test("top two stay fixed and local synthesis avoids a second embedding",async()=>{
+  for(const initial of [[1,2,"S"],[1,2,3,4,"S"]]){
+    const c=comparison({initial});
+    const result=await c.svc.search(synthesisRequest);
+    await c.queue[0]();
+    assert.equal(c.embeddings.length,1);
+    assert.equal(c.calls.length,1);
+    assert.equal(c.events[0].outcome,initial.length===5?"local":"unchanged");
+    assert.deepEqual(result.results.map(r=>r.path),initial.map(i=>sample(i).path));
+    const replay=synthesisRanking(initial.map(sample),null,5);
+    assert.deepEqual(replay.rows.slice(0,3).map(r=>r.path),[1,2,"S"].map(i=>sample(i).path));
+    assert.equal(new Set(replay.rows.map(v=>v.path)).size,initial.length);
+  }
+  assert.equal(synthesisRanking([sample(1)],["S"].map(sample),3).source,"unchanged");
+  assert.equal(synthesisRanking([1,2,3].map(sample),[4,5,6,"S"].map(sample),3).source,"absent");
+});
+
+test("ignore stale, erased, unavailable or out-of-scope candidates",async()=>{
+  for(const option of [{profile:"changed"},{fail:true},{skip:true},{metadata:{reflection_version:"invalid"}},
+    {metadata:{reflection_stamp:null}},{metadata:{depends_on:["only"]}},{metadata:{sources:[]}},
+    {metadata:{context:"wrong"}},{metadata:{status:"archived"}},
+    {forgotten:[{id:"remove",page_ids:["field-b"],paths:[],evidence_ids:[]}]},
+    {mutate:r=>({...r,metadata_ready:false})},{mutate:r=>({...r,wiki_sha:old})},
+    {mutate:r=>({...r,results:[{...sample("S"),wiki_sha:old}]})},
+    {mutate:r=>({...r,results:[{...sample("S"),context:"elsewhere"}]})},{moved:true}]) {
+    const c=comparison(option);
+    const original=await c.svc.search(synthesisRequest);
+    if(option.moved)c.change();
+    await c.queue[0]();
+    assert.equal(c.events[0].outcome,"discarded");
+    assert.equal(c.events[0].result_count,0);
+    assert.equal(original.results[2].path,sample(3).path);
+    assert.doesNotMatch(JSON.stringify(c.events),/private terms/);
+  }
+});
+
+test("no expansion on literal, filtered, disabled or strict searches",async()=>{
+  for(const [query,filters,options] of [
+    [prompt,{},{}],[prompt,{synthesis_query:variant},{synthesis:false}],
+    [prompt,{synthesis_query:variant},{relaxed:false}],
+    [prompt,{synthesis_query:variant,limit:2},{}],[prompt,{synthesis_query:prompt},{}],
+    [datedQuestion,{}, {numeric:false}],[datedQuestion,{mode:"lexical"},{}],
+    [datedQuestion,{kind:"decision"},{}],[datedQuestion,{valid_at:"2025-01-01"},{}],
+    [datedQuestion,{include_indexes:true},{}],[datedQuestion,{group_by:"passage"},{}],
+    ['Did "Station" change in 2025?',{},{}],["Year 2025 AND Station?",{},{}],
+    ["Qual è il costo del 12 maggio 2025?",{},{}],["AX-123",{},{}]]) {
+    const c=comparison({initial:[],...options});
+    await c.svc.search({query,filters});
+    assert.equal(c.queue.length,0,query);
+  }
+});
+
+test("numeric recovery preserves date and code, joins distinct ranks, never changes empty results",async()=>{
+  assert.deepEqual(referenceVariants("Dove sono i risultati di QA-99.3 del 12 luglio 2025?"),
+    ["QA-99.3 12 luglio 2025","QA-99.3 12 July 2025"]);
+  const c=comparison({initial:[],other:[1,2]});
+  const actual=await c.svc.search({query:datedQuestion,filters:{limit:3,context:"survey"}});
+  await c.queue[0]();
+  assert.deepEqual(actual.results,[]);
+  assert.equal(actual.fallback_reason,"exact_query");
+  assert.deepEqual(c.embeddings,[]);
+  assert.deepEqual(c.calls.slice(1).map(p=>p.p_query),["Station 12 luglio 2025","Station 12 July 2025"]);
+  for(const p of c.calls) assert.deepEqual(p,{...c.calls[0],p_query:p.p_query,p_embedding:null,p_profile:null});
+  assert.equal(c.events[0].lookups,2);
+  assert.equal(c.events[0].result_count,2);
+  assert.deepEqual(referenceRanking([[1,2,3],[2,4,5]].map(l=>l.map(sample)),4),[1,2,4,3].map(sample));
+  const ok=comparison({initial:[1]});
+  await ok.svc.search({query:datedQuestion});
+  assert.equal(ok.queue.length,0);
+});

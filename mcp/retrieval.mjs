@@ -1,7 +1,9 @@
 import {Problem, digest, limitedText, requireInput, wikiPath} from "./util.mjs";
 
 export function searchOptions(filters) {
-  const {context=null,limit=10,mode="hybrid",...options}=filters;
+  const {context=null,limit=10,mode="hybrid",synthesis_query:alternate,...options}=filters;
+  requireInput(alternate===undefined || (limitedText(alternate,512) && !/[\r\n]/.test(alternate)),
+    "Expected a short alternate question on one line.");
   requireInput((context===null || limitedText(context,256)) && Number.isInteger(limit) &&
     limit>=1 && limit<=50 && ["hybrid","lexical"].includes(mode),"Invalid context, limit or mode.");
   for (const [k,v] of Object.entries(options)) {
@@ -12,7 +14,7 @@ export function searchOptions(filters) {
       ["project","type"].includes(k) && limitedText(v,160);
     requireInput(ok,"Unknown or invalid search filter.");
   }
-  return {context,limit,mode,options};
+  return {context,limit,mode,options,alternate};
 }
 
 const footnote=/\[\^([a-zA-Z0-9._:-]+)\]/g;

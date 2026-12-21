@@ -35,7 +35,7 @@ package-dir = {"" = "src", "secondbrain.mcp" = "mcp", "secondbrain.config" = "co
 [tool.setuptools.package-data]
 "secondbrain.config" = ["jobs.example.json", "capabilities.json"]
 "secondbrain.deploy.supabase" = ["config.toml", "functions/memini-mcp/*.ts", "functions/memini-e5/index.ts", "functions/memini-e5/encoder.mjs"]
-"secondbrain.mcp" = ["mod.ts", "github.mjs", "standalone.mjs", "handler.mjs", "ideas.mjs", "projects.mjs", "retrieval.mjs", "service.mjs", "util.mjs"]
+"secondbrain.mcp" = ["mod.ts", "github.mjs", "standalone.mjs", "handler.mjs", "ideas.mjs", "projects.mjs", "retrieval.mjs", "search-shadow.mjs", "service.mjs", "util.mjs"]
 secondbrain = ["sql/*.sql", "ui/index.html", "ui/*.js", "ui/*.png"]
 
 [tool.pytest.ini_options]

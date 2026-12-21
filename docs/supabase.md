@@ -157,3 +157,7 @@ python3 deploy/supabase/e5/check.py probe \
 The fixed probe must return two normalized vectors with cosine similarity of at least 0.995. Check that the project reader token is current. The worker uses it for vocabulary access and to verify timestamped signatures on `/embed`. A health response alone only confirms reachability.
 
 To enable this route, remove any existing `BRAIN_EMBED_URL` override, set `BRAIN_ENABLE_EDGE_E5=1` in project secrets and test a short natural-language query. Verify `mode`, `fallback_reason` and the cited page. Requests over the worker's text or token limits can fall back to lexical search. To disable the route, set `BRAIN_ENABLE_EDGE_E5=0` and retest. Disabling the route leaves the separate function and model storage in place.
+
+## Verify search comparisons
+
+Both comparisons default to off. Set either switch to `1` on a hosted gateway to enable it. Check the active deployment and inspect `tools/list` as a reader. Use a fictional reference that returns no result and a general question with a second-language formulation. Check [shadow events and their read limits](../mcp/README.md#shadow-evaluation). Verify the returned search and citations are unchanged. Compare service latency separately from the reported background duration. Disable an arm independently if its extra calls exhaust quotas.

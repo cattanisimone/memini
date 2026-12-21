@@ -22,6 +22,8 @@ const citableFields = {id:{type:"string"},title:{type:"string"},url:{type:"strin
 const tools = [
   {name:"search",description:"Search Wiki pages when prior work matters. A topic recall_hint is a possible link only. For simple recall start with limit 3. Cite a complete excerpt with direct_refs only if its cited text fully answers a low-risk question without conflict. Otherwise verify with fetch. valid_at only matches explicitly dated decisions or preferences.",
     inputSchema:{type:"object",properties:{query:{type:"string"},filters:{type:"object",properties:{
+      synthesis_query:{type:"string",minLength:1,maxLength:512,
+        description:"Optional shadow evaluation only. For a general pattern or principle, translate the same question into a second archive language. Omit for facts, codes and dates. Does not change returned results."},
       context:{type:"string"},limit:{type:"integer",minimum:1,maximum:50},
       include_indexes:{type:"boolean"},group_by:{type:"string",enum:["page","passage"]},
       project:{type:"string"},type:{type:"string"},kind:{type:"string",enum:["decision","preference"]},
@@ -66,7 +68,12 @@ const rpc = (id,obj,status=200,headers={}) => jsonResponse({jsonrpc:"2.0",id,...
 const obscure = e => e instanceof Problem ? e.message : "The service could not complete the request.";
 const status = e => e instanceof Problem ? e.status : 503;
 
-export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],authorize,service}) {
+export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],authorize,service,synthesisShadow=false}) {
+  const advertised=structuredClone(tools);
+  if(!synthesisShadow) {
+    const search=advertised.find(tool=>tool.name==="search");
+    delete search.inputSchema.properties.filters.properties.synthesis_query;
+  }
   const resource=new URL(resourceURL);
   if (resource.search || resource.hash || resource.username || resource.password ||
     !["http:","https:"].includes(resource.protocol)) throw Error("Invalid BRAIN_MCP_URL.");
@@ -86,7 +93,7 @@ export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],auth
     return {"WWW-Authenticate":"Bearer "+params.join(", ")};
   }
   function allowedTools(principal) {
-    return tools.filter(tool => Object.hasOwn(service,tool.name) &&
+    return advertised.filter(tool => Object.hasOwn(service,tool.name) &&
       (!principal || principal.scopes.includes(scopes[tool.name])));
   }
   const supportedScopes=[...new Set(allowedTools().map(tool=>scopes[tool.name]))];

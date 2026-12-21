@@ -2,6 +2,8 @@ import { Problem, digest, hexSHA, json, limitedText, object, parseForget, requir
 
 import {explainPage, modelSection, passageRefs, projectPage, searchOptions, topicMatch, validDay} from "./retrieval.mjs";
 
+import {observeSearch} from "./search-shadow.mjs";
+
 const sizeLimit = 1024 * 1024;
 function checkedBase(value) {
   if (value === undefined || value === "https://github.com" || value === "https://github.com/") return "https://github.com";
@@ -47,7 +49,7 @@ function blocked(entries,path,meta,markdown) {
   );
 }
 
-export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=>{},parseYaml,projects,forgetWriters = [],sourceBase="https://github.com"}) {
+export function brainTools({wiki,raw,embed,searchDB,contextDB,shadow,report=(_summary)=>{},parseYaml,projects,forgetWriters = [],sourceBase="https://github.com"}) {
   const origin=checkedBase(sourceBase);
   const sourcePage=(repo,path,sha) =>
     origin + "/" + repo + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
@@ -198,6 +200,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
   }
 
   async function search(args) {
+    const started=performance.now();
     let {query,filters={}}=args;
     if(typeof query==="string" && query.startsWith("brain:filters ")){
       const cut=query.indexOf("\n");
@@ -211,7 +214,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
       query=query.slice(cut+1);
     }
     requireInput(limitedText(query,4000) && object(filters),"Expected query and optional filters.");
-    const {context,limit,mode,options}=searchOptions(filters);
+    const {context,limit,mode,options,alternate}=searchOptions(filters);
     const active=await policy();
     const precise=/[0-9"“”]/.test(query);
     // Page vectors describe whole passages, never an isolated dated assertion.
@@ -247,6 +250,26 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,report=(_summary)=
     const diagnostics={requested_mode:mode,mode:vector?.embedding && !reason?"hybrid":"lexical",
       fallback_reason:reason,relaxed:recovered||data.relaxed===true,metadata_ready:data.metadata_ready};
     report({...diagnostics,result_count:rows.length});
+    if(shadow && current && data.wiki_sha===active.sha && data.metadata_ready===true) {
+      observeSearch({shadow,params,data,diagnostics,alternate,searchDB,embed,
+        elapsed:Math.round(performance.now()-started),
+        current:()=>stillCurrent(active),
+        verify:async row=>{
+          if(active.entries.some(entry=>entry.paths.includes(row.path))) return false;
+          const bytes=await wiki.read(row.path,active.sha,sizeLimit);
+          if(!bytes) return false;
+          const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+          const meta=frontmatter(text,parseYaml);
+          return row.path==="wiki/concepts/synthesis-"+meta.reflection_topic+".md" &&
+            meta.id==="synthesis-"+meta.reflection_topic && meta.type==="concept" &&
+            [undefined,"current","active"].includes(meta.status) && meta.context===row.context &&
+            /^[a-f0-9]{64}$/.test(meta.reflection_version) && /^[a-f0-9]{64}$/.test(meta.reflection_stamp) &&
+            Array.isArray(meta.depends_on) && new Set(meta.depends_on).size>=2 &&
+            meta.depends_on.every(id=>limitedText(id,512)) &&
+            Array.isArray(meta.sources) && meta.sources.length>=2 &&
+            !blocked(active.entries,row.path,meta,text);
+        }});
+    }
     const complete=current&&data.wiki_sha===active.sha&&diagnostics.mode==="hybrid"&&data.relaxed===false&&
       data.metadata_ready===true&&!dated&&!precise&&options.group_by!=="passage"&&!options.include_indexes;
     const hint=complete&&limit>=3&&topicMatch(query,rows);

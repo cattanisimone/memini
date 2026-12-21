@@ -259,6 +259,8 @@ Memini is a personal project shared for technical review. See the [development n
 
 ## Design influences
 
+[Microsoft's query rewriting guidance](https://learn.microsoft.com/en-us/azure/search/semantic-how-to-query-rewrite) informed the decision to preserve the original question and keep identifiers intact. [Bruch, Gai and Ingber](https://arxiv.org/abs/2210.11934) motivated comparing rank fusion with fixed-position insertion. The [MCP comparison](mcp/README.md#shadow-evaluation) runs with the existing search service. It adds no translation provider or external search dependency.
+
 [Hindsight observations](https://hindsight.ai/oss/1.1/developer/observations)
 inspired retaining the premises of a synthesis. [Supermemory](https://supermemory.ai/research/longmembench/)
 distinguishes derivation from updates. [Zep](https://help.getzep.com/graph-overview)

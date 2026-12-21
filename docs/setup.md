@@ -124,3 +124,7 @@ Run the helper from the code checkout with the Markdown file on stdin. Keep YAML
 Choose a lowercase slug beginning with a letter, up to 48 letters, digits or hyphens. The registry limit is 32 KiB. Each page must have an explicit stable ID, at most five path components and no more than 128 KiB. Select up to four sections per page and six increasing offsets per section. Each selected line ends with generated source references backed by unique immutable Raw pins. The combined response text is capped at 5,000 characters.
 
 A wording correction with unchanged citation slots is read at the new revision. Changes to source pins, selected section layout, validity, supersession, context or visibility require review. Read the updated section and its evidence before regenerating a selector. Removing the slug disables it. No data backfill or schema upgrade is needed. See [read behavior](../mcp/README.md#mental-models).
+
+## Optional retrieval measurements
+
+Both comparisons default to off. Set either switch to `1` on a hosted gateway to enable it. The switches are `BRAIN_SHADOW_NUMERIC` and `BRAIN_SHADOW_SYNTHESIS`. Restart the hosted worker after configuration changes and refresh the client's tool list. Check that the translated question field appears only when the synthesis comparison is available. See [eligibility, permissions and costs](../mcp/README.md#shadow-evaluation).
