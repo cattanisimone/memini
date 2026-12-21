@@ -15,9 +15,9 @@ Use [MCP capture](../mcp/README.md) for a single note. Use the existing [account
 
 ## Optional readers
 
-Install [Mail](../packages/mail/README.md) separately for Gmail and optional
+Bind the included [Mail adapter](mail.md) explicitly for Gmail and optional
 Calendar. The host chooses each account, consent, session and selection
-policy. The core retains all built-in readers without installing this module.
+policy. Importing a single `.eml` file needs none of these bindings.
 A private reader can register with the same runner without becoming a public
 package. Programs outside the ingestion path need no registration.
 

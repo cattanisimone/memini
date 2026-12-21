@@ -13,14 +13,14 @@ CATALOG = {
     "text": ("One UTF-8 note", (".txt", ".md")),
     "whatsapp": ("Selected text transcript, all speakers", (".txt",)),
     "chatgpt": ("Your text on one conversation's active branch", (".json",)),
-    "mail": ("Plain body only, requires the optional Mail package", (".eml",)),
+    "mail": ("Plain message body without headers or attachments", (".eml",)),
 }
 MAX_BYTES = 2 * 1024 * 1024
 
 
 def available(name):
     if name != "mail":
-        return True
+        return name in CATALOG
     try:
         from memini_collector_mail import exported_note
         return callable(exported_note)
@@ -105,7 +105,7 @@ def import_selected(name, path, *, enabled, writer=None, accept=None):
     if name not in CATALOG or enabled is not True:
         raise RuntimeError("Enable this collector for this instance before selecting a file.")
     if not available(name):
-        raise RuntimeError("Install the matching collector package first.")
+        raise RuntimeError("Reinstall Memini to restore the missing reader.")
     note = selected(name, path)
     if accept is not None and accept(note) is not True:
         raise RuntimeError("The instance rejected this note.")
@@ -127,7 +127,7 @@ def manage(args):
     name = args.name
     active = enabled(root, name)
     if args.action != "disable" and not available(name):
-        raise RuntimeError("Install the matching memini-collector-mail package alongside Memini first.")
+        raise RuntimeError("Reinstall Memini to restore the missing reader.")
     if args.action in ("enable", "disable"):
         allow = args.action == "enable"
         marker = f"collector-{name}.json"
@@ -152,7 +152,7 @@ def describe(data):
         for item in data["collectors"]:
             state = "enabled" if item["enabled"] else "disabled"
             if not item["installed"]:
-                state = "needs package"
+                state = "unavailable"
             lines.append(f"{item['name']:10}  {state:14}  {item['description']}")
         return "\n".join(lines)
     if "enabled" in data:

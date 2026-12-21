@@ -2,6 +2,8 @@
 
 ## Upgrade or roll back with uv
 
+Version `v0.5.0` includes four [file readers](collectors.md) in one Python distribution. Existing choices and import receipts stay in the instance. New instances start with all readers disabled. The `memini_collector_mail` Python import remains available to account adapters.
+
 Version `v0.4.0` adds [instance extensions](instance-extensions.md) for writers, process descriptions, project exclusions, agent preferences and worker selection. Keep affected jobs stopped if rolling back to a version that lacks their settings.
 
 Version `v0.3.0` adds [reviewed exports](export-policy.md) and optional provider restrictions (`export_policy=1`). Stop model-backed writers before rolling back to a version that ignores the policy.
@@ -12,10 +14,10 @@ The local CLI uses [uv tools](https://docs.astral.sh/uv/guides/tools/) and stand
 
 1. Run `uv tool list --show-paths` and `memini --version`. Record the previous tag or full commit and all extras and optional packages. Several older commits share version 0.1.0. Use the actual installed revision for rollback.
 2. Stop clients, viewers and writers. Make a [private backup](standalone.md#backup-and-recovery). Check which executable is on PATH. Only replace a uv tool you own.
-3. Reinstall the selected version with the same extras. This example assumes a local installation. Use `[local,embeddings]` if applicable. Retain the matching [Mail package](collectors.md#optional-mail-package) with `--with` when needed.
+3. Reinstall the selected version with the same extras. This example assumes a local installation. Use `[local,embeddings]` if applicable. For 0.5 or later omit the old `--with memini-collector-mail` option. Use a fresh environment when upgrading with pip. The old Mail distribution has a conflicting dependency and owns the same import path.
 
 ```sh
-memini_version=v0.4.0
+memini_version=v0.5.0
 uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini --version
 memini doctor --local
@@ -25,10 +27,12 @@ memini local status
 Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. If you need to revert, reinstall the previous Git revision. For example, the following commands restore the previous tagged CLI for a local installation without optional packages.
 
 ```sh
-previous=v0.3.0
+previous=v0.4.0
 uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$previous"
 memini local status
 ```
+
+If Mail was installed separately, restore it during rollback with `--with "memini-collector-mail @ git+https://github.com/cattanisimone/memini.git@$previous#subdirectory=packages/mail"` on the 0.4 installation command.
 
 Switching versions preserves your instance directory, including new notes. Keep the backup for data recovery. For a virtual environment managed separately, keep the previous environment and switch back to it. Hybrid services follow [their own upgrade steps](deployment.md#upgrading-an-existing-index).
 
@@ -73,9 +77,7 @@ means those options are available. An absent key means the installation
 must keep its old adapter or stop before switching. Inspect capabilities
 from the pinned revision before applying patches. None enable a feature.
 
-The optional [Mail module](../packages/mail/README.md) has its own wheel.
-Install it only in environments that bind an approved reader. A build creates
-both wheels. No optional reader is installed by the core.
+With `bundled_collectors=1`, a build produces one `memini_workbench` wheel and its Python source distribution (`.tar.gz`). The [Mail adapter](mail.md) requires a separate binding for live access. Only the wheel and Python source distribution belong on PyPI. The `memini-runtime` gateway archive, `release.json` and `SHA256SUMS` stay with the deployment artifacts.
 
 The flags `guided_init=1`, `local_doctor=1` and `file_collectors=1` identify the additional commands. Check the per-instance catalog separately for installed readers.
 

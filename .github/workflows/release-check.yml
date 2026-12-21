@@ -26,8 +26,6 @@ jobs:
           python -m pytest -q tests deploy/local
           node --test mcp/*.test.mjs
           npx --yes --package=deno@2.9.9 deno check --frozen mcp/mod.ts deploy/local/serve.ts deploy/supabase/functions/memini-mcp/index.ts
-          python -m pip install --no-deps -e packages/mail
-          python -m pytest -q packages/mail/tests
           python scripts/build_release.py "$RUNNER_TEMP/artifacts"
       - name: Install outside the source tree
         working-directory: ${{ runner.temp }}
@@ -46,8 +44,8 @@ jobs:
           ../installed/bin/memini setup --hybrid --root "$RUNNER_TEMP/hybrid"
           ../installed/bin/memini doctor --hybrid --root "$RUNNER_TEMP/hybrid"
           test -f "$RUNNER_TEMP/hybrid/supabase/functions/_shared/memini/mod.ts"
-          ../installed/bin/python -c 'import importlib.util as u; assert not u.find_spec("memini_collector_mail")'
-          ../installed/bin/python -m pip install ./memini_collector_mail-*.whl
+          ../installed/bin/python -m pip check
+          ../installed/bin/memini collectors --root "$RUNNER_TEMP/first" --json list | python3 -c 'import json,sys; items = json.load(sys.stdin)["collectors"]; assert len(items) == 4 and all(s["installed"] and not s["enabled"] for s in items)'
           ../installed/bin/python -I -c 'import memini_collector_mail'
           printf 'Subject: Example\nContent-Type: text/plain\n\nField station' > "$RUNNER_TEMP/sample.eml"
           ../installed/bin/memini collectors --root "$RUNNER_TEMP/first" enable mail

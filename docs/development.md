@@ -4,12 +4,12 @@ The public-facing name is Memini. Python imports retain the `secondbrain` namesp
 
 ## Checks
 
-Install age and age-keygen for the encrypted recovery and browser tests. The release workflow exercises a standalone round trip and stages a hybrid project outside the checkout. It checks a first note, local and hybrid diagnostics, and one fictional email import after installing the separate Mail wheel. The default tests never pull a Docker image or fetch E5 weights. To include the temporary local vector stack, install the embeddings extra and set `MEMINI_TEST_VECTOR_IMAGE` to a reviewed `pgvector/pgvector@sha256:<digest>` for PostgreSQL 17. This opt-in test creates a fresh local Compose project, loads E5 and removes that project and its volume on exit. Use a disposable test host.
+Install age and age-keygen for the encrypted recovery and browser tests. The release workflow exercises a standalone round trip and stages a hybrid project outside the checkout. It checks a first note, local and hybrid diagnostics, and one fictional email import from the same wheel. The default tests never pull a Docker image or fetch E5 weights. To include the temporary local vector stack, install the embeddings extra and set `MEMINI_TEST_VECTOR_IMAGE` to a reviewed `pgvector/pgvector@sha256:<digest>` for PostgreSQL 17. This opt-in test creates a fresh local Compose project, loads E5 and removes that project and its volume on exit. Use a disposable test host.
 
 From the repository root with a Python virtual environment active and recent Node.js and Deno 2 releases installed, run the following.
 
 ```sh
-python -m pip install -e '.[test,telemetry]'
+python -m pip install 'setuptools>=77.0.3' build wheel -e '.[test,telemetry]'
 python -m pytest -q tests deploy/local
 node --test mcp/*.test.mjs
 deno check --frozen mcp/mod.ts deploy/local/serve.ts deploy/supabase/functions/memini-mcp/index.ts
@@ -42,7 +42,7 @@ Follow the [shared instructions](../AGENTS.md) when a change affects a workflow.
 - Available for inspection: Python ingestion and workers, Git storage, SQL schema, MCP server, Atlas, Ideas, monitoring UI, retrieval benchmark, local deployment and optional Supabase Edge packages.
 - Requires independent setup: OAuth, access to model providers, GitHub App installations, embeddings, telemetry backends and periodic jobs.
 - The [extractor framework](extractors.md) includes normalized readers and disabled examples. Run `python -m pytest -q tests/test_extractor*.py` with synthetic inputs.
-- External adapters illustrated by the architecture panel, including mailbox, browser and portfolio collectors, are examples of possible sources. This edition does not install them.
+- External adapters illustrated by the architecture panel, including mailbox, browser and portfolio collectors, are examples of possible sources. Live access requires separate configuration. The [Mail adapter](mail.md) ships unbound.
 - Screenshot data is synthetic. No sample server, production jobs, operational logs or personal archive is distributed.
 
 ## Review a snapshot before sharing

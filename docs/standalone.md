@@ -11,7 +11,7 @@ The [guided installation](../README.md#install-locally) uses `memini init`. For 
 If you have already installed the CLI, skip the first command. If you have already initialized this instance, start with `memini local status`.
 
 ```sh
-memini_version=v0.4.0
+memini_version=v0.5.0
 uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini setup --local
 memini local status

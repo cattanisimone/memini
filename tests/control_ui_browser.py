@@ -433,7 +433,8 @@ def check_standalone(browser):
         subprocess.run([*cli, "backup", "--root", root, "configure", "--destination", dest,
                         "--identity", str(Path(directory) / "identity"), "--generate-key"], check=True)
         readers = [*cli, "collectors", "--root", root]
-        subprocess.run([*readers, "enable", "text"], check=True)
+        for name in ("text", "mail"):
+            subprocess.run([*readers, "enable", name], check=True)
         subprocess.run([*readers, "run", "text", str(export)], check=True)
         subprocess.run([*cmd, "dream"], check=True)
         with subprocess.Popen([*cmd, "ui"]) as child:
@@ -478,7 +479,8 @@ def check_standalone(browser):
                         expect(page.locator("#arch-inspector")).to_contain_text("Encrypted")
                         page.get_by_role("button", name="Close details").click()
                         diagram.get_by_text("File imports", exact=True).click()
-                        expect(page.locator("#arch-inspector")).to_contain_text("Enabled at startup · text")
+                        expect(page.locator("#arch-inspector")).to_contain_text("Enabled at startup · text, mail")
+                        expect(page.locator("#arch-inspector")).to_contain_text("No schedule or account access")
                         page.get_by_role("button", name="Close details").click()
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.locator(".arch-graph")).to_have_count(0)

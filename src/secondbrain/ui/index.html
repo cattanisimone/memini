@@ -2621,7 +2621,7 @@ if (standalone) {
     ['mcp','wiki',vector?'Fetch a revision':'Search and fetch']);
   const imports=document.documentElement.dataset.imports;
   if(imports){
-    ARCH_NODES.imports=['File imports','On demand','Enabled at startup · '+imports+'. The CLI reads one selected export. Preview stores nothing. Run saves one note to Raw. No schedule or account access.'];
+    ARCH_NODES.imports=['File imports','On demand','Enabled at startup · '+imports+'. Each built-in reader needs permission for this instance. The CLI reads one selected export. Preview stores nothing. Run saves one note to Raw. No schedule or account access.'];
     Object.assign(grid,{imports:[0,0],cli:[0,1],mcp:[1,1]});
     ARCH_LINKS.push(['imports','raw','Save selected text on run']);
   }
