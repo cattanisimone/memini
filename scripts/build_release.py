@@ -18,7 +18,7 @@ SCHEMA = "src/secondbrain/sql/schema.sql"
 RUNTIME = (
     "LICENSE", "deno.lock", "requirements-control-ui.txt", "config/jobs.example.json", "config/capabilities.json", SCHEMA,
     "mcp/standalone.mjs", "mcp/mod.ts", "mcp/github.mjs", "mcp/handler.mjs", "mcp/ideas.mjs", "mcp/projects.mjs",
-    "mcp/retrieval.mjs", "mcp/service.mjs", "mcp/util.mjs",
+    "mcp/retrieval.mjs", "mcp/search-shadow.mjs", "mcp/service.mjs", "mcp/util.mjs",
     "deploy/local/README.md", "deploy/local/manage.py", "deploy/local/check.py",
     "deploy/local/compose.yaml", "deploy/local/database.sql", "deploy/local/serve.ts",
     "deploy/local/tunnel.example.yml", "deploy/supabase/stage.py", "deploy/supabase/config.toml",

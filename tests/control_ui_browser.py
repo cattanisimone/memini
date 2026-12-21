@@ -1301,6 +1301,8 @@ def check_architecture_map(page, views):
     expect(drawer).to_contain_text("retry once with the exact code and title")
     expect(drawer).to_contain_text("omit unused Git source definitions")
     expect(drawer).to_contain_text("no background searches")
+    expect(drawer).to_contain_text("Optional shadow comparisons use the same search filters")
+    expect(drawer).to_contain_text("original search results stay unchanged")
     expect(drawer).to_contain_text("filters by effective date before the 24-claim limit")
     page.keyboard.press("Escape")
     expect(gateway).to_be_focused()

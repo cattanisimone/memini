@@ -17,6 +17,8 @@ Surface at most one useful connection in the answer. A `recall_hint` of `topic` 
 
 ## Verification
 
+If search discovery offers `filters.synthesis_query` and the user asks for a general pattern across several events, optionally provide one concise translation of the same question in another archive language. Derive it only from the user's request. Omit it for facts, dates, codes, literal phrases and sensitive details. It is for background evaluation only. Continue to verify the returned pages as usual.
+
 When asked about the evidence for a dated decision or preference, use `explain` if available with the pinned page ID. Check the effective dates, direct references, Wiki premises and unresolved keys. A claim ID is local to that page revision. Use `include_history` for its explicit predecessor on that page. If discovery lists `valid_at` on `explain`, pass the requested ISO day to filter before the limit. The end day is excluded. Keep overlapping claims visible and treat a null predecessor as unresolved. If the tool is missing, the result is truncated or the assertion is ordinary prose, verify the pinned Wiki text with fetch.
 
 When supported, use compact fetch with the returned section to verify a claim, then use full fetch for indirect sources or an audit. Inspect mode, fallback_reason and relaxed. Recheck relaxed candidates against the source. When only lexical matches are available, retry short key terms in the source language. Use group_by=passage for more evidence on a single page. Narrow with project, type or context as needed. For dated decisions and preferences, valid_at is the effective day and only covers explicitly dated facts. Unknown dates need a separate ordinary search. Keep proposals, requests and completed actions distinct.

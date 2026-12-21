@@ -98,13 +98,31 @@ export function createHandler(getenv: Env, native?:QueryEncoder) {
         ...listSetting(getenv("BRAIN_PROJECT_EXCLUDE_REPOS"))],
       installToken:()=>token(null,false),repoToken:(repo:string)=>token(repo,false)});
   }
-  const service=brainTools({wiki,raw,embed,searchDB,parseYaml,projects,
+  // Only hosts that explicitly support background work may run comparisons.
+  const runtime=(globalThis as typeof globalThis & {
+    EdgeRuntime?: {waitUntil:(work:Promise<void>)=>void}
+  }).EdgeRuntime;
+  const numeric=getenv("BRAIN_SHADOW_NUMERIC")==="1";
+  const synthesis=getenv("BRAIN_SHADOW_SYNTHESIS")==="1";
+  let busy=false;
+  const shadow=runtime?.waitUntil && (numeric || synthesis) ? {
+    numeric,synthesis,
+    defer(task:()=>Promise<void>) {
+      if(busy) return;
+      busy=true;
+      const work=Promise.resolve().then(task).catch(()=>{}).finally(()=>{busy=false;});
+      runtime.waitUntil(work);
+    },
+    report:(summary:unknown)=>console.info("brain_search_shadow",summary),
+  } : null;
+  const service=brainTools({wiki,raw,embed,searchDB,parseYaml,projects,shadow,
     contextDB:(params:Record<string,unknown>)=>searchDB(params,"brain_context"),
     report:(summary:unknown)=>console.info("brain_search",summary),
     forgetWriters:listSetting(getenv("BRAIN_FORGET_WRITERS"))});
   const api=ideasRepo?ideaService({store:gitReader({repo:ideasRepo,branch,issueToken,write:true}),wiki,raw,fetchPage:service.fetch}):null;
   if(api) Object.assign(service,api.tools);
   const handler=makeHandler({resourceURL,innerPath:getenv("BRAIN_MCP_INTERNAL_PATH"),issuer,authorize,service,
+    synthesisShadow:shadow?.synthesis===true,
     allowedOrigins:listSetting(getenv("BRAIN_ALLOWED_ORIGINS"))});
   return api?withIdeas(handler,api,getenv):handler;
 }

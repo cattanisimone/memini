@@ -16,7 +16,7 @@ def stage(destination: Path):
     shared = root / "functions/_shared/memini"
     shared.mkdir(parents=True)
     for name in ("mod.ts", "handler.mjs", "github.mjs", "ideas.mjs", "projects.mjs",
-                 "retrieval.mjs", "service.mjs", "util.mjs"):
+                 "retrieval.mjs", "search-shadow.mjs", "service.mjs", "util.mjs"):
         copyfile(REPO / "mcp" / name, shared / name)
     for name in ("memini-mcp/index.ts", "memini-mcp/native.ts",
                  "memini-e5/index.ts", "memini-e5/encoder.mjs"):
