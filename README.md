@@ -65,6 +65,11 @@ The Ideator reads related pages. The Ideas API records reviews in a private Git 
 
 ## Architecture
 
+The Dreamer can turn separate, cited observations into one searchable
+question and a short answer with limits. It checks for contrary evidence,
+keeps the original pages, and withdraws untouched syntheses when their
+premises change. See [the comparison and its limits](docs/reflection.md).
+
 An **extractor** reads one source and publishes evidence to **Raw**. The framework handles retries and checkpoints. An adapter defines how to read the source. Your private configuration gives each instance an ID, source settings and schedule. [Preview two fictional readings or build an adapter](docs/extractors.md).
 
 MCP capture and account imports also feed Raw. Dreamer reads new evidence, checks proposed edits against their sources and commits cited Markdown to the Wiki. Indexer picks up that revision on its own schedule. This is why a saved note can have a Git receipt before it appears in search.
@@ -158,6 +163,15 @@ Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is r
 Memini is a personal project shared for technical review. See the [development notes](docs/development.md) for checks and limitations. The name comes from the Latin *meminī*, “I remember.”
 
 ## Design influences
+
+[Hindsight observations](https://hindsight.ai/oss/1.1/developer/observations)
+inspired retaining the premises of a synthesis. [Supermemory](https://supermemory.ai/research/longmembench/)
+distinguishes derivation from updates. [Zep](https://help.getzep.com/graph-overview)
+motivated invalidating conclusions on changes. [Mem0](https://docs.mem0.ai/open-source/features/custom-instructions)
+informed the intake guidance. [LongMemEval](https://arxiv.org/abs/2410.10813)
+informed the split between synthesis, updates and abstention. We use our own
+fixtures, Git revisions and citation checks. These are design references, with
+no imported code, benchmark scores or runtime dependencies.
 
 The optional document reader uses Anthropic’s [Claude Agent SDK control protocol](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) to request a permission-checked tool call without a model turn. Memini selects eligible arguments from Raw. This option requires Claude Code at runtime and adds no SDK dependency.
 

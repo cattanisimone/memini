@@ -1096,6 +1096,8 @@ def check_monitoring_configuration(context, record_page_error):
 
 def check_architecture_map(page, views):
     page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
+    expect(page.locator(".arch-inspector")).to_contain_text("Daily topic review")
+    expect(page.locator(".arch-inspector")).to_contain_text("A second model call")
     expect(page.locator(".arch-inspector")).to_contain_text("People and project backfill")
     expect(page.locator(".arch-inspector")).to_contain_text("New title collisions")
     expect(page.locator(".arch-inspector")).to_contain_text("index highlights project overviews")

@@ -22,7 +22,7 @@ def configuration(folder, body='guidance_file = "agents/dreamer.md"', guidance="
 
 def test_default_preserves_exact_instructions_and_payload():
     payload = {"mode": "ingest-and-review", "project_access": {}, "document_access": {}, "episodes": ["ø"]}
-    base = model.INSTRUCTIONS + model.PROJECT_GUIDANCE + model.DOCUMENT_GUIDANCE
+    base = model.INSTRUCTIONS + model.PROJECT_GUIDANCE + model.DOCUMENT_GUIDANCE + model.reflection.INTAKE
     assert model.render_prompt(payload) == base + "\n\nINPUT JSON\n" + json.dumps(payload, ensure_ascii=False)
 
 
