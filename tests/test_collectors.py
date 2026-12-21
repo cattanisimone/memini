@@ -11,6 +11,7 @@ def test_catalog_is_per_instance_and_inert(call, tmp_path):
     cmd = ("collectors", "--root", root)
     states = call(*cmd, "list")["collectors"]
     assert {item["name"] for item in states} == {"text", "mail", "chatgpt", "whatsapp"}
+    assert all(item["installed"] for item in states)
     assert not any(item["enabled"] for item in states)
     source = tmp_path / "selected.txt"
     source.write_text("Station Greenfinch")
@@ -29,6 +30,32 @@ def test_catalog_is_per_instance_and_inert(call, tmp_path):
     call(*cmd, "run", "text", source, expected=1)
     assert call("local", "--root", root, "dream")["episodes_examined"] == 1
     assert call("local", "--root", root, "search", "Greenfinch")["results"]
+
+
+def test_bundled_mail_needs_explicit_activation_per_root(call, tmp_path):
+    root, other = tmp_path / "station", tmp_path / "harbor"
+    for folder in (root, other):
+        call("setup", "--local", "--root", folder)
+    cmd = ("collectors", "--root", root)
+    local = ("local", "--root", root)
+    message = tmp_path / "one.eml"
+    message.write_text("Subject: Unpublished\nContent-Type: text/plain\n\nGoldfinch")
+    before = call(*local, "status")
+    call(*cmd, "run", "mail", message, expected=1)
+    assert call(*cmd, "enable", "mail")["enabled"]
+    states = call(*cmd, "list")["collectors"]
+    assert [s["name"] for s in states if s["enabled"]] == ["mail"]
+    preview = call(*cmd, "preview", "mail", message)
+    assert not preview["saved"] and "Goldfinch" not in json.dumps(preview)
+    call("collectors", "--root", other, "preview", "mail", message, expected=1)
+    assert call(*local, "status") == before
+    assert call(*cmd, "run", "mail", message)["created"]
+    assert not call(*cmd, "run", "mail", message)["created"]
+    call(*cmd, "disable", "mail")
+    call(*cmd, "run", "mail", message, expected=1)
+    assert call(*local, "dream")["episodes_examined"] == 1
+    hit, = call(*local, "search", "Goldfinch")["results"]
+    assert "Unpublished" not in call(*local, "fetch", hit["id"])["text"]
 
 
 def test_selected_messages_only(call, tmp_path):

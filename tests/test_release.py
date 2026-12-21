@@ -1,4 +1,5 @@
 """Exercise the release command from a clean Git snapshot with no deployment."""
+from email.parser import BytesParser
 import hashlib
 import json
 from pathlib import Path
@@ -17,15 +18,28 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_matching_core_and_optional_mail_versions():
+def test_single_distribution_with_bundled_readers():
     core = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    mail = tomllib.loads((ROOT / "packages/mail/pyproject.toml").read_text())["project"]
-    assert mail["version"] == core["version"]
+    assert core["name"] == "memini-workbench"
+    assert not (ROOT / "packages/mail/pyproject.toml").exists()
     caps = json.loads((ROOT / "config/capabilities.json").read_text())
-    assert caps["worker_interpreter"] == 1
+    assert caps["worker_interpreter"] == caps["bundled_collectors"] == 1
     assert caps["collector_writer"] == caps["idea_profiles"] == caps["capture_exclusions"] == caps["local_components"] == 1
     assert caps["encrypted_backup"] == caps["export_policy"] == 1
     assert caps["guided_init"] == caps["local_doctor"] == caps["file_collectors"] == 1
+
+
+def test_local_map_dependency_matches_the_runtime_on_each_python():
+    from packaging.requirements import Requirement
+
+    extras = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["optional-dependencies"]
+    runtime = (ROOT / "requirements-control-ui.txt").read_text().splitlines()
+    for version in ("3.11", "3.12", "3.13", "3.14", "3.15"):
+        for sources in (runtime, extras["local"], extras["test"]):
+            pins = [Requirement(s) for s in sources if s.startswith("shapely")]
+            chosen, = [str(dep.specifier) for dep in pins
+                       if not dep.marker or dep.marker.evaluate({"python_version": version})]
+            assert chosen == ("==2.2.0" if version == "3.15" else "==2.1.2")
 
 
 def test_release_is_pinned_repeatable_and_installable(tmp_path):
@@ -46,16 +60,30 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
                                  if p.name not in {"SHA256SUMS", "release.json"}}
     checks = (out / "SHA256SUMS").read_text().splitlines()
     assert sorted(checks) == sorted(f"{digest(p)}  {p.name}" for p in out.iterdir() if p.name != "SHA256SUMS")
-    plugin, = out.glob("memini_collector_mail-*.whl")
-    with zipfile.ZipFile(plugin) as z:
-        assert "memini_collector_mail/__init__.py" in z.namelist()
-        assert not any(n.startswith(("secondbrain/", "tests/")) for n in z.namelist())
-    wheel, = out.glob("memini_workbench-*.whl")
-    runtime, = out.glob("memini-runtime-*.tar.gz")
+    assert data["capabilities"]["bundled_collectors"] == 1
+    version = data["version"]
+    wheel, = out.glob("*.whl")
+    assert wheel.name == f"memini_workbench-{version}-py3-none-any.whl"
+    sdist = out / f"memini_workbench-{version}.tar.gz"
+    runtime = out / f"memini-runtime-{version}.tar.gz"
+    assert set(data["artifacts"]) == {wheel.name, sdist.name, runtime.name}
+    with tarfile.open(sdist) as src:
+        prefix = f"memini_workbench-{version}"
+        assert all((m.isdir() or m.isfile()) and Path(m.name).parts[0] == prefix
+                   and ".." not in Path(m.name).parts for m in src)
+        assert all(src.extractfile(f"{prefix}/{name}").read() for name in (
+            "PKG-INFO", "pyproject.toml", "LICENSE", "src/memini_collector_mail/__init__.py",
+            "src/secondbrain/collectors.py", "config/capabilities.json", "mcp/mod.ts"))
+        assert not any(".env" in name or "packages/mail/" in name for name in src.getnames())
     with zipfile.ZipFile(wheel) as z:
         schema = z.read("secondbrain/sql/schema.sql")
         assert z.read("secondbrain/ui/index.html") and z.read("secondbrain/dreamer.py")
-        assert not any("collector_mail" in name for name in z.namelist())
+        assert z.read("memini_collector_mail/__init__.py")
+        meta = BytesParser().parsebytes(z.read(f"memini_workbench-{version}.dist-info/METADATA"))
+        assert meta["Name"] == "memini-workbench" and meta["Version"] == version
+        assert meta["Description-Content-Type"] == "text/markdown" and meta.get_payload()
+        assert not any("memini-collector-mail" in dep for dep in meta.get_all("Requires-Dist", []))
+        assert z.read("secondbrain/ui/favicon.svg") and z.read("secondbrain/ui/wiki-atlas.js")
         assert z.read("secondbrain/mcp/standalone.mjs")
         assert all(z.read(f"secondbrain/{mod}.py") for mod in ("collectors", "diagnostics", "onboarding", "backup", "export_policy"))
         assert z.read("secondbrain/deploy/supabase/functions/memini-mcp/index.ts")

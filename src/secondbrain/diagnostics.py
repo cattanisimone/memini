@@ -103,7 +103,7 @@ def diagnose(args):
                 checks["backup"].update(state="warn", advice="Backup is stale. Run backup create.")
     from .collectors import catalog
     check("collectors", lambda: all(item["installed"] or not item["enabled"] for item in catalog(root)),
-          "Check private collector flags and any enabled Mail package.")
+          "Check private collector flags and the installed Memini readers.")
     provider = cfg.get("provider", "offline")
     check("model", lambda: model_name(provider, cfg.get("model")), "Check the saved provider and model.")
     if provider in ("codex", "claude"):

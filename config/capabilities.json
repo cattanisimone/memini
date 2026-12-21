@@ -10,6 +10,7 @@
   "guided_init": 1,
   "local_doctor": 1,
   "file_collectors": 1,
+  "bundled_collectors": 1,
   "encrypted_backup": 1,
   "export_policy": 1,
   "collector_writer": 1,

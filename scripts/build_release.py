@@ -37,7 +37,7 @@ def sha(data):
 
 def snapshot(revision, source):
     paths = [*RUNTIME, "pyproject.toml", "MANIFEST.in", "src/secondbrain", "deploy/supabase/migrations",
-             "packages/mail/pyproject.toml", "packages/mail/LICENSE", "packages/mail/src"]
+             "README.md", "PYPI.md", "src/memini_collector_mail"]
     with tarfile.open(fileobj=io.BytesIO(git("archive", revision, "--", *paths))) as archive:
         for member in archive:
             if member.isdir():
@@ -50,23 +50,41 @@ def snapshot(revision, source):
             dest.write_bytes(archive.extractfile(member).read())
 
 
-def build_wheel(source, output, epoch):
-    subprocess.run([sys.executable, "-m", "build", "--no-isolation", "--wheel", "--outdir", output],
-                   cwd=source, env={**os.environ, "SOURCE_DATE_EPOCH": str(epoch)}, check=True)
-
-
-def runtime(source, destination, epoch):
-    migrations = (source / "deploy/supabase/migrations").glob("*.sql")
-    paths = sorted([*RUNTIME, *(str(p.relative_to(source)) for p in migrations)])
+def write_archive(destination, files, epoch):
+    """Use the commit time and stable ownership for both compressed archives."""
     with destination.open("wb") as target, gzip.GzipFile(filename="", fileobj=target, mode="wb", mtime=epoch) as gz:
         with tarfile.open(mode="w", fileobj=gz) as archive:
-            for name in paths:
-                data = (source / name).read_bytes()
+            for name, data in sorted(files.items()):
                 info = tarfile.TarInfo(name)
                 info.size = len(data)
                 info.mtime = epoch
                 info.mode = 0o644
                 archive.addfile(info, io.BytesIO(data))
+
+
+def build_python(source, output, version, epoch):
+    # Build uses the sdist as its input for the wheel. Keep the backend's complete
+    # file set and contents, normalizing only tar/gzip metadata for repeat builds.
+    subprocess.run([sys.executable, "-m", "build", "--no-isolation", "--outdir", output],
+                   cwd=source, env={**os.environ, "SOURCE_DATE_EPOCH": str(epoch)}, check=True)
+    prefix = f"memini_workbench-{version}"
+    sdist = output / f"{prefix}.tar.gz"
+    files = {}
+    with tarfile.open(sdist) as archive:
+        for member in archive:
+            if member.isdir():
+                continue
+            if (not member.isfile() or not member.name.startswith(prefix + "/")
+                    or ".." in Path(member.name).parts or member.name in files):
+                raise ValueError(f"Unexpected source entry {member.name}")
+            files[member.name] = archive.extractfile(member).read()
+    write_archive(sdist, files, epoch)
+
+
+def runtime(source, destination, epoch):
+    migrations = (source / "deploy/supabase/migrations").glob("*.sql")
+    paths = [*RUNTIME, *(str(p.relative_to(source)) for p in migrations)]
+    write_archive(destination, {name: (source / name).read_bytes() for name in paths}, epoch)
 
 
 def build(output):
@@ -81,11 +99,12 @@ def build(output):
         snapshot(revision, source)
         project = tomllib.loads((source / "pyproject.toml").read_text())["project"]
         version = project["version"]
-        build_wheel(source, stage, epoch)
-        build_wheel(source / "packages/mail", stage, epoch)
+        build_python(source, stage, version, epoch)
         wheel, = stage.glob("memini_workbench-*.whl")
         schema = (source / SCHEMA).read_bytes()
         with zipfile.ZipFile(wheel) as z:
+            if z.read("memini_collector_mail/__init__.py") != (source / "src/memini_collector_mail/__init__.py").read_bytes():
+                raise ValueError("Mail reader differs from source")
             if z.read("secondbrain/sql/schema.sql") != schema:
                 raise ValueError("Worker schema differs from runtime")
         runtime(source, stage / f"memini-runtime-{version}.tar.gz", epoch)

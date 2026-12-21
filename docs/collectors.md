@@ -2,7 +2,7 @@
 
 For an instance with a different Raw layout, use the [writer callback](instance-extensions.md#use-your-own-raw-writer) to reuse selection and validation.
 
-Use a [local instance](standalone.md). Each reader starts disabled. Enabling one permits manual runs for that instance only. It does not open an account, connect to a network, watch a folder or install a job.
+Use a [local instance](standalone.md). Memini 0.5 includes all four readers in `memini-workbench`. Each reader starts disabled. Enabling one permits manual runs for that instance only. It does not open an account, connect to a network, watch a folder or install a job.
 
 | Reader | Input | What goes into Raw |
 | --- | --- | --- |
@@ -32,17 +32,14 @@ Preview reads the selected file and returns the character count. Inspect the con
 
 For ChatGPT, select a single conversation with a `mapping` and `current_node`. The reader follows parent IDs and takes string parts from visible user messages of type `text`. It ignores assistant messages, other branches and attachments. It rejects a multi-conversation array. For WhatsApp, select a text excerpt you have permission to import. There is no sender filtering or media import.
 
-## Optional Mail package
+## Mail
 
-For an existing local uv tool, record the installed version and [all extras](releases.md#upgrade-or-roll-back-with-uv) first. Add the separate Mail package from the same Git tag. Here the only core extra is `local`.
+Use a selected plain-text message. On 0.4 and earlier, follow the
+[upgrade instructions](releases.md#upgrade-or-roll-back-with-uv) first.
 
 ```sh
-memini_version=v0.4.0
-uv tool install --reinstall --python 3.12 \
-  --with "memini-collector-mail @ git+https://github.com/cattanisimone/memini.git@$memini_version#subdirectory=packages/mail" \
-  "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini collectors enable mail
 memini collectors preview mail example.eml
 ```
 
-Use `memini collectors run mail example.eml` only after review. Enabling this reader gives no access to a mailbox. [Gmail and Calendar](../packages/mail/README.md) require a separately authorized adapter and policy. Scheduled and custom sources use the existing [extractor framework](extractors.md).
+Use `memini collectors run mail example.eml` only after review. Enabling this reader gives no access to a mailbox. [Gmail and Calendar](mail.md) require a separately authorized adapter and policy. Scheduled and custom sources use the existing [extractor framework](extractors.md).

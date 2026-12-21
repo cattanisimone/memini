@@ -1,3 +1,4 @@
+include PYPI.md
 include src/secondbrain/ui/second-brain-icon.png
 include src/secondbrain/ui/favicon.svg
 include src/secondbrain/ui/favicon-*.png

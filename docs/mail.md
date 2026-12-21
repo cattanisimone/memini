@@ -1,14 +1,13 @@
-# Optional Mail reader
+# Mail and Calendar
 
-For one manually selected `.eml`, follow [the local file import guide](../../docs/collectors.md#optional-mail-package). The reader only extracts the plain body. It does not open a mail session.
+For one manually selected `.eml`, follow [the local file import guide](collectors.md#mail). The reader only extracts the plain body. It does not open a mail session.
 
 ## Authorized account adapter
 
-Install the matching Memini worker and `memini_collector_mail` wheels into
-one private virtual environment. Installing the module opens no account,
-registers no credentials and schedules no job. To develop from the root run
-`python -m pip install -e . -e packages/mail` and
-`python -m pytest packages/mail/tests`.
+Memini 0.5 includes the adapter under its existing Python import name.
+Installing the worker opens no account, registers no credentials and
+schedules no job. The local file reader and the account adapter have
+independent controls.
 
 An operator supplies a read-only session context manager, a policy callback
 and one ID per account. Example for a fictional station, using a local

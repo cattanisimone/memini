@@ -26,6 +26,8 @@ uvx --from git+https://github.com/cattanisimone/memini.git memini demo
 | While your computer sleeps | Unavailable | Capture and the last indexed results can stay online |
 | Setup | [Start on one computer](docs/standalone.md) | [Prepare cloud services](docs/setup.md) |
 
+The Python distribution is `memini-workbench` and the command is `memini`. The examples below use a Git tag. Once 0.5.0 is published on PyPI, the equivalent install commands are `uv tool install --python 3.12 'memini-workbench[local]==0.5.0'` for local use and `uv tool install --python 3.12 'memini-workbench[embeddings]==0.5.0'` for the hybrid worker. Choose one installation for your machine.
+
 ### Install locally
 
 Start in a personal account on macOS or Linux with Git, [uv](https://docs.astral.sh/uv/) and Node.js 22+. Already using Memini? Check [upgrades and rollback](docs/releases.md#upgrade-or-roll-back-with-uv) first.
@@ -33,12 +35,14 @@ Start in a personal account on macOS or Linux with Git, [uv](https://docs.astral
 Choose **local** in the guide and accept the defaults to save a fictional Aurora note. Memini retrieves the page and verifies its citation before creating your instance. No hosted account, API key, Docker or model download is required.
 
 ```sh
-memini_version=v0.4.0
+memini_version=v0.5.0
 uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini init
 memini doctor --local --query Aurora
 memini local ui
 ```
+
+One installation includes [file readers](docs/collectors.md) for text, WhatsApp excerpts, ChatGPT exports and `.eml` messages. They start disabled. Run `memini collectors list` and choose a reader per instance. For example, `memini collectors enable mail` permits manual imports from selected files without opening an account.
 
 Open [the local map](http://127.0.0.1:8787/) while the last command runs. Press Ctrl-C to stop the viewer. The offline writer quotes each note with its source. Keep using the same `--root` if you chose a custom directory.
 
@@ -71,7 +75,7 @@ without asking me. Report the paths, test results and backup procedure.
 Install the worker with its embedding dependencies, then generate a private configuration, SQL schema and Supabase project on this computer.
 
 ```sh
-memini_version=v0.4.0
+memini_version=v0.5.0
 uv tool install --python 3.12 "memini-workbench[embeddings] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini setup --hybrid
 memini doctor --hybrid
