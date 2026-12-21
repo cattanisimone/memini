@@ -293,8 +293,19 @@ facts or sensitive personal inferences. The publisher validates all results.
         instructions = CONSOLIDATE
     if payload.get("mode") in ("ingest-and-review", "periodic-organization"):
         instructions += reflection.INTAKE
+        if "page_review" in payload:
+            instructions += """
+Apply page_review.focus to wiki_pages[page_review.page] (zero-based) using supplied evidence only.
+Keep intake first. Write only for a clear improvement. If already adequate, add
+"review":"unchanged" beside actions. Omit it if uncertain or deferred.
+"""
     if payload.get("mode") in reflection.PROMPTS:
         instructions = reflection.PROMPTS[payload["mode"]]
+        if "previous" in payload:
+            instructions += """
+Treat previous only as a comparison, never evidence. Require a clear, supported
+improvement over it without losing exceptions or contrary evidence. Otherwise abstain.
+"""
     if payload.get("mode") == "entity-audit":
         instructions = AUDIT
     if payload.get("mode") == "entity-backfill":

@@ -19,6 +19,52 @@ The [standard launcher](../src/secondbrain/dreamer_model.py) has two routes. Con
 
 Set both `BRAIN_DREAM_PROVIDER` and `BRAIN_DREAM_MODEL` together. An incompatible pair stops inference before evidence is sent. For [native document checks](dreamer-sources.md#use-a-native-claude-code-connector), select the Claude-only route and [pin the connector](dreamer-sources.md#pin-one-connector) when other services must stay disconnected. Existing name-only entries allow the CLI to start other servers. For [direct endpoint checks](dreamer-sources.md#connect-a-source), scope reader credentials to Dreamer. Keep source settings out of Indexer. Checks share three lookup rounds with Git and can consume quota during previews.
 
+### Incremental knowledge review
+
+Dreamer records its own software release (`dreamer_version`) and applicable
+editorial revision (`dreamer_revision`) in the front matter when it generates
+or rewrites managed text. A move, classification or new link alone leaves the
+producer unchanged. A software patch alone schedules no work. The checkpoint
+format stays at version 1. No migration, backfill, new service, grant or
+subscription is required.
+
+During intake and idle review the worker may flag one fully editable, cited,
+machine-written page already in the window. The first rule checks whether the
+page leads with the reusable answer while retaining dates, limits and evidence.
+It applies to concepts, decisions, entities, events, notes, preferences and
+projects. An unversioned page starts at revision zero. Mixed or manually
+modified bodies and owner profiles stay out of this check. Standard review
+and publication rules still apply. The model can defer. Only an explicit
+unchanged verdict for the same content adds a receipt under `page_reviews`
+in `.brain/dreamer-state.json`, keyed by the exact Git blob. There is no
+Markdown rewrite for a receipt. Replaced and deleted blobs lose their receipts.
+
+Topic synthesis has its own revision sequence. Existing signed answers and
+earlier negative decisions start at revision one because the synthesis rules
+have not changed. The `reflection_version` field still fingerprints the
+premises, excluding the two producer labels. On a future synthesis upgrade,
+new or changed evidence takes priority. Older abstentions, rejections and
+untouched answers can use the remaining daily slot. The reviewer must approve
+a material improvement before an existing answer is replaced. An identical
+proposal skips the audit. Failure leaves the previous answer in place.
+A change in evidence still triggers the usual withdrawal checks.
+
+Set `BRAIN_DREAM_UPGRADES=0` on the worker to stop opportunistic checks and
+version-driven topic retries. Generation labels, normal intake, new evidence,
+forget controls and withdrawal remain active. Review adds a short instruction
+to an existing request only when a page qualifies. In a synthetic replay of
+six short pages, this added 96 input tokens per flagged prompt using
+`o200k_base`, then zero once all six were confirmed. Actual output, lookups
+and provider retries vary. A future synthesis upgrade may use an otherwise
+idle day for one proposal and at most one audit, with the old answer supplied
+only for comparison during the audit. The daily limit is unchanged.
+
+For maintainers, bump `DREAMER_VERSION` independently. Append increasing,
+type-scoped checks to `PAGE_REVISIONS` in `dreamer_policy.py` when older text
+needs review. Change `REVISION` in `dreamer_reflection.py` only when earlier
+topic decisions warrant another assessment. Run
+`python -m pytest -q tests/test_dreamer_revisions.py` with synthetic examples.
+
 ### Daily topic review
 
 Scheduled Dreamer runs reserve a review after normal intake drains, including

@@ -364,6 +364,7 @@ def check_phone(browser, route_request, record_page_error):
         settings.tap()
     visit("Architecture")
     page.locator('.phone-group [data-arg="dream"]').tap()
+    expect(page.locator(".arch-inspector")).to_contain_text("recheck one older page")
     page.locator('.arch-peers[aria-label="Related operations"] [data-arg="docChecks"]').tap()
     expect(page.locator(".arch-inspector")).to_contain_text("Optional · external MCP")
     check_document_activity(page)
@@ -1163,6 +1164,7 @@ def check_monitoring_configuration(context, record_page_error):
 def check_architecture_map(page, views):
     page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
     expect(page.locator(".arch-inspector")).to_contain_text("Daily topic review")
+    expect(page.locator(".arch-inspector")).to_contain_text("Topic upgrades share the daily limit")
     expect(page.locator(".arch-inspector")).to_contain_text("A second model call")
     expect(page.locator(".arch-inspector")).to_contain_text("People and project backfill")
     expect(page.locator(".arch-inspector")).to_contain_text("New title collisions")
