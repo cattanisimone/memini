@@ -11,8 +11,7 @@ The [guided installation](../README.md#install-locally) uses `memini init`. For 
 If you have already installed the CLI, skip the first command. If you have already initialized this instance, start with `memini local status`.
 
 ```sh
-memini_version=v0.5.0
-uv tool install --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
+uv tool install --python 3.12 'memini-workbench[local]'
 memini setup --local
 memini local status
 memini local remember "The buoy samples at dawn." --key first-note
@@ -111,7 +110,7 @@ For local E5 embeddings, install the `[local,embeddings]` extras together and st
 
 ```sh
 uv venv --python 3.12 .memini-vector
-uv pip install --python .memini-vector/bin/python "memini-workbench[local,embeddings] @ git+https://github.com/cattanisimone/memini.git"
+uv pip install --python .memini-vector/bin/python 'memini-workbench[local,embeddings]'
 . .memini-vector/bin/activate
 memini local index
 memini local search "boa"

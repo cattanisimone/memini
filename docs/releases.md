@@ -10,21 +10,20 @@ Version `v0.3.0` adds [reviewed exports](export-policy.md) and optional provider
 
 Version `v0.2.0` adds [opt-in encrypted backups](backups.md) and verified restore (`encrypted_backup=1`). Disable any new backup job before reverting to a release that lacks this command.
 
-The local CLI uses [uv tools](https://docs.astral.sh/uv/guides/tools/) and standard Git tags. Version `v0.1.1` adds guided setup, diagnostics and per-instance file imports. It keeps existing Raw and Wiki formats. No cloud migration or automatic update runs.
+Install the CLI with [uv tools](https://docs.astral.sh/uv/guides/tools/) from [PyPI](https://pypi.org/project/memini-workbench/) starting with 0.5.0. Older releases are available from Git tags. Version `v0.1.1` adds guided setup, diagnostics and per-instance file imports. It keeps existing Raw and Wiki formats. No cloud migration or automatic update runs.
 
-1. Run `uv tool list --show-paths` and `memini --version`. Record the previous tag or full commit and all extras and optional packages. Several older commits share version 0.1.0. Use the actual installed revision for rollback.
+1. Run `uv tool list --show-paths` and `memini --version`. Record the previous PyPI version, tag or full commit and all extras and optional packages. Several older commits share version 0.1.0. Use the actual installed revision for rollback.
 2. Stop clients, viewers and writers. Make a [private backup](standalone.md#backup-and-recovery). Check which executable is on PATH. Only replace a uv tool you own.
 3. Reinstall the selected version with the same extras. This example assumes a local installation. Use `[local,embeddings]` if applicable. For 0.5 or later omit the old `--with memini-collector-mail` option. Use a fresh environment when upgrading with pip. The old Mail distribution has a conflicting dependency and owns the same import path.
 
 ```sh
-memini_version=v0.5.0
-uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
+uv tool install --reinstall --python 3.12 'memini-workbench[local]==0.5.0'
 memini --version
 memini doctor --local
 memini local status
 ```
 
-Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. If you need to revert, reinstall the previous Git revision. For example, the following commands restore the previous tagged CLI for a local installation without optional packages.
+Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. To roll back, reinstall the version and extras you recorded. For a PyPI install, replace `0.5.0` with the previous published version. For a Git install, use the original tag or commit. For example, the following commands restore the previous tagged CLI for a local installation without optional packages.
 
 ```sh
 previous=v0.4.0
