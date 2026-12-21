@@ -4,7 +4,7 @@ The public-facing name is Memini. Python imports retain the `secondbrain` namesp
 
 ## Checks
 
-The release workflow exercises a standalone round trip and stages a hybrid project outside the checkout. The default tests never pull a Docker image or fetch E5 weights. To include the temporary local vector stack, install the embeddings extra and set `MEMINI_TEST_VECTOR_IMAGE` to a reviewed `pgvector/pgvector@sha256:<digest>` for PostgreSQL 17. This opt-in test creates a fresh local Compose project, loads E5 and removes that project and its volume on exit. Use a disposable test host.
+The release workflow exercises a standalone round trip and stages a hybrid project outside the checkout. It checks a first note, local and hybrid diagnostics, and one fictional email import after installing the separate Mail wheel. The default tests never pull a Docker image or fetch E5 weights. To include the temporary local vector stack, install the embeddings extra and set `MEMINI_TEST_VECTOR_IMAGE` to a reviewed `pgvector/pgvector@sha256:<digest>` for PostgreSQL 17. This opt-in test creates a fresh local Compose project, loads E5 and removes that project and its volume on exit. Use a disposable test host.
 
 From the repository root with a Python virtual environment active and recent Node.js and Deno 2 releases installed, run the following.
 

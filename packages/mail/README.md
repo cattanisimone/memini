@@ -1,5 +1,9 @@
 # Optional Mail reader
 
+For one manually selected `.eml`, follow [the local file import guide](../../docs/collectors.md#optional-mail-package). The reader only extracts the plain body. It does not open a mail session.
+
+## Authorized account adapter
+
 Install the matching Memini worker and `memini_collector_mail` wheels into
 one private virtual environment. Installing the module opens no account,
 registers no credentials and schedules no job. To develop from the root run
