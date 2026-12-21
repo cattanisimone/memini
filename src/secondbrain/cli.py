@@ -51,6 +51,7 @@ def parser() -> argparse.ArgumentParser:
     search.add_argument("query")
     search.add_argument("--limit", type=int, default=5)
     command(actions, "fetch", "read a cited Wiki page").add_argument("id")
+    command(actions, "ui", "open the read-only Control room on loopback")
     server = command(actions, "mcp", "serve the local tools over stdio")
     server.add_argument("--allow-capture", action="store_true", help="allow writing new Raw notes")
     init = command(commands, "init", "configure a client for an existing MCP gateway")

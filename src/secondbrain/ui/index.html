@@ -812,7 +812,7 @@ function phoneNodes(layout){
   const groups=new Map(layout.zones.map(z=>[z[4],[]]));
   for(const [id,[x,y]] of Object.entries(layout.positions)){
     const zone=layout.zones.find(([left,top,w,h])=>x>=left&&x<left+w&&y>=top&&y<top+h);
-    const title=S.archLayout!=='deployment'&&ARCH_STORES.has(id)?'Storage':zone?.[4]||'External';
+    const title=S.archLayout!=='deployment'&&ARCH_STORES.has(id)?'Storage':zone?.[4]||(standalone?'Local tools':'External');
     if(!groups.has(title))groups.set(title,[]);
     groups.get(title).push(id);
   }
@@ -829,10 +829,11 @@ function phoneNodes(layout){
 
 const railCollapsed=()=>!phoneMedia.matches&&(railPreference??railMedia.matches);
 let N = [], E = [], byId = Object.create(null), lastAtlasTarget = null;
+const standalone = document.documentElement.dataset.standalone;
 let graph = null, health = null, runData = null;
 // Both read endpoints carry the same startup configuration. Keep it across failed refreshes.
 let monitoring = null, grafanaUrl = null;
-const monitoringViews = () => ['raw','cloud','costs','quality','health'].filter(
+const monitoringViews = () => standalone ? ['health'] : ['raw','cloud','costs','quality','health'].filter(
   key => !['cloud','costs'].includes(key) || monitoring?.[key] === true
 );
 const runMonitor = () => monitoring?.costs ? runData?.monitor : null;
@@ -1084,7 +1085,7 @@ function sidebar() {
   </div>
   <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">
     <div class="cap" style="padding:0 10px 6px">Workspace</div>
-    ${navItem('graph')}${navItem('ideas')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
+    ${navItem('graph')}${standalone?'':navItem('ideas')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
     <div class="dm-subnav">${monitoringViews().map(k=>{
       const warning=k==='health'&&alert.dot;
       return `<a class="nav-i" href="#monitoring/${k}" aria-label="${VIEW_TITLE[k]}" ${warning?alert.attributes:'title="'+VIEW_TITLE[k]+'"'} ${S.view===k?'aria-current="page"':''}><span>${VIEW_TITLE[k]}</span>${warning?alert.dot:''}</a>`;
@@ -2598,6 +2599,50 @@ const ARCH_NODE_ICONS = {
   encoder: '<circle cx="4" cy="11.5" r="1.5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="12" cy="10" r="1.5"/><path d="m4.7 10.2 2.1-4.9m1.7-.2 2.6 3.7m-.6 1.5-5 .9"/>'
 };
 const ARCH_STORES = new Set(['raw', 'wiki', 'db', 'projects', 'observer', 'ideas', 'mirror', 'usage', 'reports']);
+// An isolated instance serves the same map with a smaller, observed topology.
+if (standalone) {
+  const vector=standalone==='vector';
+  delete ARCH_LAYOUTS.ideas;
+  for (const id of Object.keys(archDetails)) delete archDetails[id];
+  Object.assign(ARCH_NODES, {
+    cli:['Memini CLI','Local commands','Save a note to Raw. Run Dreamer to publish a cited page, then search or fetch it.'],
+    mcp:['MCP tools','Local stdio','The client starts a private process. Only --allow-capture enables new notes.'],
+    raw:['Raw','Local Git','The original note is pinned to a commit on this device.',['raw'],'raw'],
+    dream:['Dreamer','On demand','Offline mode quotes the note. Choosing a model sends selected excerpts to that provider.'],
+    wiki:['Wiki','Local Git','Dreamer maintains the pages. The viewer reads the current withdrawal policy.',['wiki'],'wiki'],
+    review:['Control room','Loopback','Read the Wiki map and follow citations to the original Git revision.'],
+    index:['Indexer','Local E5','Encode the current Wiki on this machine with the pinned embedding model.'],
+    db:['Search index','Local pgvector','The optional database holds a rebuildable search generation.'],
+  });
+  const grid={cli:[0,0],raw:[1,0],dream:[2,0],mcp:[0,1],wiki:[2,1],review:[2,2]};
+  ARCH_LINKS.splice(0,ARCH_LINKS.length,
+    ['cli','raw','Save a note'],['cli','mcp','Use local search'],['mcp','raw','Capture if enabled'],
+    ['raw','dream','Read evidence'],['dream','wiki','Publish citations'],['wiki','review','View pages'],
+    ['mcp','wiki',vector?'Fetch a revision':'Search and fetch']);
+  if(vector){
+    Object.assign(grid,{index:[1,2],db:[0,2]});
+    ARCH_LINKS.push(['wiki','index','Read pages'],['index','db','Publish vectors'],['mcp','db','Search']);
+  }
+  for(const [key,view] of Object.entries(ARCH_LAYOUTS)){
+    for(const dir of ['lr','tb']){
+      const positions={}, centers={};
+      for(const [id,pair] of Object.entries(grid)){
+        const [c,r]=dir==='lr'?pair:[pair[1],pair[0]];
+        const x=142+270*c, y=94+158*r, half=ARCH_STORES.has(id)?92:82;
+        centers[id]=[x,y,half];
+        positions[id]=[x-half,y-35];
+      }
+      function border(a,b){
+        const [x,y,w]=centers[a], dx=centers[b][0]-x, dy=centers[b][1]-y;
+        const t=Math.min(w/Math.abs(dx),35/Math.abs(dy));
+        return [x+dx*t,y+dy*t];
+      }
+      const edges=ARCH_LINKS.map(([a,b])=>[a,b,'M'+border(a,b)+'L'+border(b,a)]);
+      const zones=key==='deployment'?[[12,10,800,467,'This computer']]:[];
+      view[dir]={width:824,height:490,zones,positions,edges};
+    }
+  }
+}
 const ARCH_STATUS = { ok: 'Healthy', warn: 'Degraded', fail: 'Failed', off: 'Unobserved' };
 const archTone = tone => Object.hasOwn(ARCH_STATUS, tone) ? tone : 'off';
 const archDot = tone => '<i class="arch-dot ' + archTone(tone) + '" aria-hidden="true"></i>';
@@ -3116,13 +3161,13 @@ function route() {
     S.view='architecture';
     if(id) history.replaceState(null,'','#architecture');
   }
-  else if(v==='ideas'){S.view='ideas';if(prev!=='ideas')loadIdeas()}
+  else if(v==='ideas'&&!standalone){S.view='ideas';if(prev!=='ideas')loadIdeas()}
   else if (v === 'monitoring') {
     // Keep a bookmarked route intact until configuration is known.
     if (!monitoring && ['cloud','costs'].includes(id)) {
       S.view = 'monitoring';
     } else {
-      S.view = monitoringViews().includes(id) ? id : 'raw';
+      S.view = monitoringViews().includes(id) ? id : monitoringViews()[0];
       if (id && S.view !== id) history.replaceState(null, '', '#monitoring/raw');
     }
     let job='';

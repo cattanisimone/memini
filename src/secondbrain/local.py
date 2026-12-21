@@ -101,6 +101,9 @@ def execute(root, cfg, args):
         return {**capture(LocalStore(root, "raw", write=True), key, {"text": note}), "key": key}
     if args.action == "dream":
         return publish(root, args)
+    if args.action == "ui":
+        from .local_ui import serve_ui
+        return serve_ui(root, cfg)
     from .local_gateway import serve
     return serve(root, args)
 
