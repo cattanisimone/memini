@@ -33,21 +33,27 @@ def private_settings(path: Path) -> dict[str, str]:
     return settings
 
 
-def run_job(job: str, config: Path, state: Path, *, dry_run: bool = False) -> int:
+def run_job(job: str, config: Path, state: Path, *, dry_run: bool = False, interpreter: Path | None = None) -> int:
+    if job not in JOBS:
+        raise ValueError("Invalid worker")
     if dry_run and job != "dreamer":
         raise ValueError("Only Dreamer supports a dry run")
     state.mkdir(parents=True, mode=0o700, exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("MEMINI_TOKEN")}
-    env.update(private_settings(config))
+    env = {**os.environ, **private_settings(config)}
+    env = {k: v for k, v in env.items() if not k.startswith("MEMINI_TOKEN")}
+    command = [sys.executable] if interpreter is None else [str(interpreter), "-I"]
     with (state / f"supervisor-{job}.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            if interpreter is not None:
+                raise RuntimeError(f"{job} is already running.") from None
             print(f"{job} is already running", file=sys.stderr)
             return 0
         # The child retains the advisory lock if the supervisor itself is interrupted.
         result = subprocess.run(
-            [sys.executable, "-m", f"secondbrain.{job}"] + (["--dry-run"] if dry_run else []), env=env,
+            [*command, "-m", f"secondbrain.{job}"] + (["--dry-run"] if dry_run else []), env=env,
+            cwd=state if interpreter is not None else None,
             stdin=subprocess.DEVNULL, pass_fds=(lock.fileno(),), check=False,
         )
         return result.returncode if result.returncode >= 0 else 128 - result.returncode

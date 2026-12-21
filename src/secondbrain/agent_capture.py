@@ -12,6 +12,7 @@ import sqlite3
 import stat
 import sys
 import time
+import unicodedata
 
 CLIENTS = ("claude-code", "codex", "openclaw")
 EVENTS = {"SessionStart", "Stop", "SessionEnd"}
@@ -41,6 +42,20 @@ def fingerprint(*values) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def project_key(path):
+    # Lexical matching keeps the registration hook independent of project filesystem access.
+    return fingerprint("project-v1", unicodedata.normalize("NFC", str(path)).casefold())
+
+
+def project_keys(cwd):
+    if not isinstance(cwd, str) or len(cwd) > 4096 or "\0" in cwd:
+        return {""}
+    path = Path(cwd)
+    if not path.is_absolute() or path.anchor != "/" or ".." in path.parts or len(path.parts) > 64:
+        return {""}
+    return {project_key(root) for root in (path, *path.parents)}
+
+
 def state_dir() -> Path:
     return Path(os.getenv("BRAIN_CAPTURE_STATE_DIR", "~/.local/state/memini/agent-capture")).expanduser()
 
@@ -68,6 +83,9 @@ def connect(folder: Path) -> sqlite3.Connection:
             db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nPRAGMA user_version=1;\nCOMMIT;")
         elif version != 1:
             raise ValueError("unsupported capture queue schema")
+        db.execute("""CREATE TABLE IF NOT EXISTS session_projects (
+            session_key TEXT NOT NULL, project TEXT NOT NULL, PRIMARY KEY(session_key, project)
+        )""")
     except BaseException:
         db.close()
         raise
@@ -91,9 +109,15 @@ def enqueue(client: str, envelope: object, folder: Path) -> bool:
         return False
     # The hook never opens the transcript, reads secrets, or imports networking or a model.
     with closing(connect(folder)) as db, db:
-        db.execute("""INSERT INTO sessions(id,client,session,path) VALUES(?,?,?,?)
-            ON CONFLICT(id) DO UPDATE SET due=0 WHERE sessions.due > ?""",
-            (fingerprint(client, sid, str(path_obj)), client, sid, str(path_obj), time.time()))
+        key = fingerprint(client, sid, str(path_obj))
+        inserted = db.execute("""INSERT OR IGNORE INTO sessions(id,client,session,path) VALUES(?,?,?,?)""",
+                              (key, client, sid, str(path_obj))).rowcount
+        if not inserted:
+            db.execute("UPDATE sessions SET due=0 WHERE id=? AND due>?", (key, time.time()))
+        # Never grant a previously unscoped session access on a later change of directory.
+        if inserted or db.execute("SELECT 1 FROM session_projects WHERE session_key=?", (key,)).fetchone():
+            db.executemany("INSERT OR IGNORE INTO session_projects VALUES(?, ?)",
+                           ((key, project) for project in project_keys(envelope.get("cwd"))))
     return True
 
 

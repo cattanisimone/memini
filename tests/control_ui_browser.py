@@ -416,6 +416,13 @@ def check_standalone(browser):
         cmd = [*cli, "local", "--root", root]
         export = Path(directory) / "reading.txt"
         export.write_text("Daybreak at the harbor.")
+        config = Path(root) / "architecture.json"
+        config.write_text(json.dumps({
+            "format": 1,
+            "reader": {"name": "Log import", "action": "Append notes", "detail": "Save local readings."},
+            "consumer": {"name": "Briefing", "action": "Read pages", "detail": "Prepare a local draft."},
+        }))
+        config.chmod(0o600)
         policy = Path(root) / "policy.toml"
         policy.write_text(f'format=1\n[targets.review]\ndirectory="{directory}/shared"\n'
                           'sensitivity=["public"]\nownership=["personal"]\n')
@@ -458,6 +465,12 @@ def check_standalone(browser):
                         for source in ("raw", "wiki"):
                             expect(diagram.locator(f'.arch-edge[data-from="{source}"][data-to="backup"]')).to_have_count(1)
                         expect(diagram.locator('.arch-edge[data-from="wiki"][data-to="exports"]')).to_have_count(1)
+                        for source, target in (("reader", "raw"), ("wiki", "consumer")):
+                            expect(diagram.locator(f'.arch-edge[data-from="{source}"][data-to="{target}"]')).to_have_count(1)
+                        diagram.get_by_text("Briefing", exact=True).click()
+                        expect(page.locator("#arch-inspector")).to_contain_text("Prepare a local draft")
+                        expect(page.locator("#arch-inspector")).to_contain_text("Read pages")
+                        page.get_by_role("button", name="Close details").click()
                         diagram.get_by_text("Export", exact=True).click()
                         expect(page.locator("#arch-inspector")).to_contain_text("approval")
                         page.get_by_role("button", name="Close details").click()
@@ -473,6 +486,8 @@ def check_standalone(browser):
                 expect(page.locator(".arch-board")).to_contain_text("File imports")
                 expect(page.locator(".arch-board")).to_contain_text("Backup")
                 expect(page.locator(".arch-board")).to_contain_text("Export")
+                expect(page.locator(".arch-board")).to_contain_text("Briefing")
+                expect(page.locator(".arch-board")).to_contain_text("Log import")
                 page.set_viewport_size({"width": 1280, "height": 900})
                 page.goto(origin + "/#graph")
                 atlas = page.locator("#wiki-atlas")
@@ -1249,6 +1264,9 @@ def check_architecture_map(page, views):
                         connected.update((a, b))
             assert connected == set(keys), (view, connected)
             if view == "Ideas":
+                diagram.locator('.arch-node[data-arg="draft"]').press("Enter")
+                expect(page.locator("#arch-inspector")).to_contain_text("generation preferences")
+                page.keyboard.press("Escape")
                 expect(diagram.locator('.arch-edge-label').filter(has_text="Only if accepted")).to_have_count(1)
                 expect(diagram.locator('.arch-edge-label').filter(has_text="7 tools")).to_have_count(1)
             if view in ("Ideas", "Deployment"):
@@ -1305,7 +1323,7 @@ def check_architecture_map(page, views):
         check_document_activity(page)
         page.keyboard.press("Escape")
         expect(worker).to_be_focused()
-    for key, phrase in [("raw", "historical aliases preserve evidence identity"), ("dream", "validates typed links"), ("dream", "optional progress receipts"), ("dream", "short-lived local page hashes"),
+    for key, phrase in [("hooks", "before reading or retrying"), ("raw", "historical aliases preserve evidence identity"), ("dream", "validates typed links"), ("dream", "optional progress receipts"), ("dream", "short-lived local page hashes"),
                       ("dream", "duplicates and mixed fragments"), ("wiki", "Capture outcomes stay outside pages and search"), ("wiki", "typed links by stable page ID"), ("wiki", "Only Wiki citations affect Atlas"),
                       ("wiki", "place whole islands"), ("wiki", "Inspector explains territory similarity"),
                       ("index", "Vectors stay on the host"),

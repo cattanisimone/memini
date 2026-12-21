@@ -2,6 +2,8 @@
 
 The CLI ships with the Python workers. Choose the command that matches your goal.
 
+For optional instance controls see [encrypted backups](backups.md), [classification and reviewed exports](export-policy.md) and [private worker bindings](instance-extensions.md#run-a-separately-installed-worker).
+
 | Command | Effect |
 | --- | --- |
 | `memini demo` | Try a fictional in-memory note. |

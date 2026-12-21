@@ -22,6 +22,8 @@ def test_matching_core_and_optional_mail_versions():
     mail = tomllib.loads((ROOT / "packages/mail/pyproject.toml").read_text())["project"]
     assert mail["version"] == core["version"]
     caps = json.loads((ROOT / "config/capabilities.json").read_text())
+    assert caps["worker_interpreter"] == 1
+    assert caps["collector_writer"] == caps["idea_profiles"] == caps["capture_exclusions"] == caps["local_components"] == 1
     assert caps["encrypted_backup"] == caps["export_policy"] == 1
     assert caps["guided_init"] == caps["local_doctor"] == caps["file_collectors"] == 1
 

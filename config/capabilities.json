@@ -11,5 +11,10 @@
   "local_doctor": 1,
   "file_collectors": 1,
   "encrypted_backup": 1,
-  "export_policy": 1
+  "export_policy": 1,
+  "collector_writer": 1,
+  "idea_profiles": 1,
+  "capture_exclusions": 1,
+  "local_components": 1,
+  "worker_interpreter": 1
 }
