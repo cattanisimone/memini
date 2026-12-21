@@ -77,7 +77,11 @@ def parser() -> argparse.ArgumentParser:
     remove.add_argument("name")
     remove.add_argument("--confirm", action="store_true", required=True)
     command(commands, "status", "show local configuration without reading tokens or calling the network")
-    doctor = command(commands, "doctor", "check discovery and authentication without writing")
+    doctor = command(commands, "doctor", "check local stores, staged files or a gateway without writing")
+    diagnostic = doctor.add_mutually_exclusive_group()
+    diagnostic.add_argument("--local", action="store_true")
+    diagnostic.add_argument("--hybrid", action="store_true", help="check the staged project only")
+    doctor.add_argument("--root", type=Path, help="instance directory for --local or --hybrid")
     doctor.add_argument("--query", help="also test real search with this query and report diagnostics only")
     connect = command(commands, "connect", "preview client setup without credentials or hooks")
     connect.add_argument("client", choices=["claude-code", "codex", "cursor"])
@@ -398,6 +402,12 @@ def main(argv=None):
             result = setup(args)
             print(json.dumps(result) if args.json else describe(result))
             return 0
+        if args.command == "doctor" and (args.local or args.hybrid or args.root is not None
+                                         or (not hasattr(args, "profile") and not read_profiles()[0])):
+            from .diagnostics import diagnose, report
+            result = diagnose(args)
+            print(json.dumps(result) if args.json else report(result))
+            return 0 if result["ok"] else 1
         if args.command == "init":
             from .onboarding import initialize, welcome
             result = initialize(args)

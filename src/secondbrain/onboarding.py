@@ -1,5 +1,6 @@
 """First-run checks use the installed CLI, offline, inside a fresh staging directory."""
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -12,7 +13,8 @@ from .local import model_name
 def local_command(root, *args, stdin=""):
     cmd = [sys.executable, "-I", "-m", "secondbrain.cli", "--json", "local", "--root", str(root), *args]
     try:
-        proc = subprocess.run(cmd, input=stdin, text=True, capture_output=True, timeout=90, check=True)
+        env = dict(os.environ, HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
+        proc = subprocess.run(cmd, input=stdin, text=True, capture_output=True, timeout=90, check=True, env=env)
         return json.loads(proc.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         raise RuntimeError("Local check failed. Verify Git, Node.js 22+ and the installed package.") from None
