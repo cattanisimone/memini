@@ -94,6 +94,7 @@ def publish(root, args):
 def execute(root, cfg, args):
     if args.action == "status":
         return {"root": str(root), "mode": "local", "port": cfg["port"],
+                "search": "vector" if (root / "vector.active").is_file() else "lexical",
                 "wiki_sha": LocalStore(root, "wiki").head(), "raw_sha": LocalStore(root, "raw").head()}
     if args.action == "remember":
         note = args.text if args.text is not None else sys.stdin.read(12001)
@@ -101,6 +102,9 @@ def execute(root, cfg, args):
         return {**capture(LocalStore(root, "raw", write=True), key, {"text": note}), "key": key}
     if args.action == "dream":
         return publish(root, args)
+    if args.action in ("index", "stop-index"):
+        from .local_vectors import index
+        return index(root, args)
     if args.action == "ui":
         from .local_ui import serve_ui
         return serve_ui(root, cfg)

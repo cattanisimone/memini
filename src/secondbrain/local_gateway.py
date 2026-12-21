@@ -51,6 +51,10 @@ def lexical(wiki, args):
 
 class Backend:
     def __init__(self, root, allow_capture):
+        self.vector = None
+        if (root / "vector.active").is_file():
+            from .local_vectors import VectorReader
+            self.vector = VectorReader(root)
         self.wiki = LocalStore(root, "wiki")
         self.raw = LocalStore(root, "raw", write=True) if allow_capture else None
 
@@ -77,6 +81,8 @@ class Backend:
             return yaml.safe_load(args[0])
         if op == "capture" and self.raw and args[:2] == [WRITER, "note"]:
             return capture(self.raw, *args[2:])
+        if self.vector and op in {"search", "embed", "context"}:
+            return self.vector.query(op, args[0])
         if op == "search":
             return lexical(self.wiki, args[0])
         raise ValueError("Unsupported local operation.")
@@ -123,7 +129,7 @@ def serve(root, args):
     with subprocess.Popen([node, resource("mcp", "standalone.mjs")], env={"PATH": os.environ["PATH"]},
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8") as proc:
         send(proc, {"issuer": ISSUER, "sourceBase": os.environ["BRAIN_SOURCE_URL_BASE"],
-                    "capture": backend.raw is not None, "vector": False})
+                    "capture": backend.raw is not None, "vector": backend.vector is not None})
         if args.action == "mcp":
             return stdio(proc, backend)
         fields = {"query": args.query, "filters": {"limit": args.limit}} if args.action == "search" else {"id": args.id}

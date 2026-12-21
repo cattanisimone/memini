@@ -69,6 +69,9 @@ class LocalStore:
     def head(self):
         return oid(self.git("rev-parse", "--verify", "refs/heads/main^{commit}").decode().strip())
 
+    def is_ancestor(self, older, newer):
+        return self.git("merge-base", oid(older), oid(newer)).decode().strip() == older
+
     def files(self, sha):
         if oid(sha) != self._revision:
             if self.git("cat-file", "-t", sha).strip() != b"commit":
