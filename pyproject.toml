@@ -27,10 +27,13 @@ telemetry = ["opentelemetry-sdk>=1.46,<2", "opentelemetry-exporter-otlp-proto-ht
 embeddings = ["sentence-transformers>=3.4,<6", "scipy==1.16.3"]
 test = ["shapely==2.1.2", "pytest>=8,<10", "scipy==1.16.3"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = ["secondbrain", "secondbrain.extractors", "secondbrain.mcp", "secondbrain.config"]
+package-dir = {"" = "src", "secondbrain.mcp" = "mcp", "secondbrain.config" = "config"}
 
 [tool.setuptools.package-data]
+"secondbrain.config" = ["jobs.example.json", "capabilities.json"]
+"secondbrain.mcp" = ["handler.mjs", "ideas.mjs", "projects.mjs", "retrieval.mjs", "service.mjs", "util.mjs"]
 secondbrain = ["sql/*.sql", "ui/index.html", "ui/*.js", "ui/*.png"]
 
 [tool.pytest.ini_options]

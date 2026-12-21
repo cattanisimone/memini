@@ -31,6 +31,12 @@ def parser() -> argparse.ArgumentParser:
     root.add_argument("--version", action="version", version="%(prog)s " + version("memini-workbench"))
     commands = root.add_subparsers(dest="command", required=True, metavar="COMMAND")
     command(commands, "demo", "follow a fictional note to a cited passage offline")
+    setup = command(commands, "setup", "create local stores or prepare a hybrid configuration")
+    mode = setup.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--local", action="store_true", help="private Git stores on this computer")
+    mode.add_argument("--hybrid", action="store_true", help="stage worker and database files for hosted services")
+    setup.add_argument("--root", type=Path, help="dedicated instance directory outside Git")
+    setup.add_argument("--port", type=int, help="fixed local citation and UI port (default 8787)")
     init = command(commands, "init", "configure a client for an existing MCP gateway")
     init.add_argument("--url", help="HTTPS gateway URL or HTTP loopback")
     init.add_argument("--token-file", type=Path, help="read the OAuth token from a private file")
@@ -345,6 +351,11 @@ def main(argv=None):
                                args.state.expanduser().resolve(), dry_run=getattr(args, "dry_run", False))
             finally:
                 os.umask(previous)
+        if args.command == "setup":
+            from .installation import setup, describe
+            result = setup(args)
+            print(json.dumps(result) if args.json else describe(result))
+            return 0
         if args.command == "demo":
             from .cli_demo import demo
             result = demo()
