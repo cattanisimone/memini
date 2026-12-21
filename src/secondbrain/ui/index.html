@@ -2530,8 +2530,8 @@ const ARCH_NODES = {
   docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. A pinned connector limits each Claude session to one configured server. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
   pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
-  draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it.'],
-  gates:['Proposal checks','4 criteria','A separate reviewer checks premises, value and novelty. Exploratory ideas need a fresh perspective and a question. Practical ideas need feasibility and matching evidence from both pages. Optional extended review looks for contrary Wiki passages and unresolved objections. With BRAIN_EXTENDED_REVIEW=1 on Ideator and BRAIN_IDEATOR_FEEDBACK=1 on both Ideator and the gateway, Ideator can send up to three relevant private dismissal reasons per proposal to the review model. The Ideas API records rejected candidates as filtered. Only an explicit acceptance writes to Raw.'],
+  draft:['Draft proposals','Up to 12 candidates','Ideator uses short excerpts and checks prior titles to avoid repeats. Each proposal cites the pair that inspired it. Optional generation preferences apply within the base rules.'],
+  gates:['Proposal checks','4 criteria','A separate reviewer checks premises, value and novelty with its own optional preferences. Exploratory ideas need a fresh perspective and a question. Practical ideas need feasibility and matching evidence from both pages. Optional extended review looks for contrary Wiki passages and unresolved objections. With BRAIN_EXTENDED_REVIEW=1 on Ideator and BRAIN_IDEATOR_FEEDBACK=1 on both Ideator and the gateway, Ideator can send up to three relevant private dismissal reasons per proposal to the review model. The Ideas API records rejected candidates as filtered. Only an explicit acceptance writes to Raw.'],
   mac:['Mac worker','LaunchAgents · current user','Live launchd snapshot including child processes.'],
   ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. On long pages, it prioritizes current cited decisions and preferences. Ambiguous predecessors stay visible but cannot support practical steps. Generation gets up to 1,400 characters per page. Review gets 3,500 and looks for evidence against the proposal. Independent checks assess the purpose without seeing the proposed label. Duplicate screening precedes publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
   mirror:['Wiki mirror','Local · filtered','Ideator reads a fresh local copy of the Wiki. It excludes forgotten, closed and archived pages before generating candidates.'],
@@ -2555,7 +2555,7 @@ const ARCH_NODES = {
   imports: ['File imports', 'Extractor framework', 'An extractor reads a source and writes Markdown evidence to Raw. Each configured instance owns its checkpoint. The worker commits both together. File, API, SQLite, Git and agent batches use the same contract. Account archive imports have their own receipts.'],
   mail: ['Mail', 'Gmail · Calendar', 'Illustrative API adapter. The local Swift helper reads Gmail and Calendar using Keychain and Secure Enclave (DPoP). Bring your own collector. Only read results cross the helper boundary. Selected facts go to Raw.'],
   portfolio: ['Portfolio', 'Example inventory', 'Example git-snapshot instance. A private adapter can interpret inventory changes and publish evidence to Raw. Each instance has its own schedule and checkpoint.'],
-  hooks: ['Capture hooks', 'Codex · Claude Code', 'Local agents queue conversation capture for the MCP gateway.'],
+  hooks: ['Capture hooks', 'Codex · Claude Code', 'Local agents queue conversation capture for the MCP gateway. The worker checks configured project and transcript exclusions before reading or retrying.'],
   capture: ['Capture MCP', 'Gateway write tool', 'Clients with the brain:capture scope can write to Raw through the same gateway that serves retrieval.'],
   raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints. Configured historical aliases preserve evidence identity across recorded folder moves.', ['raw'], 'raw'],
   projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
@@ -2640,6 +2640,20 @@ if (standalone) {
     ARCH_STORES.add('backup');
     grid.backup=[3,1];
     ARCH_LINKS.push(['raw','backup','Bundle main history'],['wiki','backup','Bundle cited pages']);
+  }
+  const components=JSON.parse(document.documentElement.dataset.components || '{}');
+  if(components.consumer){
+    const {name,action,detail}=components.consumer;
+    ARCH_NODES.consumer=[name,'Local consumer',detail];
+    grid.consumer=[3,0];
+    ARCH_LINKS.push(['wiki','consumer',action]);
+  }
+  if(components.reader){
+    const {name,action,detail}=components.reader;
+    ARCH_NODES.reader=[name,'Local reader',detail];
+    for(const pair of Object.values(grid)) pair[1]++;
+    grid.reader=[1,0];
+    ARCH_LINKS.push(['reader','raw',action]);
   }
   for(const [key,view] of Object.entries(ARCH_LAYOUTS)){
     for(const dir of ['lr','tb']){
@@ -2879,7 +2893,7 @@ document.addEventListener('keydown',e=>{
 
 // The same type is used by the diagram, mobile list, inspector and legend.
 const apiIds=new Set(['docChecks','api','mcp','encoder','capture','bridge','management']);
-const workerIds=new Set(['dream','index','ext','mail','portfolio','imports','hooks','ideator','pairs','draft','gates','benchmark','sampler','rank']);
+const workerIds=new Set(['dream','index','ext','mail','portfolio','imports','reader','consumer','hooks','ideator','pairs','draft','gates','benchmark','sampler','rank']);
 function nodeKind(id){
  return ARCH_STORES.has(id)?'storage':apiIds.has(id)?'api':workerIds.has(id)?'worker':'plain';
 }

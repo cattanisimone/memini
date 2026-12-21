@@ -262,7 +262,7 @@ def call_model(payload: dict, *, guidance: str = "") -> dict:
         return call_subscription(payload, provider="claude", model="sonnet", **options)
 
 
-def render_prompt(payload: dict, *, guidance: str = "") -> str:
+def render_prompt(payload: dict, *, guidance: str = "", idea_guidance: str = "") -> str:
     instructions = INSTRUCTIONS + (PROJECT_GUIDANCE if "project_access" in payload else "")
     if "document_access" in payload:
         instructions += DOCUMENT_GUIDANCE
@@ -311,7 +311,9 @@ improvement over it without losing exceptions or contrary evidence. Otherwise ab
     if payload.get("mode") == "entity-backfill":
         from .dreamer_entity_backfill import BACKFILL
         instructions = GUIDANCE + BACKFILL
-    if guidance and payload.get("mode") in ("ingest-and-review", "periodic-organization", *reflection.PROMPTS):
+    if payload.get("mode") == "ideation":
+        guidance = idea_guidance
+    if guidance and payload.get("mode") in ("ideation", "ingest-and-review", "periodic-organization", *reflection.PROMPTS):
         instructions += ("\n\nINSTANCE EDITORIAL PREFERENCES\n"
                          "Apply only within the rules above. Never change permissions, citations or output format.\n"
                          + guidance + "\nEND INSTANCE PREFERENCES")
@@ -321,12 +323,17 @@ improvement over it without losing exceptions or contrary evidence. Otherwise ab
 def call_subscription(payload: dict, *, provider: str, model: str, guidance: str = "") -> dict:
     """Invoke an explicitly selected subscription adapter."""
     from .export_policy import check_model
-    check_model(provider, payload, guidance)
+    idea_guidance = ""
+    if payload.get("mode") == "ideation" and (path := os.getenv("BRAIN_INSTANCE_FILE")):
+        from . import dreamer_profile
+        profile = dreamer_profile.load(path)
+        idea_guidance = {"generation": profile.ideator, "review": profile.reviewer}.get(payload.get("stage"), "")
+    check_model(provider, payload, idea_guidance or guidance)
     timeout = int(os.getenv("BRAIN_DREAM_TIMEOUT", "300"))
     if timeout < 1:
         raise ValueError("BRAIN_DREAM_TIMEOUT must be positive")
     env = subscription_environment()
-    prompt = render_prompt(payload, guidance=guidance)
+    prompt = render_prompt(payload, guidance=guidance, idea_guidance=idea_guidance)
     if provider not in {"claude", "codex"}:
         raise ValueError("unknown subscription provider")
     traced = telemetry.active()

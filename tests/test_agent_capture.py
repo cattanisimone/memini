@@ -55,6 +55,49 @@ class PassiveCaptureTests(unittest.TestCase):
             db.execute("UPDATE sessions SET due=0")
             db.execute("UPDATE outbox SET retry=0")
 
+    def test_project_and_transcript_exclusions_hold_pending_retries_locally(self):
+        project = self.root / "private"
+        project.mkdir()
+        (project / "nested").mkdir()
+        self.envelope["cwd"] = str(project / "nested")
+        self.path.write_bytes(line(entry("a", "Synthetic")))
+        cfg = json.loads(self.config.read_text())
+        self.register()
+        for rule in ({"excluded_projects": [str(project)]}, {"excluded_roots": [str(self.logs)]}):
+            self.config.write_text(json.dumps({**cfg, **rule}))
+            self.make_due()
+            self.assertEqual(0, self.drain()["scanned"])
+        self.config.write_text(json.dumps({**cfg, "excluded_projects": [str(self.logs)]}))
+        self.make_due()
+        with patch("secondbrain.agent_capture_worker.send_capture"):
+            def unavailable(*_):
+                raise OSError("offline")
+            self.assertEqual(1, self.drain(send=unavailable)["pending_batches"])
+        self.envelope["cwd"] = str(self.root)
+        self.register()
+        for rule in ({"excluded_projects": [str(project)]}, {"excluded_roots": [str(self.logs)]}):
+            self.config.write_text(json.dumps({**cfg, **rule}))
+            self.make_due()
+            self.assertEqual(1, self.drain()["pending_batches"])
+        self.assertFalse(self.sends)
+        self.assertNotIn(str(project).encode(), (self.folder / "queue.sqlite3").read_bytes())
+        self.config.write_text(json.dumps(cfg))
+        self.make_due()
+        self.assertEqual(1, self.drain()["delivered"])
+        self.assertNotIn(str(project), str(self.sends))
+
+    def test_unknown_project_is_held_only_when_project_rules_are_configured(self):
+        self.path.write_bytes(line(entry("a", "Synthetic")))
+        self.register()
+        cfg = json.loads(self.config.read_text())
+        for value in (True, ["relative"], ["/"], [str(self.root / "../other")]):
+            self.config.write_text(json.dumps({**cfg, "excluded_projects": value}))
+            with self.assertRaises(ValueError):
+                self.drain()
+        self.config.write_text(json.dumps({**cfg, "excluded_projects": [str(self.root)]}))
+        self.assertEqual(0, self.drain()["scanned"])
+        self.assertFalse(self.sends)
+
     def test_registration_is_bounded_and_independent_of_network_and_transcript(self):
         self.envelope["last_assistant_message"] = "do not persist this hook field"
         with patch("socket.socket.connect", side_effect=AssertionError("network in hook")):

@@ -2,6 +2,8 @@
 
 ## Upgrade or roll back with uv
 
+Version `v0.4.0` adds [instance extensions](instance-extensions.md) for writers, process descriptions, project exclusions, agent preferences and worker selection. Keep affected jobs stopped if rolling back to a version that lacks their settings.
+
 Version `v0.3.0` adds [reviewed exports](export-policy.md) and optional provider restrictions (`export_policy=1`). Stop model-backed writers before rolling back to a version that ignores the policy.
 
 Version `v0.2.0` adds [opt-in encrypted backups](backups.md) and verified restore (`encrypted_backup=1`). Disable any new backup job before reverting to a release that lacks this command.
@@ -13,7 +15,7 @@ The local CLI uses [uv tools](https://docs.astral.sh/uv/guides/tools/) and stand
 3. Reinstall the selected version with the same extras. This example assumes a local installation. Use `[local,embeddings]` if applicable. Retain the matching [Mail package](collectors.md#optional-mail-package) with `--with` when needed.
 
 ```sh
-memini_version=v0.3.0
+memini_version=v0.4.0
 uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini --version
 memini doctor --local
@@ -23,7 +25,7 @@ memini local status
 Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. If you need to revert, reinstall the previous Git revision. For example, the following commands restore the previous tagged CLI for a local installation without optional packages.
 
 ```sh
-previous=v0.2.0
+previous=v0.3.0
 uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$previous"
 memini local status
 ```

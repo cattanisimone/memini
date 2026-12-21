@@ -398,7 +398,7 @@ def render(args, data):
     return json.dumps(data, indent=2, ensure_ascii=False)
 
 
-def main(argv=None):
+def main(argv=None, *, worker_python=None):
     args = parser().parse_args(argv)
     args.json = getattr(args, "json", False)
     try:
@@ -407,8 +407,16 @@ def main(argv=None):
                 raise RuntimeError("Local jobs use --config and --state and keep native output. Omit --profile and --json.")
             previous = os.umask(0o077)
             try:
-                return run_job(args.command + "er", args.config.expanduser().resolve(),
-                               args.state.expanduser().resolve(), dry_run=getattr(args, "dry_run", False))
+                state = args.state.expanduser().resolve()
+                job = args.command + "er"
+                options = {}
+                if worker_python is not None:
+                    python = worker_python(job, state)
+                    if not isinstance(python, Path) or not python.is_absolute() or not python.is_file():
+                        raise RuntimeError("The scheduled worker is not installed.")
+                    options["interpreter"] = python
+                return run_job(job, args.config.expanduser().resolve(), state,
+                               dry_run=getattr(args, "dry_run", False), **options)
             finally:
                 os.umask(previous)
         if args.command == "local":

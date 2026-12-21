@@ -203,8 +203,9 @@ priority. The command-line `--page-limit` overrides the file (2 to 16, default
 evidence and withdrawals to be processed. An external scheduler can skip
 starting the process entirely when it has checked for both.
 
-Only ingestion and periodic organization receive these preferences. Entity
-checks, classification, backfills and idea generation keep their own rules.
+Dreamer uses its file during ingestion, organization and reflection.
+Entity checks and classification backfills keep their own rules.
+[Idea generation and review](instance-extensions.md#set-agent-preferences) each accept an independent file.
 The additional input can increase token usage on each model call, including
 retries and any configured fallback. It grants no tools, permissions or
 access to new sources. Keep secrets out of instructions. Enforce exclusions

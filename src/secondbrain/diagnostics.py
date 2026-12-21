@@ -88,6 +88,9 @@ def diagnose(args):
         return result
     check("stores", lambda: stores(root), "Check both private Git stores. Use a verified backup for recovery.")
     from . import backup, export_policy
+    if os.path.lexists(root / "architecture.json"):
+        from .local_ui import architecture
+        check("architecture", lambda: architecture(root), "Check the local component descriptions and permissions.")
     if os.path.lexists(root / export_policy.POLICY):
         check("policy", lambda: export_policy.load(root),
               "Check the private policy file, target names and allowed labels.")

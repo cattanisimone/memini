@@ -100,6 +100,21 @@ def selected(name, path):
     return note
 
 
+def import_selected(name, path, *, enabled, writer=None, accept=None):
+    """Use a trusted instance writer. Preview and run share format, size and policy checks."""
+    if name not in CATALOG or enabled is not True:
+        raise RuntimeError("Enable this collector for this instance before selecting a file.")
+    if not available(name):
+        raise RuntimeError("Install the matching collector package first.")
+    note = selected(name, path)
+    if accept is not None and accept(note) is not True:
+        raise RuntimeError("The instance rejected this note.")
+    if writer is None:
+        return {"name": name, "characters": len(note), "saved": False}
+    key = "collector-" + name + "-" + hashlib.sha256(note.encode()).hexdigest()
+    return writer(key, {"text": note})
+
+
 def manage(args):
     if hasattr(args, "profile"):
         raise RuntimeError("Local imports use --root without a hosted profile.")
@@ -122,13 +137,12 @@ def manage(args):
             else:
                 (root / marker).unlink()
         return {"name": name, "enabled": allow, "changed": active != allow}
-    if not active:
-        raise RuntimeError("Enable this collector for this instance before selecting a file.")
-    note = selected(name, args.file)
+    def write(key, data):
+        return capture(LocalStore(root, "raw", write=True), key, data)
+
+    receipt = import_selected(name, args.file, enabled=active, writer=write if args.action == "run" else None)
     if args.action == "preview":
-        return {"name": name, "characters": len(note), "saved": False}
-    key = "collector-" + name + "-" + hashlib.sha256(note.encode()).hexdigest()
-    receipt = capture(LocalStore(root, "raw", write=True), key, {"text": note})
+        return receipt
     return {"name": name, "created": receipt["created"], "sha": receipt["sha"]}
 
 

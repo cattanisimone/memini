@@ -9,7 +9,7 @@ from pathlib import Path
 import stat
 import time
 
-from .agent_capture import CLIENTS, check_private, connect, fingerprint
+from .agent_capture import CLIENTS, check_private, connect, fingerprint, project_key
 from .agent_capture_mcp import send_capture
 from .agent_capture_redaction import REDACTED, redact_text
 from .agent_capture_rows import visible_message
@@ -33,7 +33,27 @@ def private_text(path: Path, limit: int) -> str:
     return data.decode("utf-8")
 
 
+def exclusions(cfg, name):
+    values = cfg.get(name, [])
+    if not isinstance(values, list):
+        raise ValueError("expected an array of excluded paths")
+    result = set()
+    for value in values:
+        if not isinstance(value, str) or "\0" in value or len(value) > 4096:
+            raise ValueError("invalid exclusion")
+        path = Path(value)
+        if path.anchor != "/" or path.parent == path or ".." in path.parts:
+            raise ValueError("expected an absolute excluded directory")
+        result.add(project_key(path))
+    return result
+
+
 def settings(path: Path):
+    """Preserve the original three-field validation interface for installers."""
+    return worker_settings(path)[:3]
+
+
+def worker_settings(path: Path):
     cfg = json.loads(private_text(path, 64 * 1024))
     if not isinstance(cfg, dict) or not isinstance(cfg.get("roots"), dict):
         raise ValueError("expected roots per client")
@@ -53,7 +73,7 @@ def settings(path: Path):
     endpoint, token = cfg.get("mcp_url"), cfg.get("token_file")
     if not isinstance(endpoint, str) or not isinstance(token, str) or not Path(token).is_absolute():
         raise ValueError("missing MCP URL or absolute token file")
-    return roots, endpoint, Path(token)
+    return roots, endpoint, Path(token), exclusions(cfg, "excluded_roots"), exclusions(cfg, "excluded_projects")
 
 
 def under_root(client, path, roots):
@@ -246,7 +266,19 @@ def scan(db, row, root, report):
 def drain(config: Path, folder: Path, *, sessions=8, requests=8, send=send_capture):
     if not 1 <= sessions <= 128 or not 1 <= requests <= 128:
         raise ValueError("sessions and requests must be in the range 1..128")
-    roots, endpoint, token_path = settings(config)
+    roots, endpoint, token_path, blocked_roots, projects = worker_settings(config)
+
+    def permitted(db, item, key):
+        path = Path(item["path"])
+        root = under_root(item["client"], path, roots)
+        if not root or (blocked_roots and any(project_key(p) in blocked_roots for p in (path, *path.parents))):
+            return None
+        if projects:
+            known = {row[0] for row in db.execute("SELECT project FROM session_projects WHERE session_key=?", (key,))}
+            if not known or "" in known or known & projects:
+                return None
+        return root
+
     result = {"scanned": 0, "messages": 0, "delivered": 0, "failed": 0, "skipped_lines": 0}
     with closing(connect(folder)) as db, os.fdopen(
         os.open(folder / "drain.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+b"
@@ -260,7 +292,7 @@ def drain(config: Path, folder: Path, *, sessions=8, requests=8, send=send_captu
             (SELECT 1 FROM outbox AS o WHERE o.session_key=s.id)
             ORDER BY checked,id LIMIT ?""", (now, sessions)).fetchall()
         for row in rows:
-            root = under_root(row["client"], Path(row["path"]), roots)
+            root = permitted(db, row, row["id"])
             if root is not None:
                 try:
                     scan(db, row, root, result)
@@ -280,7 +312,7 @@ def drain(config: Path, folder: Path, *, sessions=8, requests=8, send=send_captu
                 (now,)).fetchone()
             if item is None:
                 break
-            if under_root(item["client"], Path(item["path"]), roots) is None:
+            if permitted(db, item, item["session_key"]) is None:
                 with db:
                     db.execute("UPDATE outbox SET retry=? WHERE seq=?", (now + 180, item["seq"]))
                 continue

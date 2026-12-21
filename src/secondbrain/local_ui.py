@@ -1,4 +1,7 @@
 """Read the current Wiki directly. There is no remote mirror or status sampler."""
+import html
+import json
+import os
 import re
 import sys
 from urllib.parse import unquote, urlsplit
@@ -94,11 +97,39 @@ class LocalHandler(Handler):
         super().do_GET()
 
 
+def architecture(root):
+    """Describe existing local processes. No code, URLs, credentials or inferred status."""
+    from .agent_capture import check_private
+    path = root / "architecture.json"
+    if not os.path.lexists(path):
+        return {}
+    st = path.lstat()
+    check_private(st)
+    if st.st_size > 8192:
+        raise ValueError("Oversized architecture description")
+    data = json.loads(path.read_bytes())
+    if (not isinstance(data, dict) or type(data.get("format")) is not int or data.pop("format") != 1
+            or not data or set(data) - {"reader", "consumer"}):
+        raise ValueError("Unsupported architecture description")
+    fields = {"name": 14, "action": 32, "detail": 400}
+    for node in data.values():
+        if not isinstance(node, dict) or node.keys() != fields.keys():
+            raise ValueError("Unexpected component fields")
+        for key, text in node.items():
+            if (not isinstance(text, str) or not text.strip() or len(text) > fields[key]
+                    or not text.isprintable() or "<" in text or ">" in text):
+                raise ValueError("Invalid component label")
+    return data
+
+
 def serve_ui(root, cfg):
     from . import backup, export_policy
     from .collectors import catalog
     active = [item["name"] for item in catalog(root) if item["enabled"] and item["installed"]]
     readers = b' data-imports="' + ", ".join(active).encode("ascii") + b'"' if active else b""
+    extra = architecture(root)
+    if extra:
+        readers += b' data-components="' + html.escape(json.dumps(extra), quote=True).encode("ascii") + b'"'
     if (root / export_policy.POLICY).exists() and export_policy.load(root).get("targets"):
         readers += b' data-exports="configured"'
     if (root / backup.SETTINGS).is_file():

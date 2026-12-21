@@ -1,5 +1,7 @@
 # Import one selected file
 
+For an instance with a different Raw layout, use the [writer callback](instance-extensions.md#use-your-own-raw-writer) to reuse selection and validation.
+
 Use a [local instance](standalone.md). Each reader starts disabled. Enabling one permits manual runs for that instance only. It does not open an account, connect to a network, watch a folder or install a job.
 
 | Reader | Input | What goes into Raw |
@@ -35,7 +37,7 @@ For ChatGPT, select a single conversation with a `mapping` and `current_node`. T
 For an existing local uv tool, record the installed version and [all extras](releases.md#upgrade-or-roll-back-with-uv) first. Add the separate Mail package from the same Git tag. Here the only core extra is `local`.
 
 ```sh
-memini_version=v0.3.0
+memini_version=v0.4.0
 uv tool install --reinstall --python 3.12 \
   --with "memini-collector-mail @ git+https://github.com/cattanisimone/memini.git@$memini_version#subdirectory=packages/mail" \
   "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
