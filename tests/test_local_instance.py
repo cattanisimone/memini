@@ -79,6 +79,7 @@ def test_isolated_round_trip(tmp_path):
     assert dream["episodes_examined"] == 1
     assert not (tmp_path / "other").exists()
     hit, = local(root, "search", "faro Aurora")["results"]
+    assert "faro di Aurora" in hit["title"]
     assert hit["url"].startswith("http://127.0.0.1:18787/git/local/wiki/blob/")
     page = local(root, "fetch", hit["id"])
     assert "faro" in page["text"] and ("/git/local/raw/blob/" + first["sha"]) in page["text"]
@@ -122,6 +123,17 @@ def test_stdio_only_grants_capture_on_request(tmp_path):
     _, response = stdio(root, [init, lookup])
     hit, = json.loads(response["result"]["content"][0]["text"])["results"]
     assert "Blue buoy" in hit["excerpt"]
+
+
+def test_no_implicit_provider_or_global_environment_change(tmp_path, monkeypatch):
+    from secondbrain import cli
+    root = tmp_path / "aurora"
+    setup(root)
+    monkeypatch.setenv("BRAIN_DREAM_PROVIDER", "unrelated")
+    assert cli.main(["local", "--root", str(root), "status"]) == 0
+    assert os.getenv("BRAIN_DREAM_PROVIDER") == "unrelated"
+    with pytest.raises(SystemExit):
+        cli.main(["local", "--root", str(root), "dream", "--provider", "unknown"])
 
 
 def test_local_search_respects_forget(tmp_path):

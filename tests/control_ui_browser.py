@@ -443,8 +443,13 @@ def check_standalone(browser):
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.locator(".arch-graph")).to_have_count(0)
                 expect(page.locator(".arch-board")).to_contain_text("Local Git")
+                page.set_viewport_size({"width": 1280, "height": 900})
                 page.goto(origin + "/#graph")
-                page.wait_for_function("() => graph?.nodes?.length > 0", timeout=10000)
+                atlas = page.locator("#wiki-atlas")
+                expect(atlas).to_have_attribute("data-territory-engine", "relational", timeout=20000)
+                expect(atlas).to_be_visible()
+                expect(atlas.locator(".relational-page").first).to_be_attached()
+                expect(atlas.locator('.relational-page[aria-label*="Daybreak"]')).to_have_count(1)
                 assert not errors, errors
                 page.close()
             finally:

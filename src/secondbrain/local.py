@@ -60,11 +60,12 @@ def offline_notes(prompt):
         text = payload["text"].strip()
         label = hashlib.sha256(source["evidence_id"].encode()).hexdigest()[:20]
         # Render the note as literal text. Prevent Markdown directives and synthetic citations.
+        title = " ".join(re.findall(r"[\w'-]+", text))[:72].strip(" '-_") or "Note " + label[:8]
         content = re.sub(r"([\\\x60*_\[\]<>#!|~])", r"\\\1", text)
         body = "\n".join("> " + line for line in content.splitlines())
         key = source["id"]
         actions.append({"op": "write", "path": f"wiki/notes/{label}.md", "id": "note-" + label,
-                        "type": "observation", "title": "Note " + label[:8], "context": "notes",
+                        "type": "observation", "title": title, "context": "notes",
                         "source_keys": [key], "body": f"## Note\n\n{body}\n\nSource [^{key}]"})
     return {"actions": actions}
 
@@ -118,9 +119,10 @@ def run(args):
     root = location(args.root, "local")
     cfg = load(root, "local")
     # Local workers have their own process. Ignore unrelated hosted configuration.
-    for key in list(os.environ):
-        if key.startswith(("BRAIN_", "OTEL_")):
-            del os.environ[key]
+    isolated = ("BRAIN_", "OTEL_", "PGSERVICE", "PGHOST", "PGOPTIONS")
+    saved = {k: v for k, v in os.environ.items() if k.startswith(isolated)}
+    for key in saved:
+        del os.environ[key]
     os.environ.update(BRAIN_SOURCE_URL_BASE=f"http://127.0.0.1:{cfg['port']}/git",
                       BRAIN_STATE_DIR=str(root / "state"), BRAIN_OTEL_ENABLED="0")
     previous = os.umask(0o077)
@@ -128,6 +130,10 @@ def run(args):
         result = execute(root, cfg, args)
     finally:
         os.umask(previous)
+        for key in list(os.environ):
+            if key.startswith(isolated):
+                del os.environ[key]
+        os.environ.update(saved)
     if result is not None:
         if not args.json and args.action in ("search", "fetch"):
             from .cli import render
