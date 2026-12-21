@@ -39,11 +39,19 @@ jobs:
           ../installed/bin/memini local --root "$RUNNER_TEMP/notes" remember "Aurora buoy" --key first-note
           ../installed/bin/memini local --root "$RUNNER_TEMP/notes" dream
           ../installed/bin/memini local --root "$RUNNER_TEMP/notes" --json search "Aurora" | python3 -c 'import json,sys; assert len(json.load(sys.stdin)["results"]) == 1'
+          ../installed/bin/memini init --local --root "$RUNNER_TEMP/first"
+          ../installed/bin/memini doctor --local --root "$RUNNER_TEMP/first" --query Aurora --json | python3 -c 'import json,sys; assert json.load(sys.stdin)["search"]["fetched"]'
           ../installed/bin/memini setup --hybrid --root "$RUNNER_TEMP/hybrid"
+          ../installed/bin/memini doctor --hybrid --root "$RUNNER_TEMP/hybrid"
           test -f "$RUNNER_TEMP/hybrid/supabase/functions/_shared/memini/mod.ts"
           ../installed/bin/python -c 'import importlib.util as u; assert not u.find_spec("memini_collector_mail")'
           ../installed/bin/python -m pip install ./memini_collector_mail-*.whl
           ../installed/bin/python -I -c 'import memini_collector_mail'
+          printf 'Subject: Example\nContent-Type: text/plain\n\nField station' > "$RUNNER_TEMP/sample.eml"
+          ../installed/bin/memini collectors --root "$RUNNER_TEMP/first" enable mail
+          ../installed/bin/memini collectors --root "$RUNNER_TEMP/first" run mail "$RUNNER_TEMP/sample.eml"
+          ../installed/bin/memini local --root "$RUNNER_TEMP/first" dream
+          ../installed/bin/memini doctor --local --root "$RUNNER_TEMP/first" --query station --json | python3 -c 'import json,sys; assert json.load(sys.stdin)["search"]["fetched"]'
           mkdir ../runtime
           tar -xzf memini-runtime-*.tar.gz -C ../runtime
           python3 ../runtime/deploy/supabase/stage.py ../edge

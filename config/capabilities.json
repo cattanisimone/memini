@@ -6,5 +6,8 @@
   "ideator_feedback": 1,
   "local_git_links": 1,
   "raw_layout_aliases": 1,
-  "standalone_setup": 1
+  "standalone_setup": 1,
+  "guided_init": 1,
+  "local_doctor": 1,
+  "file_collectors": 1
 }
