@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from pathlib import PurePosixPath
 from typing import Any
@@ -22,6 +23,27 @@ TODO_INDEX_ID = "brain-todo-index"
 TODO_STATES = ("open", "done", "cancelled")
 KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/#@+-]{0,299}\Z")
 FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL)
+
+# Worker release and editorial revisions are independent of the checkpoint
+# format. Append a rule only when older prose benefits from a specific check.
+DREAMER_VERSION = "1.0.0"
+PAGE_REVISIONS = (
+    (1, {"concept", "decision", "entity", "event", "note", "preference", "project"},
+     "Lead with the reusable answer, preserving exceptions, dates and cited history."),
+)
+
+
+def upgrades_enabled():
+    return os.getenv("BRAIN_DREAM_UPGRADES", "1") == "1"
+
+
+def generation(revision):
+    return {"dreamer_version": DREAMER_VERSION, "dreamer_revision": revision}
+
+
+def revision_of(record, default=0):
+    value = record.get("dreamer_revision") if isinstance(record, dict) else None
+    return value if type(value) is int and value >= 0 else default
 
 
 def packed(obj: Any) -> bytes:

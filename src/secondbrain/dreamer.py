@@ -17,19 +17,20 @@ from functools import partial
 from pathlib import Path
 
 from . import dreamer_reflection as reflection
+from . import dreamer_policy as policy
 from . import dreamer_notes, dreamer_profile, telemetry
 from .dreamer_inputs import (
     collect_evidence, collect_requests, context_pages, evidence_units, raw_paths, record_handling,
     scheduled_batch_size,
 )
 from .dreamer_model import INSTRUCTIONS, call_model, render_prompt
-from .dreamer_entities import review_profiles
+from .dreamer_entities import is_owner, review_profiles
 from .dreamer_policy import FORGET, REDIRECTS, STATE, expand_forget, markdown, packed, render, classification_catalog
 from .dreamer_policy import prune_relations
 from .dreamer_projects import expand_project_targets, model_actions
 from .dreamer_semantic import SemanticCandidates
 from .project_reader import ProjectReader
-from .dreamer_publish import ProposalRejected, apply_actions, refresh_navigation, resolve_redirect
+from .dreamer_publish import ProposalRejected, apply_actions, manual_body, refresh_navigation, resolve_redirect
 from .gitstore import Conflict, GitError, GitStore
 from .raw_layout import raw_path_aliases
 
@@ -102,6 +103,40 @@ def wiki_snapshot(wiki, sha, files, blobs):
             blobs[blob] = wiki.read(path, sha)
         result[path] = markdown(blobs[blob])
     return result
+
+
+def page_review(rows, originals, files, state):
+    """Offer one outstanding check inside the existing, fully editable window."""
+    receipts = state.get("page_reviews", {})
+    for i, row in enumerate(rows):
+        path = row["path"]
+        meta, body = originals[path]
+        if (not row["editable"] or not row["sources"] or not meta.get("dreamer_body_sha256")
+                or path.endswith("/index.md") or meta.get("reflection_stamp") or is_owner(path, meta)
+                or manual_body(meta, body)):
+            continue
+        previous = max(policy.revision_of(meta), policy.revision_of(receipts.get(files[path])))
+        for revision, kinds, focus in policy.PAGE_REVISIONS:
+            if previous < revision and row["type"] in kinds:
+                return {"page": i, "from": previous, "to": revision, "focus": focus}
+
+
+def record_page_reviews(result, payload, originals, pages, files, state):
+    """Only generation changes the page. A confirmed no-op belongs to its exact Git blob."""
+    for action in result["actions"]:
+        if action["op"] != "write":
+            continue
+        path = action["path"]
+        meta, body = pages[path]
+        before = originals.get(action.get("from", path), ({}, ""))[0]
+        if meta.get("type") != "index" and meta["dreamer_body_sha256"] != before.get("dreamer_body_sha256"):
+            revision = max((rev for rev, kinds, _ in policy.PAGE_REVISIONS if meta["type"] in kinds), default=0)
+            pages[path] = {**meta, **policy.generation(revision)}, body
+    check = payload.get("page_review")
+    if check and result.get("review") == "unchanged":
+        path = payload["wiki_pages"][check["page"]]["path"]
+        if pages.get(path) == originals[path]:
+            state.setdefault("page_reviews", {})[files[path]] = policy.generation(check["to"])
 
 
 def run_once(raw, wiki, *, model=call_model, projects=None, dry_run=False, writers=(),
@@ -217,11 +252,16 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                         if item["rule"] != "page_not_editable" or item["path"] in pages.keys() - editable]
             if feedback:
                 payload["validation_feedback"] = feedback
+            elif not validation_feedback and policy.upgrades_enabled():
+                check = page_review(wiki_rows, originals, wiki_files, state)
+                if check:
+                    payload["page_review"] = check
             with telemetry.span("dreamer.model"):
                 result, consulted_projects = model_actions(model, payload, projects, sources, entries)
             with telemetry.span("dreamer.validate"):
                 referenced = apply_actions(result, pages, editable, sources, entries, links["paths"])
                 review_profiles(model, payload, result["actions"])
+                record_page_reviews(result, payload, originals, pages, wiki_files, state)
                 record_handling(rows, state_before, state, referenced)
                 if note_key and not result["actions"] and not consulted_projects:
                     reviewed = wiki_rows
@@ -242,6 +282,9 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     for path, (meta, body) in pages.items():
         if originals.get(path) != (meta, body):
             changes[path] = render(meta, body)
+    if state.get("page_reviews"):
+        live = {wiki_files[path] for path in pages if path not in changes}
+        state["page_reviews"] = {k: v for k, v in state["page_reviews"].items() if k in live}
     state["last_raw_sha"] = raw_sha
     patch_record(changes, STATE, state_before, state)
     patch_record(changes, FORGET, forget_before, forget)

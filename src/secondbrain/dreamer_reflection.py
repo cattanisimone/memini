@@ -7,11 +7,11 @@ from datetime import datetime, timezone
 import json
 import re
 
-from . import telemetry
+from . import dreamer_policy as policy, telemetry
 from .dreamer_entities import independent
 from .dreamer_inputs import normalized_words
 from .dreamer_policy import digest, expand_forget, page_classification, page_id, packed
-from .dreamer_publish import DEFINITION, FOOTNOTE, apply_actions
+from .dreamer_publish import DEFINITION, FOOTNOTE, MANAGED_END, MANAGED_START, apply_actions
 
 
 INTAKE = """
@@ -66,6 +66,9 @@ Only if all checks pass return exactly {"actions":[{"approve":true}]}.
 }
 
 PREFIX = "wiki/concepts/synthesis-"
+# Existing answers and negative decisions were made under these same rules.
+# Increment only for a material improvement to synthesis or its audit.
+REVISION = 1
 
 
 def _topic(meta):
@@ -117,7 +120,35 @@ def _order(groups, pages, waiting):
 
 
 def _version(paths, pages):
-    return digest(json.dumps([(p, _signature(*pages[p])) for p in paths]))
+    # Producer labels don't change the evidence. Keep _signature strict on the
+    # answer itself, where even a manual metadata edit transfers ownership.
+    def premise(meta, body):
+        return _signature({k: v for k, v in meta.items()
+                           if k not in ("dreamer_version", "dreamer_revision")}, body)
+    return digest(json.dumps([(p, premise(*pages[p])) for p in paths]))
+
+
+def decided(checkpoint, key, version):
+    return (checkpoint.get("seen", {}).get(key) == version
+            and (not policy.upgrades_enabled()
+                 or policy.revision_of(checkpoint.get("decisions", {}).get(key), 1) >= REVISION))
+
+
+def record_decision(checkpoint, key, version, outcome):
+    if outcome in {"rejected", "abstained"}:
+        checkpoint.setdefault("seen", {})[key] = version
+        checkpoint.setdefault("decisions", {})[key] = {**policy.generation(REVISION), "outcome": outcome}
+    elif outcome == "published":
+        checkpoint.get("seen", {}).pop(key, None)
+        checkpoint.get("decisions", {}).pop(key, None)
+
+
+def _replaceable(page, key, version):
+    meta, body = page
+    return (policy.upgrades_enabled() and meta.get("reflection_topic") == key
+            and meta.get("reflection_version") == version
+            and policy.revision_of(meta, 1) < REVISION
+            and meta.get("reflection_stamp") == _signature(meta, body))
 
 
 def withdraw(pages, groups):
@@ -218,16 +249,29 @@ def _publish(model, key, version, paths, pages, evidence, entries, redirects):
     action = _build(proposal, paths, pages, sources, owners, key)
     if not action:
         return "rejected"
-    check = _infer(model, {**payload, "mode": "reflection-audit", "candidate": proposal})
+    path = action["path"]
+    audit = {**payload, "mode": "reflection-audit", "candidate": proposal}
+    if path in pages:
+        if not _replaceable(pages[path], key, version):
+            return "rejected"
+        meta, body = pages[path]
+        text = body.partition(MANAGED_START)[2].partition(MANAGED_END)[0]
+        prior = DEFINITION.sub("", text).strip()
+        if meta["title"] == action["title"] and prior == action["body"].strip():
+            return "abstained"
+        audit["previous"] = {"question": meta["title"], "text": prior}
+    check = _infer(model, audit)
     if check != {"actions": [{"approve": True}]} or check["actions"][0]["approve"] is not True:
         return "rejected"
     candidate = dict(pages)
-    path = action["path"]
+    # Rebuild in isolation to avoid inheriting obsolete citations or links.
+    # The current answer survives abstention, rejection and provider failure.
+    candidate.pop(path, None)
     apply_actions({"actions": [action]}, candidate, set(paths), sources, entries, dict(redirects))
-    if expand_forget(copy.deepcopy(entries), candidate) or any(candidate[p] != pages[p] for p in pages):
+    if expand_forget(copy.deepcopy(entries), candidate) or any(candidate[p] != pages[p] for p in pages if p != path):
         return "rejected"
     meta, body = candidate[path]
-    meta.update(reflection_topic=key, reflection_version=version)
+    meta.update(reflection_topic=key, reflection_version=version, **policy.generation(REVISION))
     meta["reflection_stamp"] = _signature(meta, body)
     pages[path] = meta, body
     return "published"
@@ -245,19 +289,23 @@ def review(model, pages, state, entries, redirects, *, enabled, page_limit, body
     if not enabled or checkpoint.get("day") == today:
         return result
     seen = {k: v for k, v in checkpoint.get("seen", {}).items() if k in groups}
-    waiting, versions = {}, {}
+    waiting, versions, upgrades = {}, {}, set()
     for key, paths in groups.items():
         path = PREFIX + key + ".md"
-        if not 2 <= len(paths) <= min(6, page_limit) or path in pages or path in redirects:
+        if not 2 <= len(paths) <= min(6, page_limit) or path in redirects:
             continue
         version = _version(paths, pages)
-        if version == seen.get(key) or any(path in e["paths"] for e in entries):
+        if decided(checkpoint, key, version) or any(path in e["paths"] for e in entries):
             continue
+        if path in pages and not _replaceable(pages[path], key, version):
+            continue
+        if path in pages or version == seen.get(key):
+            upgrades.add(key)
         waiting[key] = checkpoint.get("waiting", {}).get(key, 0)
         versions[key] = version
     if not waiting:
         return result
-    for key in _order(groups, pages, waiting):
+    for key in sorted(_order(groups, pages, waiting), key=upgrades.__contains__):
         paths, version = groups[key], versions[key]
         try:
             evidence = _evidence(paths, pages, body_limit)
@@ -275,11 +323,9 @@ def review(model, pages, state, entries, redirects, *, enabled, page_limit, body
         except Exception:
             # Provider failures must never discard validated intake. Retry on a later rotation.
             outcome = "unavailable"
-        if outcome in {"rejected", "abstained"}:
-            seen[key] = version
-        else:
-            seen.pop(key, None)
-        state["reflection"] = {"day": today, "seen": seen,
+        decisions = {k: v for k, v in checkpoint.get("decisions", {}).items() if k in seen}
+        state["reflection"] = {"day": today, "seen": seen, "decisions": decisions,
                                "waiting": {k: age + 1 for k, age in waiting.items() if k != key}}
+        record_decision(state["reflection"], key, version, outcome)
         return {**result, "outcome": outcome}
     return result
