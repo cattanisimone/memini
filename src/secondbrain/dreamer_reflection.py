@@ -196,10 +196,19 @@ def _build(proposal, paths, pages, sources, owners, key):
             "relations": {target: "related_to" for target in targets}}
 
 
+def _infer(model, payload):
+    try:
+        return model(payload)
+    except (ValueError, KeyError, TypeError) as exc:
+        # Adapter and decoding failures precede proposal validation. Leave the
+        # revision eligible for a later day, just as on a provider timeout.
+        raise RuntimeError("topic review unavailable") from exc
+
+
 def _publish(model, key, version, paths, pages, evidence, entries, redirects):
     rows, sources, owners = evidence
     payload = {"mode": "reflection", "pages": rows}
-    response = model(payload)
+    response = _infer(model, payload)
     if response == {"actions": []}:
         return "abstained"
     if (not isinstance(response, dict) or set(response) != {"actions"}
@@ -209,7 +218,7 @@ def _publish(model, key, version, paths, pages, evidence, entries, redirects):
     action = _build(proposal, paths, pages, sources, owners, key)
     if not action:
         return "rejected"
-    check = model({**payload, "mode": "reflection-audit", "candidate": proposal})
+    check = _infer(model, {**payload, "mode": "reflection-audit", "candidate": proposal})
     if check != {"actions": [{"approve": True}]} or check["actions"][0]["approve"] is not True:
         return "rejected"
     candidate = dict(pages)

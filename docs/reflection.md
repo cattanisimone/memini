@@ -46,6 +46,11 @@ model call can reject the result. A separate PostgreSQL test checks that a
 new answer appears in scoped search, is removed when its inputs change, and
 leaves the dated record retrievable. It uses fixture vectors and real SQL.
 
+If the adapter fails to return a decoded response at either step, the worker
+reports `unavailable`. This uses the day's review slot. The group can compete
+again on a later day with unchanged inputs. A returned abstention or rejected
+proposal stays settled until the evidence changes.
+
 ## Design influences
 
 [Hindsight observations](https://hindsight.ai/oss/1.1/developer/observations)

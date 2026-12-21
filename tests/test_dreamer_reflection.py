@@ -165,6 +165,24 @@ def test_a_proposal_never_gets_general_write_access(kind):
     assert not attempt(pages, state, lambda _: pytest.fail("daily budget"))
     if kind == "failure":
         assert attempt(pages, state, day=2)["outcome"] == "published"
+    else:
+        assert not attempt(pages, state, lambda _: pytest.fail("already rejected"), day=2)
+
+
+@pytest.mark.parametrize("stage", ["reflection", "reflection-audit"])
+def test_adapter_errors_do_not_mark_a_revision_as_decided(stage):
+    pages, state = records(), {}
+    original = deepcopy(pages)
+
+    def interrupted(payload):
+        if payload["mode"] == stage:
+            return json.loads("private diagnostic")
+        return response(payload)
+
+    assert attempt(pages, state, interrupted) == {"outcome": "unavailable"}
+    assert pages == original and "diagnostic" not in str(state)
+    assert not attempt(pages, state, lambda _: pytest.fail("daily budget"))
+    assert attempt(pages, state, day=2) == {"outcome": "published"}
 
 
 def test_revisions_expire_the_answer_but_preserve_a_hand_edit():
