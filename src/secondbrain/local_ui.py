@@ -95,9 +95,12 @@ class LocalHandler(Handler):
 
 
 def serve_ui(root, cfg):
+    from . import backup
     from .collectors import catalog
     active = [item["name"] for item in catalog(root) if item["enabled"] and item["installed"]]
     readers = b' data-imports="' + ", ".join(active).encode("ascii") + b'"' if active else b""
+    if (root / backup.SETTINGS).is_file():
+        readers += b' data-backup="configured"'
     with Server("127.0.0.1", cfg["port"], LocalReader(root), handler=LocalHandler) as server:
         mode = b"vector" if (root / "vector.active").is_file() else b"lexical"
         tag = b'<html lang="en" data-standalone="' + mode + b'"' + readers + b'>'

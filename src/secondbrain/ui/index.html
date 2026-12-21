@@ -2629,6 +2629,12 @@ if (standalone) {
     Object.assign(grid,{index:[1,2],db:[0,2]});
     ARCH_LINKS.push(['wiki','index','Read pages'],['index','db','Publish vectors'],['mcp','db','Search']);
   }
+  if(document.documentElement.dataset.backup){
+    ARCH_NODES.backup=['Backup','Selected folder','Encrypted Git snapshots on request or by a separate local schedule. Check the last verified archive with doctor.'];
+    ARCH_STORES.add('backup');
+    grid.backup=[3,1];
+    ARCH_LINKS.push(['raw','backup','Bundle main history'],['wiki','backup','Bundle cited pages']);
+  }
   for(const [key,view] of Object.entries(ARCH_LAYOUTS)){
     for(const dir of ['lr','tb']){
       const positions={}, centers={};
@@ -2644,8 +2650,10 @@ if (standalone) {
         return [x+dx*t,y+dy*t];
       }
       const edges=ARCH_LINKS.map(([a,b])=>[a,b,'M'+border(a,b)+'L'+border(b,a)]);
-      const zones=key==='deployment'?[[12,10,800,467,'This computer']]:[];
-      view[dir]={width:824,height:490,zones,positions,edges};
+      const width=Math.max(...Object.values(centers).map(([x])=>x))+142;
+      const height=Math.max(...Object.values(centers).map(([,y])=>y))+80;
+      const zones=key==='deployment'?[[12,10,width-24,height-23,'This computer']]:[];
+      view[dir]={width,height,zones,positions,edges};
     }
   }
 }

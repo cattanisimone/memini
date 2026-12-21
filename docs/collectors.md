@@ -35,7 +35,7 @@ For ChatGPT, select a single conversation with a `mapping` and `current_node`. T
 For an existing local uv tool, record the installed version and [all extras](releases.md#upgrade-or-roll-back-with-uv) first. Add the separate Mail package from the same Git tag. Here the only core extra is `local`.
 
 ```sh
-memini_version=v0.1.1
+memini_version=v0.2.0
 uv tool install --reinstall --python 3.12 \
   --with "memini-collector-mail @ git+https://github.com/cattanisimone/memini.git@$memini_version#subdirectory=packages/mail" \
   "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"

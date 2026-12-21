@@ -2,6 +2,8 @@
 
 ## Upgrade or roll back with uv
 
+Version `v0.2.0` adds [opt-in encrypted backups](backups.md) and verified restore (`encrypted_backup=1`). Disable any new backup job before reverting to a release that lacks this command.
+
 The local CLI uses [uv tools](https://docs.astral.sh/uv/guides/tools/) and standard Git tags. Version `v0.1.1` adds guided setup, diagnostics and per-instance file imports. It keeps existing Raw and Wiki formats. No cloud migration or automatic update runs.
 
 1. Run `uv tool list --show-paths` and `memini --version`. Record the previous tag or full commit and all extras and optional packages. Several older commits share version 0.1.0. Use the actual installed revision for rollback.
@@ -9,22 +11,22 @@ The local CLI uses [uv tools](https://docs.astral.sh/uv/guides/tools/) and stand
 3. Reinstall the selected version with the same extras. This example assumes a local installation. Use `[local,embeddings]` if applicable. Retain the matching [Mail package](collectors.md#optional-mail-package) with `--with` when needed.
 
 ```sh
-memini_version=v0.1.1
+memini_version=v0.2.0
 uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$memini_version"
 memini --version
 memini doctor --local
 memini local status
 ```
 
-Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. If you need to revert, reinstall the previous Git revision. For example, the following commands restore the CLI immediately preceding v0.1.1 for a local installation without optional packages.
+Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. If you need to revert, reinstall the previous Git revision. For example, the following commands restore the previous tagged CLI for a local installation without optional packages.
 
 ```sh
-previous=da0156d3a10844a364a14912c702f5446d969923
+previous=v0.1.1
 uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$previous"
 memini local status
 ```
 
-The earlier CLI does not have the new diagnostics. Switching versions preserves your instance directory, including new notes. Keep the backup for data recovery. For a virtual environment managed separately, keep the previous environment and switch back to it. Hybrid services follow [their own upgrade steps](deployment.md#upgrading-an-existing-index).
+Switching versions preserves your instance directory, including new notes. Keep the backup for data recovery. For a virtual environment managed separately, keep the previous environment and switch back to it. Hybrid services follow [their own upgrade steps](deployment.md#upgrading-an-existing-index).
 
 ## Build and verify artifacts
 
