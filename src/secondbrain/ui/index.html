@@ -2629,6 +2629,12 @@ if (standalone) {
     Object.assign(grid,{index:[1,2],db:[0,2]});
     ARCH_LINKS.push(['wiki','index','Read pages'],['index','db','Publish vectors'],['mcp','db','Search']);
   }
+  if(document.documentElement.dataset.exports){
+    ARCH_NODES.exports=['Export','Selected folder','Classified text leaves the Wiki only through this command after checks and explicit approval. Review stays local.'];
+    ARCH_STORES.add('exports');
+    grid.exports=[3,2];
+    ARCH_LINKS.push(['wiki','exports','Export approved text']);
+  }
   if(document.documentElement.dataset.backup){
     ARCH_NODES.backup=['Backup','Selected folder','Encrypted Git snapshots on request or by a separate local schedule. Check the last verified archive with doctor.'];
     ARCH_STORES.add('backup');

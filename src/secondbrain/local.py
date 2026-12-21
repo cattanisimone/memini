@@ -146,7 +146,8 @@ def run(args):
     for key in saved:
         del os.environ[key]
     os.environ.update(BRAIN_SOURCE_URL_BASE=f"http://127.0.0.1:{cfg['port']}/git",
-                      BRAIN_STATE_DIR=str(root / "state"), BRAIN_OTEL_ENABLED="0")
+                      BRAIN_STATE_DIR=str(root / "state"), BRAIN_OTEL_ENABLED="0",
+                      BRAIN_INSTANCE_FILE=str(root / "instance.toml"))
     previous = os.umask(0o077)
     try:
         result = execute(root, cfg, args)

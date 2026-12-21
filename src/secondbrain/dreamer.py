@@ -367,7 +367,10 @@ def main(argv=None):
     wiki = GitStore.from_env("wiki", wait_for_rate_limit=True)
     writers = [w.strip() for w in os.getenv("BRAIN_FORGET_WRITERS", "").split(",") if w.strip()]
     semantic = SemanticCandidates.from_env()
+    previous = os.getenv("BRAIN_INSTANCE_FILE")
     try:
+        if args.instance:
+            os.environ["BRAIN_INSTANCE_FILE"] = str(args.instance.resolve())
         with local_lock() as review_path:
             wiki_cache = {}
             result = run_pending(raw, wiki, dry_run=args.dry_run, retries=args.retries,
@@ -382,6 +385,10 @@ def main(argv=None):
     except BlockingIOError:
         print("Dreamer already running", file=sys.stderr)
     finally:
+        if previous is None:
+            os.environ.pop("BRAIN_INSTANCE_FILE", None)
+        else:
+            os.environ["BRAIN_INSTANCE_FILE"] = previous
         if semantic is not None:
             semantic.close()
 

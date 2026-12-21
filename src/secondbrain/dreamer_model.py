@@ -309,6 +309,8 @@ facts or sensitive personal inferences. The publisher validates all results.
 
 def call_subscription(payload: dict, *, provider: str, model: str, guidance: str = "") -> dict:
     """Invoke an explicitly selected subscription adapter."""
+    from .export_policy import check_model
+    check_model(provider, payload, guidance)
     timeout = int(os.getenv("BRAIN_DREAM_TIMEOUT", "300"))
     if timeout < 1:
         raise ValueError("BRAIN_DREAM_TIMEOUT must be positive")

@@ -87,7 +87,10 @@ def diagnose(args):
         check("files", lambda: staged(root), "Check jobs.json, schema.sql and the staged Supabase project.")
         return result
     check("stores", lambda: stores(root), "Check both private Git stores. Use a verified backup for recovery.")
-    from . import backup
+    from . import backup, export_policy
+    if os.path.lexists(root / export_policy.POLICY):
+        check("policy", lambda: export_policy.load(root),
+              "Check the private policy file, target names and allowed labels.")
     if (root / backup.SETTINGS).exists():
         hours = check("backup", lambda: backup.age_hours(root),
                       "Check the backup key, disk and archive. Run backup create.", optional=True)

@@ -415,6 +415,11 @@ def check_standalone(browser):
         cmd = [*cli, "local", "--root", root]
         export = Path(directory) / "reading.txt"
         export.write_text("Daybreak at the harbor.")
+        policy = Path(root) / "policy.toml"
+        policy.write_text(f'format=1\n[targets.review]\ndirectory="{directory}/shared"\n'
+                          'sensitivity=["public"]\nownership=["personal"]\n')
+        policy.chmod(0o600)
+        (Path(directory) / "shared").mkdir(mode=0o700)
         dest = Path(directory) / "archives"
         dest.mkdir()
         subprocess.run([*cli, "backup", "--root", root, "configure", "--destination", dest,
@@ -451,6 +456,10 @@ def check_standalone(browser):
                         expect(diagram.locator('.arch-edge[data-from="imports"][data-to="raw"]')).to_have_count(1)
                         for source in ("raw", "wiki"):
                             expect(diagram.locator(f'.arch-edge[data-from="{source}"][data-to="backup"]')).to_have_count(1)
+                        expect(diagram.locator('.arch-edge[data-from="wiki"][data-to="exports"]')).to_have_count(1)
+                        diagram.get_by_text("Export", exact=True).click()
+                        expect(page.locator("#arch-inspector")).to_contain_text("approval")
+                        page.get_by_role("button", name="Close details").click()
                         diagram.get_by_text("Backup", exact=True).click()
                         expect(page.locator("#arch-inspector")).to_contain_text("Encrypted")
                         page.get_by_role("button", name="Close details").click()
@@ -462,6 +471,7 @@ def check_standalone(browser):
                 expect(page.locator(".arch-board")).to_contain_text("Local Git")
                 expect(page.locator(".arch-board")).to_contain_text("File imports")
                 expect(page.locator(".arch-board")).to_contain_text("Backup")
+                expect(page.locator(".arch-board")).to_contain_text("Export")
                 page.set_viewport_size({"width": 1280, "height": 900})
                 page.goto(origin + "/#graph")
                 atlas = page.locator("#wiki-atlas")
