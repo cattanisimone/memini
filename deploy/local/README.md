@@ -1,5 +1,7 @@
 # Local macOS deployment
 
+For local Git and a client on this device, use [standalone setup](../../docs/standalone.md). This runbook serves remote MCP clients and uses private GitHub storage.
+
 The Mac runs MCP, the multilingual query encoder, the Dreamer, the indexer and PostgreSQL with pgvector. Docker Compose provides PostgreSQL, a read-only PostgREST gateway and Keycloak. Native MCP and encoder processes bind to loopback. A TLS tunnel publishes the MCP endpoint and the OAuth issuer for remote agents.
 
 ## Prerequisites

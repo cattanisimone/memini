@@ -43,7 +43,7 @@ The optional [Mail module](../packages/mail/README.md) has its own wheel.
 Install it only in environments that bind an approved reader. A build creates
 both wheels. No optional reader is installed by the core.
 
-The core wheel owns the Python worker, CLI, UI assets and schema. The matching
+A capability of `standalone_setup=1` identifies the installed local and hybrid setup commands. The core wheel includes the Python worker, CLI, UI assets, schema, shared gateway modules and the files required to stage Supabase. [Local instances](standalone.md) can launch stdio without the separate runtime archive. The matching
 runtime contains the gateway, local deployment templates, Edge staging
 utility, migrations and identical schema for Compose. Apply the relevant
 [deployment instructions](deployment.md) separately. Keep configuration,

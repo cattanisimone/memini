@@ -1,6 +1,15 @@
 # Memini CLI
 
-Try a fictional memory offline, then connect a terminal or a script to an existing [Memini deployment](deployment.md). The CLI ships in the same Python package as the workers. It adds no daemon, scheduled task, database migration or MCP tool.
+The CLI ships with the Python workers. Choose the command that matches your goal.
+
+| Command | Effect |
+| --- | --- |
+| `memini demo` | Try a fictional in-memory note. |
+| `memini setup --local` | Create [persistent Git stores](standalone.md) on this computer. Use `memini local --help` for the local workflow. |
+| `memini setup --hybrid` | [Prepare worker configuration, SQL and Supabase functions](setup.md#prepare-a-hybrid-deployment). Provision hosted services separately. |
+| `memini init --url …` | Connect this terminal to an existing HTTP gateway. |
+
+Setup leaves scheduled jobs, client profiles and model access unchanged. The unqualified `search`, `remember` and `fetch` commands still select a gateway profile. Use the `local` subcommand for standalone stores.
 
 ## First run
 

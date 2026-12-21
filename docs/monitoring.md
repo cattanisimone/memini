@@ -1,5 +1,7 @@
 # Control room and optional Grafana
 
+For [standalone setup](standalone.md), run `memini local ui` and open the printed loopback address. Memory and Deployment describe this computer. Raw and Wiki status indicate readable Git revisions. Test actual search separately. Ideas and hosted usage panels are absent from this profile. The rest of this guide applies to managed workers and remote gateways.
+
 [Deployment options](deployment.md) · [Worker setup](workers.md) · [Ideas](ideas.md)
 
 Start with files on the worker. Add Grafana Cloud Free for remote troubleshooting and alerts if your workload fits the [current quotas and retention](https://grafana.com/pricing/). The core pipeline has no dependency on Grafana.
