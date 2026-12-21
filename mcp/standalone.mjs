@@ -70,7 +70,28 @@ async function dispatch(message) {
   const response = await handler(new Request(resourceURL, {
     method: "POST", headers, body: JSON.stringify(message),
   }));
-  return response.status === 202 ? null : await response.json();
+  if (response.status === 202) return null;
+  const reply = await response.json();
+  if (message.method === "tools/list") {
+    for (const tool of reply.result?.tools ?? []) {
+      if (tool.name === "capture") {
+        tool.description = "Save a plain note to local Raw. Reuse its key on retry. Run Dreamer to publish it.";
+        tool.inputSchema.properties.kind = {type: "string", const: "note"};
+        tool.inputSchema.properties.payload = {type: "object", properties: {text: {type: "string"}},
+          required: ["text"], additionalProperties: false};
+        tool.annotations.openWorldHint = false;
+      }
+      if (!vector && tool.name === "search") {
+        tool.description = "Search local Wiki passages by words. Date and fact filters require local index.";
+        const filters = tool.inputSchema.properties.filters?.properties;
+        if (filters) {
+          delete filters.valid_at;
+          delete filters.kind;
+        }
+      }
+    }
+  }
+  return reply;
 }
 for (let frame; (frame = receive());) {
   try {

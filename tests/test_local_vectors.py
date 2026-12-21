@@ -1,7 +1,6 @@
 """The vector option never selects a deployed database or a remote Docker context."""
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 from unittest.mock import patch

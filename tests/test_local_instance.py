@@ -78,7 +78,9 @@ def test_isolated_round_trip(tmp_path):
     dream = local(root, "dream", env=env)
     assert dream["episodes_examined"] == 1
     assert not (tmp_path / "other").exists()
-    hit, = local(root, "search", "faro Aurora")["results"]
+    result = local(root, "search", "faro Aurora")
+    assert result["mode"] == "lexical" and not result.get("fallback_reason")
+    hit, = result["results"]
     assert "faro di Aurora" in hit["title"]
     assert hit["url"].startswith("http://127.0.0.1:18787/git/local/wiki/blob/")
     page = local(root, "fetch", hit["id"])
@@ -115,7 +117,10 @@ def test_stdio_only_grants_capture_on_request(tmp_path):
     assert "error" in denied or denied["result"]["isError"]
     assert local(root, "status") == before
     _, tools, saved = stdio(root, [init, listing, save], "--allow-capture")
-    assert "capture" in {t["name"] for t in tools["result"]["tools"]}
+    descriptor, = [t for t in tools["result"]["tools"] if t["name"] == "capture"]
+    schema = descriptor["inputSchema"]["properties"]
+    assert schema["kind"]["const"] == "note" and schema["payload"]["required"] == ["text"]
+    assert descriptor["annotations"]["openWorldHint"] is False
     assert json.loads(saved["result"]["content"][0]["text"])["created"]
     assert not local(root, "remember", "Blue buoy", "--key", "bravo")["created"]
     local(root, "dream")

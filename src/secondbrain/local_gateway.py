@@ -133,6 +133,8 @@ def serve(root, args):
         if args.action == "mcp":
             return stdio(proc, backend)
         fields = {"query": args.query, "filters": {"limit": args.limit}} if args.action == "search" else {"id": args.id}
+        if args.action == "search" and not backend.vector:
+            fields["filters"]["mode"] = "lexical"
         response = dispatch(proc, backend, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                                             "params": {"name": args.action, "arguments": fields}})
         result = response.get("result")
