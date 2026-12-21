@@ -143,6 +143,12 @@ def test_model_policy_and_diagnostics_do_not_expose_private_terms(tmp_path, call
     policy.write_text('model_providers=["claude"]\n' + policy.read_text())
     with patch.dict("os.environ", BRAIN_INSTANCE_FILE=str(root / "instance.toml")):
         check_model("claude", {"text": "Sea"})
+        original = policy.read_text()
+        for term in ('Delta "North"', "Delta\\North", "Delta\nNorth"):
+            policy.write_text(original.replace('"Fictional Delta"', json.dumps(term)))
+            with pytest.raises(RuntimeError, match="policy"):
+                check_model("claude", {"context": [{"text": term}]})
+        policy.write_text(original)
         with pytest.raises(RuntimeError, match="policy"):
             check_model("codex", {"text": "Sea"})
         with pytest.raises(RuntimeError, match="policy"):

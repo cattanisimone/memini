@@ -16,7 +16,6 @@ from .agent_capture import check_private
 from .agent_capture_redaction import redact_text
 from .dreamer_policy import checked_classification
 from .local_store import LocalStore
-from .wiki_index import split_frontmatter
 
 POLICY = "policy.toml"
 LABELS = "classifications.json"
@@ -72,6 +71,19 @@ def load(root):
     return cfg
 
 
+def input_strings(value):
+    """Match original keys and values before JSON escaping adds backslashes."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield str(key)
+            yield from input_strings(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            yield from input_strings(child)
+    else:
+        yield str(value)
+
+
 def check_model(provider, payload, guidance=""):
     """An instance policy blocks subscription calls unless the owner trusted this provider."""
     instance = os.getenv("BRAIN_INSTANCE_FILE")
@@ -82,9 +94,9 @@ def check_model(provider, payload, guidance=""):
         return
     try:
         cfg = load(root)
-        material = normalized(json.dumps(payload, ensure_ascii=False, default=str) + "\n" + guidance)
+        terms = [normalized(term.strip()) for term in cfg.get("deny_terms", [])]
         if provider in cfg.get("model_providers", []) and not any(
-                normalized(term.strip()) in material for term in cfg.get("deny_terms", [])):
+                term in text for text in map(normalized, input_strings((payload, guidance))) for term in terms):
             return
     except (OSError, ValueError, TypeError, RecursionError):
         pass
@@ -127,6 +139,8 @@ def excerpt(body):
 
 def eligible(store, view, labels, spec, terms):
     """Use only the current, withdrawal-filtered view and propagate refusals to dependents."""
+    # Resolve citation patterns only after the local CLI has selected its own source URL.
+    from .wiki_index import split_frontmatter
     candidates = {}
     for path, page in view.pages.items():
         if page["type"] in ("index", "person", "todo") or path.startswith(("wiki/people/", "wiki/todos/")):
