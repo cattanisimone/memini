@@ -37,6 +37,17 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--hybrid", action="store_true", help="stage worker and database files for hosted services")
     setup.add_argument("--root", type=Path, help="dedicated instance directory outside Git")
     setup.add_argument("--port", type=int, help="fixed local citation and UI port (default 8787)")
+    from .collectors import CATALOG
+    readers = command(commands, "collectors", "manage opt-in imports of selected files into local Raw")
+    readers.add_argument("--root", type=Path, help="directory created by init --local")
+    manage = readers.add_subparsers(dest="action", required=True)
+    command(manage, "list", "show available readers and activation for this instance")
+    for action, description in (("enable", "allow manual imports"), ("disable", "stop manual imports"),
+                                ("preview", "validate one file without saving it"), ("run", "save one file to Raw")):
+        reader = command(manage, action, description)
+        reader.add_argument("name", choices=tuple(CATALOG))
+        if action in ("preview", "run"):
+            reader.add_argument("file", type=Path)
     local = command(commands, "local", "operate a standalone instance without a hosted gateway")
     local.add_argument("--root", type=Path, help="directory created by setup --local")
     actions = local.add_subparsers(dest="action", required=True)
@@ -309,6 +320,9 @@ def render(args, data):
                 f"{data['question']}\n{data['excerpt']}\n\n"
                 f"Raw → {data['page']}#{data['section']} → passage\n"
                 "Citation verified against the original note in memory.")
+    if args.command == "collectors":
+        from .collectors import describe
+        return describe(data)
     if args.command == "profile":
         return "\n".join(f"{'*' if p['name'] == data['current'] else ' '} {p['name']}  {p['url']}"
                          for p in data["profiles"]) or "No profiles. Run memini init --url URL."
@@ -414,7 +428,10 @@ def main(argv=None):
             if result is not None:
                 print(json.dumps(result) if args.json else welcome(result))
                 return 0
-        if args.command == "connect" and (args.local or args.root is not None or args.allow_capture):
+        if args.command == "collectors":
+            from .collectors import manage
+            result = manage(args)
+        elif args.command == "connect" and (args.local or args.root is not None or args.allow_capture):
             from .onboarding import connect_local
             result = connect_local(args)
         elif args.command == "demo":

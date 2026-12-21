@@ -64,6 +64,21 @@ def test_no_mixed_modes_or_silent_overrides(call, tmp_path):
     assert staged["stage"] == "configuration" and "mcpServers" not in staged
 
 
+def test_configured_provider_is_explicit(call, monkeypatch, tmp_path):
+    from secondbrain import cli, dreamer_model
+    root = tmp_path / "example"
+    call("init", "--local", "--root", root, "--empty", "--provider", "claude", "--model", "sonnet")
+    call("local", "--root", root, "remember", "A test note")
+    providers = []
+    def fake(prompt, *, provider, model, guidance):
+        from secondbrain.local import offline_notes
+        providers.append((provider, model))
+        return offline_notes(prompt)
+    monkeypatch.setattr(dreamer_model, "call_subscription", fake)
+    assert cli.main(["local", "--root", str(root), "dream", "--configured"]) == 0
+    assert providers == [("claude", "sonnet")]
+
+
 def test_guided_choices(monkeypatch, tmp_path, capsys):
     from secondbrain import cli
     root = tmp_path / "personal"

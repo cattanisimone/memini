@@ -413,7 +413,11 @@ def check_standalone(browser):
         cli = [sys.executable, "-m", "secondbrain.cli"]
         subprocess.run([*cli, "setup", "--local", "--root", root, "--port", str(port)], check=True)
         cmd = [*cli, "local", "--root", root]
-        subprocess.run([*cmd, "remember", "Daybreak at the harbor."], check=True)
+        export = Path(directory) / "reading.txt"
+        export.write_text("Daybreak at the harbor.")
+        readers = [*cli, "collectors", "--root", root]
+        subprocess.run([*readers, "enable", "text"], check=True)
+        subprocess.run([*readers, "run", "text", str(export)], check=True)
         subprocess.run([*cmd, "dream"], check=True)
         with subprocess.Popen([*cmd, "ui"]) as child:
             try:
@@ -440,9 +444,14 @@ def check_standalone(browser):
                         expect(diagram).not_to_contain_text("GitHub")
                         assert not diagram.evaluate(ARCH_GEOMETRY)
                         expect(diagram.locator('.arch-edge[data-from="dream"][data-to="wiki"]')).to_have_count(1)
+                        expect(diagram.locator('.arch-edge[data-from="imports"][data-to="raw"]')).to_have_count(1)
+                        diagram.get_by_text("File imports", exact=True).click()
+                        expect(page.locator("#arch-inspector")).to_contain_text("Enabled at startup · text")
+                        page.get_by_role("button", name="Close details").click()
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.locator(".arch-graph")).to_have_count(0)
                 expect(page.locator(".arch-board")).to_contain_text("Local Git")
+                expect(page.locator(".arch-board")).to_contain_text("File imports")
                 page.set_viewport_size({"width": 1280, "height": 900})
                 page.goto(origin + "/#graph")
                 atlas = page.locator("#wiki-atlas")

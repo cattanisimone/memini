@@ -2605,7 +2605,7 @@ if (standalone) {
   delete ARCH_LAYOUTS.ideas;
   for (const id of Object.keys(archDetails)) delete archDetails[id];
   Object.assign(ARCH_NODES, {
-    cli:['Memini CLI','Local commands','Save a note to Raw. Run Dreamer to publish a cited page, then search or fetch it.'],
+    cli:['Memini CLI','Local commands','Use init to verify a first note or doctor to check stores and MCP. Save to Raw, then run Dreamer to publish a cited page.'],
     mcp:['MCP tools','Local stdio','The client starts a private process. Only --allow-capture enables new notes.'],
     raw:['Raw','Local Git','The original note is pinned to a commit on this device.',['raw'],'raw'],
     dream:['Dreamer','On demand','Offline mode quotes the note. Choosing a model sends selected excerpts to that provider.'],
@@ -2619,6 +2619,12 @@ if (standalone) {
     ['cli','raw','Save a note'],['cli','mcp','Use local search'],['mcp','raw','Capture if enabled'],
     ['raw','dream','Read evidence'],['dream','wiki','Publish citations'],['wiki','review','View pages'],
     ['mcp','wiki',vector?'Fetch a revision':'Search and fetch']);
+  const imports=document.documentElement.dataset.imports;
+  if(imports){
+    ARCH_NODES.imports=['File imports','On demand','Enabled at startup · '+imports+'. The CLI reads one selected export. Preview stores nothing. Run saves one note to Raw. No schedule or account access.'];
+    Object.assign(grid,{imports:[0,0],cli:[0,1],mcp:[1,1]});
+    ARCH_LINKS.push(['imports','raw','Save selected text on run']);
+  }
   if(vector){
     Object.assign(grid,{index:[1,2],db:[0,2]});
     ARCH_LINKS.push(['wiki','index','Read pages'],['index','db','Publish vectors'],['mcp','db','Search']);

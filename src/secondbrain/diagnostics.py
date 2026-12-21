@@ -87,6 +87,9 @@ def diagnose(args):
         check("files", lambda: staged(root), "Check jobs.json, schema.sql and the staged Supabase project.")
         return result
     check("stores", lambda: stores(root), "Check both private Git stores. Use a verified backup for recovery.")
+    from .collectors import catalog
+    check("collectors", lambda: all(item["installed"] or not item["enabled"] for item in catalog(root)),
+          "Check private collector flags and any enabled Mail package.")
     provider = cfg.get("provider", "offline")
     check("model", lambda: model_name(provider, cfg.get("model")), "Check the saved provider and model.")
     if provider in ("codex", "claude"):
