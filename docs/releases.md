@@ -90,5 +90,21 @@ outside the release directory. Stop writers during a switch and keep the
 previous environment and configuration. Changing code does not revert
 writes or database migrations.
 
-CI checks a build and clean installation. It does not publish artifacts,
-change any installation, start a model or migrate a database.
+## Publish the Python package
+
+[Trusted Publishing](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) ties uploads to GitHub Actions. Configure the GitHub environment `pypi` with release tag protection and review before the first upload. Register a pending GitHub publisher on PyPI for the first release.
+
+| Setting | Value |
+| --- | --- |
+| PyPI project | `memini-workbench` |
+| Owner | `cattanisimone` |
+| Repository | `memini` |
+| Workflow filename | `release-check.yml` |
+| Environment | `pypi` |
+
+A pending publisher does not reserve the project name. After the first upload, check the publisher in the project's settings. No long-lived PyPI token is required.
+
+1. Review the change, run the checks above and merge the approved commit. Tag the exact reviewed revision on main with `v` followed by the version in `pyproject.toml`. Verify the tag remotely.
+2. Run the workflow manually on the tag without the publish option first. Check the version, hashes, installed CLI, source build and test results. A pull request, push or tag alone cannot upload to PyPI.
+3. Only after release approval, run the same workflow on the same tag with the publish option. For example, to publish 0.5.0 use `gh workflow run release-check.yml --ref v0.5.0 -f publish=true`. The verification job builds and tests both files again. A separate job receives only the checked wheel and Python source archive and uses the environment's publishing identity.
+4. Verify the two filenames and SHA-256 digests on PyPI against the publishing run. In a clean environment run `uvx --from 'memini-workbench==0.5.0' memini demo`. Keep the old tag and installation available. Use a new version for any replacement.

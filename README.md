@@ -26,6 +26,8 @@ uvx --from git+https://github.com/cattanisimone/memini.git memini demo
 | While your computer sleeps | Unavailable | Capture and the last indexed results can stay online |
 | Setup | [Start on one computer](docs/standalone.md) | [Prepare cloud services](docs/setup.md) |
 
+The Python distribution is `memini-workbench` and the command is `memini`. The examples below use a Git tag. Once 0.5.0 is published on PyPI, the equivalent install commands are `uv tool install --python 3.12 'memini-workbench[local]==0.5.0'` for local use and `uv tool install --python 3.12 'memini-workbench[embeddings]==0.5.0'` for the hybrid worker. Choose one installation for your machine.
+
 ### Install locally
 
 Start in a personal account on macOS or Linux with Git, [uv](https://docs.astral.sh/uv/) and Node.js 22+. Already using Memini? Check [upgrades and rollback](docs/releases.md#upgrade-or-roll-back-with-uv) first.

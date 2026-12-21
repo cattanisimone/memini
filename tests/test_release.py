@@ -70,6 +70,7 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
         assert meta["Name"] == "memini-workbench" and meta["Version"] == version
         assert meta["Description-Content-Type"] == "text/markdown" and meta.get_payload()
         assert not any("memini-collector-mail" in dep for dep in meta.get_all("Requires-Dist", []))
+        assert z.read("secondbrain/ui/favicon.svg") and z.read("secondbrain/ui/wiki-atlas.js")
         assert z.read("secondbrain/mcp/standalone.mjs")
         assert all(z.read(f"secondbrain/{mod}.py") for mod in ("collectors", "diagnostics", "onboarding", "backup", "export_policy"))
         assert z.read("secondbrain/deploy/supabase/functions/memini-mcp/index.ts")

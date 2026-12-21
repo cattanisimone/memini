@@ -37,6 +37,7 @@ embeddings = ["sentence-transformers>=3.4,<6", "scipy==1.16.3"]
 test = ["shapely==2.1.2", "pytest>=8,<10", "scipy==1.16.3"]
 
 [tool.setuptools]
+include-package-data = false
 packages = ["memini_collector_mail", "secondbrain", "secondbrain.extractors", "secondbrain.mcp", "secondbrain.config", "secondbrain.deploy.supabase"]
 package-dir = {"" = "src", "secondbrain.mcp" = "mcp", "secondbrain.config" = "config", "secondbrain.deploy.supabase" = "deploy/supabase"}
 
@@ -44,7 +45,7 @@ package-dir = {"" = "src", "secondbrain.mcp" = "mcp", "secondbrain.config" = "co
 "secondbrain.config" = ["jobs.example.json", "capabilities.json"]
 "secondbrain.deploy.supabase" = ["config.toml", "functions/memini-mcp/*.ts", "functions/memini-e5/index.ts", "functions/memini-e5/encoder.mjs"]
 "secondbrain.mcp" = ["mod.ts", "github.mjs", "standalone.mjs", "handler.mjs", "ideas.mjs", "projects.mjs", "retrieval.mjs", "search-shadow.mjs", "service.mjs", "util.mjs"]
-secondbrain = ["sql/*.sql", "ui/index.html", "ui/*.js", "ui/*.png"]
+secondbrain = ["sql/*.sql", "ui/index.html", "ui/*.js", "ui/*.png", "ui/*.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
