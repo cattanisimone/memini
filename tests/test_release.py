@@ -44,6 +44,9 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
         schema = z.read("secondbrain/sql/schema.sql")
         assert z.read("secondbrain/ui/index.html") and z.read("secondbrain/dreamer.py")
         assert not any("collector_mail" in name for name in z.namelist())
+        assert z.read("secondbrain/mcp/standalone.mjs")
+        assert z.read("secondbrain/deploy/supabase/functions/memini-mcp/index.ts")
+        assert z.read("secondbrain/config/jobs.example.json")
     with tarfile.open(runtime) as bundle:
         assert all(m.isfile() and not m.name.startswith("/") and ".." not in Path(m.name).parts
                    for m in bundle.getmembers())

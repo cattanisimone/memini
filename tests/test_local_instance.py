@@ -143,6 +143,12 @@ def test_hybrid_stages_only_templates_and_preserves_settings(tmp_path):
     data = setup(home, "hybrid")
     assert data["mode"] == "hybrid" and data["stage"] == "configuration"
     assert not (home / "raw.git").exists()
+    project = home / "supabase"
+    assert (project / "config.toml").exists()
+    entry = (project / "functions/memini-mcp/index.ts").read_text()
+    assert '../_shared/memini/mod.ts' in entry
+    assert (project / "functions/_shared/memini/mod.ts").is_file()
+    assert not (project / "functions/_shared/memini/standalone.mjs").exists()
     jobs = home / "jobs.json"
     assert json.loads(jobs.read_text())["BRAIN_RAW_REPO"].endswith("/memini-raw")
     assert stat.S_IMODE(jobs.stat().st_mode) == 0o600

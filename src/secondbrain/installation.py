@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import runpy
 import tempfile
 
 from .agent_capture import check_private
@@ -29,7 +30,11 @@ SEEDS = {
 def resource(folder, name):
     """Use the packaged assets, or the same inputs during editable development."""
     installed = BASE / folder / name
-    return installed if installed.exists() else BASE.parents[1] / folder / name
+    if installed.is_file():
+        return installed
+    if BASE.parent.name == "src" and (BASE.parents[1] / "pyproject.toml").is_file():
+        return BASE.parents[1] / folder / name
+    raise RuntimeError("Missing installation resources. Reinstall Memini.")
 
 
 def location(root, mode):
@@ -55,7 +60,7 @@ def load(root, mode):
         for kind in SEEDS:
             LocalStore(root, kind).head()
     else:
-        for name in ("jobs.json", "schema.sql"):
+        for name in ("jobs.json", "schema.sql", "supabase/config.toml", "supabase/functions/memini-mcp/index.ts"):
             check_private((root / name).lstat())
     return cfg
 
@@ -89,6 +94,11 @@ def setup(args):
             else:
                 _write(folder, "jobs.json", resource("config", "jobs.example.json").read_bytes())
                 _write(folder, "schema.sql", (BASE / "sql/schema.sql").read_bytes())
+                # Use precisely the same function allowlist and import rewrite as manual deployment.
+                stage_gateway = runpy.run_path(str(resource("deploy/supabase", "stage.py")))["stage"]
+                stage_gateway(folder)
+                for item in (folder / "supabase").rglob("*"):
+                    item.chmod(0o700 if item.is_dir() else 0o600)
             _write(folder, "instance.toml", PROFILE)
             _write(folder, PRIVATE, (json.dumps(cfg, indent=2) + "\n").encode())
             load(folder, mode)
@@ -107,7 +117,7 @@ def describe(data):
     state = "Created" if data["created"] else "Verified"
     if data["mode"] == "hybrid":
         return (f"{state} hybrid configuration in {root}\n"
-                "Edit jobs.json privately. GitHub stores, Supabase and OAuth still need provisioning.\n"
+                "Prepared jobs.json, schema.sql and the Supabase functions. Provision GitHub, Supabase and OAuth separately.\n"
                 "https://github.com/cattanisimone/memini/blob/main/docs/setup.md")
     return (f"{state} local Raw and Wiki in {root}\n"
             f"Next run memini local --root {shlex.quote(root)} status")
