@@ -75,7 +75,7 @@ STATUS = {
                  "storage":[[HOUR_NOW-i*86400,350000000-i*1500000] for i in range(8,-1,-1)],
                  "series":[[HOUR_NOW-i*3600,0 if i==2 else 50+i,18000*i] for i in range(22,0,-1)],
                  "edge":{"hours":20,"e5":15,"mcp":1420,"mcp_errors":3,"embeds":11,
-                         "embed_timed":10,"embed_ms":4430,"mcp_bytes":870000,"e5_bytes":123000},
+                         "outcomes":{"ok":99,"worker_limit":1},"embed_timed":10,"embed_ms":4430,"mcp_bytes":870000,"e5_bytes":123000},
                  "metrics":[{"key":key,"value":n,"limit":limit,"at":1797000000,
                              "tone":tone,"percent":pct,"stale":key=="traffic"}
                             for key,n,limit,tone,pct in [
@@ -873,6 +873,8 @@ def check_browser():
         expect(encoder.locator(".arch-dot.warn")).to_have_count(1)
         encoder.click()
         expect(usage).to_contain_text("443 ms")
+        expect(usage).to_contain_text("1 / 100 (1.00%)")
+        expect(usage).to_contain_text("worker limit 1")
         expect(usage).to_contain_text("101.4 MB")
         expect(usage).to_contain_text("20 observed hours")
         expect(details.get_by_text("Probe unavailable.")).to_be_visible()
@@ -969,6 +971,8 @@ def check_browser():
         expect(page.locator(".cloud-chart .dm-readout")).to_contain_text("350.0 MB")
         page.get_by_role("region",name="Query encoder").get_by_role("button",name="Inspect").click()
         expect(usage).to_contain_text("443 ms")
+        expect(usage).to_contain_text("1 / 100 (1.00%)")
+        expect(usage).to_contain_text("worker limit 1")
         expect(drawer.get_by_role("link",name="Open Quality")).to_have_attribute("href","#monitoring/quality")
         usage.get_by_role("link",name="Open Cloud").click()
         expect(capacity).to_contain_text("Warning · 70%")

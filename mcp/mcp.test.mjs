@@ -1194,3 +1194,16 @@ test("numeric recovery preserves date and code, joins distinct ranks, never chan
   await ok.svc.search({query:datedQuestion});
   assert.equal(ok.queue.length,0);
 });
+
+test("count only eligible searches and bound production labels",async()=>{
+  const {searchOutcome}=await import("./handler.mjs");
+  const ok={requested_mode:"hybrid",mode:"hybrid"};
+  assert.equal(searchOutcome(ok),"ok");
+  assert.equal(searchOutcome(ok,{"memini.dev/diagnostic":true}),null);
+  assert.equal(searchOutcome({requested_mode:"lexical",mode:"lexical"}),null);
+  const fallback=why=>searchOutcome({...ok,mode:"lexical",fallback_reason:why});
+  for(const reason of ["exact_query","fact_filter","query_limit"])assert.equal(fallback(reason),null);
+  for(const reason of ["rate_limit","worker_limit","timeout","upstream_5xx","profile_mismatch"])
+    assert.equal(fallback(reason),reason);
+  assert.equal(fallback("private text"),"other");
+});

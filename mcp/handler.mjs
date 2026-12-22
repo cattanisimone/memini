@@ -68,6 +68,16 @@ const rpc = (id,obj,status=200,headers={}) => jsonResponse({jsonrpc:"2.0",id,...
 const obscure = e => e instanceof Problem ? e.message : "The service could not complete the request.";
 const status = e => e instanceof Problem ? e.status : 503;
 
+// Only fixed categories leave the gateway. A diagnostic marker affects counting only.
+export function searchOutcome(output,meta){
+  if(meta?.["memini.dev/diagnostic"]===true || output?.requested_mode!=="hybrid")return null;
+  const why=output.fallback_reason;
+  if(["exact_query","fact_filter","query_limit"].includes(why))return null;
+  if(output.mode==="hybrid" && !why)return "ok";
+  return ["timeout","rate_limit","worker_limit","upstream_5xx","http_error","invalid_response",
+    "profile_mismatch","unconfigured","invalid_origin","unavailable"].includes(why)?why:"other";
+}
+
 export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],authorize,service,synthesisShadow=false}) {
   const advertised=structuredClone(tools);
   if(!synthesisShadow) {
@@ -228,6 +238,10 @@ export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],auth
         if (Object.keys(args).some(k=>!Object.hasOwn(schema.properties,k))) return rpc(id,{error:err(-32602,"Unknown tool argument.")});
         try {
           const output=await service[params.name](args,principal);
+          if(params.name==="search"){
+            const outcome=searchOutcome(output,metadata);
+            if(outcome) console.info("memini_retrieval_v1 "+outcome);
+          }
           const payload={content:[{type:"text",text:JSON.stringify(output)}]};
           if (tool.outputSchema && object(output)) payload.structuredContent=output;
           return result(payload);

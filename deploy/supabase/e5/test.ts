@@ -30,7 +30,11 @@ Deno.test("packed worker matches the pinned multilingual reference",async()=>{
   const root=Deno.args[0];
   const file=(name:string)=>Deno.readFile(root+"/"+name);
   const table=await vocabulary(await file("vocab.bin"));
-  const encode=await initialize(await file("encoder.wasm"),await file("core.bin"));
+  const wasm=await file("encoder.wasm"),core=await file("core.bin");
+  const {instance}=await WebAssembly.instantiate(wasm,{env:{exp:Math.exp}});
+  assert((instance.exports.memory as WebAssembly.Memory).buffer.byteLength<32*1024*1024);
+  await assert.rejects(()=>initialize(wasm,core.subarray(1)),/layout/);
+  const encode=await initialize(wasm,core);
   const ids=tokenize("Come chiedo un rimborso se il treno arriva in ritardo?",table);
   assert(ids);
   assert.equal(tokenize("X ".repeat(65),table),null);
@@ -46,4 +50,5 @@ Deno.test("packed worker matches the pinned multilingual reference",async()=>{
   const vector=encode(words);
   const cosine=vector.reduce((sum:number,value:number,i:number)=>sum+value*reference[i],0);
   assert(cosine>.995);
+  assert.deepEqual(encode(words),vector);
 });

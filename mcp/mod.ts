@@ -52,6 +52,7 @@ export function createHandler(getenv: Env, native?:QueryEncoder) {
       if (!native) return {reason:"unconfigured"};
       try { return await native(text); }
       catch(error) {
+        if(error instanceof Error && error.name==="RateLimitError") return {reason:"rate_limit"};
         return {reason:error instanceof DOMException && error.name==="TimeoutError" ? "timeout":"unavailable"};
       }
     }

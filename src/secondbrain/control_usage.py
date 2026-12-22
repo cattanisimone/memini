@@ -32,16 +32,20 @@ SIZE = """SELECT (SELECT sum(pg_catalog.pg_database_size(datname))::bigint FROM 
        (SELECT sum(pg_catalog.pg_total_relation_size(c.oid))::bigint
           FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
          WHERE n.nspname='brain_index' AND c.relkind='r') AS search_bytes"""
-TRAFFIC = """SELECT toUnixTimestamp(toStartOfHour(timestamp)) AS hour_start,
+OUTCOMES = ("ok", "timeout", "rate_limit", "worker_limit", "upstream_5xx", "http_error",
+            "invalid_response", "profile_mismatch", "unconfigured", "invalid_origin", "unavailable", "other")
+SEARCH_SQL = ", ".join(f"countIf(outcome='{key}') AS search_{key}" for key in OUTCOMES)
+TRAFFIC = f"""SELECT {SEARCH_SQL}, toUnixTimestamp(toStartOfHour(timestamp)) AS hour_start,
        countIf(source = 'function_edge_logs') AS invocations,
        countIf(worker) AS e5, countIf(gateway) AS mcp,
        countIf(gateway AND startsWith(log_attributes['response.status_code'],'5')) AS mcp_errors,
        countIf(encoded) AS embeds, countIf(encoded AND isNotNull(duration)) AS embed_timed,
        sumIf(ifNull(duration,0),encoded) AS embed_ms,
        sumIf(bytes_out,gateway) AS mcp_bytes, sumIf(bytes_out,worker) AS e5_bytes,
-       sum(bytes_out) AS http_bytes,
-       countIf(empty(log_attributes['response.headers.content_length'])) AS unknown_size
+       sumIf(bytes_out,source!='function_logs') AS http_bytes,
+       countIf(source!='function_logs' AND empty(log_attributes['response.headers.content_length'])) AS unknown_size
   FROM (SELECT timestamp, source, log_attributes,
+        if(source='function_logs',extract(event_message,'^memini_retrieval_v1 ([a-z0-9_]+)'),'') AS outcome,
         source='function_edge_logs' AND match(log_attributes['request.pathname'], '/memini-mcp(/|$)') AS gateway,
         source='function_edge_logs' AND match(log_attributes['request.pathname'], '/memini-e5(/|$)') AS worker,
         source='function_edge_logs' AND endsWith(log_attributes['request.pathname'], '/memini-e5/embed')
@@ -49,7 +53,8 @@ TRAFFIC = """SELECT toUnixTimestamp(toStartOfHour(timestamp)) AS hour_start,
         toUInt64OrNull(log_attributes['execution_time_ms']) AS duration,
         toUInt64OrZero(log_attributes['response.headers.content_length']) AS bytes_out
      FROM logs
-     WHERE source IN ('edge_logs','function_edge_logs') AND log_attributes['request.method'] != 'OPTIONS') AS requests
+     WHERE (source IN ('edge_logs','function_edge_logs') AND log_attributes['request.method'] != 'OPTIONS')
+        OR (source='function_logs' AND startsWith(event_message,'memini_retrieval_v1 '))) AS requests
  GROUP BY hour_start ORDER BY hour_start"""
 
 
@@ -83,7 +88,7 @@ def utc(ts):
 
 
 def read(path):
-    if path and not path.is_symlink() and path.is_file() and path.stat().st_size <= 200_000:
+    if path and not path.is_symlink() and path.is_file() and path.stat().st_size <= 512_000:
         data = json.loads(path.read_bytes())
         if data.get("version") == 1:
             return data
@@ -152,6 +157,7 @@ def collect(root, now, request=fetch, *, project=None):
         # Keep the five original counters readable across a rolling UI upgrade.
         components = {k: v for k, v in snapshot.get("components", {}).items() if k in hours}
         index = index_totals(root.parent / "indexer.log", start, end)
+        searches = {k: v for k, v in snapshot.get("searches", {}).items() if k in hours}
         seen = set()
         for row in response["result"]:
             h = count(row["hour_start"])
@@ -168,6 +174,8 @@ def collect(root, now, request=fetch, *, project=None):
                     components[str(h)] = details
                 else:
                     components.pop(str(h), None)
+                if "search_ok" in row:
+                    searches[str(h)] = {k: n for k in OUTCOMES if (n := count(row["search_" + k]))}
                 seen.add(h)
                 previous = hours.get(str(h), [0] * len(FIELDS))
                 hours[str(h)] = values + [max(index.get(h, 0), count(previous[-1]))]
@@ -177,7 +185,7 @@ def collect(root, now, request=fetch, *, project=None):
         for h, n in index.items():
             if h not in seen:
                 hours.setdefault(str(h), [0, 0, 0, 0, n])
-        snapshot.update(hours=hours, components=components, logs_at=max(seen) + HOUR)
+        snapshot.update(hours=hours, searches=searches, components=components, logs_at=max(seen) + HOUR)
     except Exception as exc:
         errors.append(("analytics", type(exc).__name__, getattr(exc, "code", None)))
     return snapshot, errors
@@ -217,6 +225,11 @@ def summarize(snapshot, now):
         raise ValueError("Unexpected component bucket")
     edge = {k: sum(count(row[i]) for row in detail) for i, k in enumerate(DETAIL)}
     edge["hours"] = len(detail)
+    observations = snapshot.get("searches", {})
+    rows = [observations[str(h)] for h, _ in buckets if str(h) in observations]
+    outcomes = {k: sum(count(row.get(k, 0)) for row in rows) for k in OUTCOMES}
+    if sum(outcomes.values()):
+        edge["outcomes"] = outcomes
     edge["e5"] = sum(count(row[1]) for h, row in buckets if str(h) in components)
     storage = {count(h): count(n) for h, n in snapshot.get("storage", {}).items()
                if cutoff <= count(h) <= measured}
