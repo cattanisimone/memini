@@ -1355,6 +1355,8 @@ def check_architecture_map(page, views):
     expect(drawer).to_contain_text("Explain reads dated Wiki claims")
     expect(drawer).to_contain_text("retry once with the exact code and title")
     expect(drawer).to_contain_text("omit unused Git source definitions")
+    expect(drawer).to_contain_text("clear E5 lead with matching excerpt terms")
+    expect(drawer).to_contain_text("Relaxed hits still require verification")
     expect(drawer).to_contain_text("no background searches")
     expect(drawer).to_contain_text("Optional shadow comparisons use the same search filters")
     expect(drawer).to_contain_text("original search results stay unchanged")

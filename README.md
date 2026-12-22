@@ -198,6 +198,8 @@ Ask **“Perché la boa campiona all’alba?”** The relevant field note is in 
 
 Try the [100-question benchmark](benchmarks/README.md) in English, Italian, Spanish and Portuguese. See [MCP examples and permissions](mcp/README.md#retrieval-contract) for the read tools, capture and optional integrations.
 
+A [topic hint](mcp/README.md#retrieval-contract) can point back to the first page when a question closely matches a passage. Search still returns its usual results when the hint is absent. Check the linked evidence before relying on a detail.
+
 When a lexical question in English or Italian has no matches, PostgreSQL can compare word stems in a shortlist of up to 40 passages. For example, “Where can I extend the loan of a book?” can match a note about borrowed books. Check the returned passage and its citations. For an answer on a specific day, request `valid_at` on dated claims.
 
 <details>
@@ -307,6 +309,8 @@ Hindsight's [retraction checks](https://github.com/hindsightai/hindsight/blob/39
 [vault-engine](https://github.com/svdepasquale/vault-engine) by [@svdepasquale](https://github.com/svdepasquale) takes a similar approach to [Ideas](#ideas). Its [dream script](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/maintenance/dream.py) pairs related Markdown pages that don’t link to each other and asks a model to propose ideas supported by both. Its [retrieval tests](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/eval/run-eval.py) check whether an updated fact ranks above the one it replaced.
 
 [@svdepasquale](https://github.com/svdepasquale)'s [lexical reproduction](https://github.com/cattanisimone/memini/issues/1) and [retrieval experiments](https://github.com/cattanisimone/memini/issues/2) prompted our [same-language questions, negative controls and changed-answer checks](benchmarks/README.md#question-recovery). We implemented these independently using PostgreSQL's built-in dictionaries and the existing index. They require no vault-engine installation.
+
+[Silvio De Pasquale](https://github.com/cattanisimone/memini/issues/67) suggested testing semantic evidence for topic hints. [Cohen et al.](https://arxiv.org/abs/2105.04651) motivated checking the reliability of scores separately from ranking. [Kamath, Jia and Liang](https://aclanthology.org/2020.acl-main.503/) inspired measuring precision alongside how often the system abstains. The [E5 model card](https://huggingface.co/intfloat/multilingual-e5-small#faq) explains the narrow cosine range. Our [evaluation](benchmarks/README.md#topic-hints) uses a local rule for this encoder. It adds no trained calibrator, external service or borrowed code.
 
 [svdepasquale’s notes on vault-engine](https://github.com/cattanisimone/memini/issues/2) prompted two checks. [Idea review](docs/ideas.md#review-by-purpose) now distinguishes an invitation to reflect from a practical recommendation. A [topic hint](mcp/README.md#retrieval-contract) can reuse an existing search. Neither feature runs vault-engine or adds a model call.
 

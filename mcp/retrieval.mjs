@@ -220,14 +220,35 @@ function terms(text) {
   return new Set((typeof text==="string"?text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu):null)
     ?.filter(t=>t.length>=3&&!generic.has(t))??[]);
 }
-export function topicMatch(query,rows) {
-  const words=[...terms(query)];
-  if(words.length<2||words.length>6||!rows.length)return false;
-  const covers=text=>{const tokens=terms(text);return words.every(t=>tokens.has(t));};
+// Strip question framing only for the additional semantic check. Keep the
+// original short-title lookup independent of encoder calibration.
+const questionWords=new Set((
+  "how why who does are was were will would can could should our your their its has had have been before after into "+
+  "need then these many much over whom during through between from them most did for out "+
+  "chi cosa quanto perché perche devo posso sono del dal dai dei nel nella nelle gli alle uno nei prima dopo quello "+
+  "era mia mio tuo dalla quella viene questo "+
+  "qué cómo por para los las una dónde que cuándo quién como uma são dos das com onde quando qual quem"
+).split(" "));
+
+export function topicMatch(query,rows,relaxed=false) {
   const [first,...rest]=rows;
-  if(!covers(first.title)||!covers(first.excerpt)||first.path.endsWith("/index.md")||
-     ["index","profile","todo"].includes(first.type)||/@valid\[|@supersedes\[/.test(first.excerpt))return false;
-  return !rest.some(r=>covers([r.title,r.excerpt].join(" ")));
+  if(!first || first.path.endsWith("/index.md") || ["index","profile","todo"].includes(first.type) ||
+     /@valid\[|@supersedes\[/.test(first.excerpt))return false;
+  const words=[...terms(query)];
+  const covers=(tokens,keys)=>keys.every(t=>tokens.has(t));
+  const rival=keys=>rest.some(r=>covers(terms([r.title,r.excerpt].join(" ")),keys));
+  const excerpt=terms(first.excerpt);
+  if(!relaxed && words.length>=2 && words.length<=6 &&
+     covers(terms(first.title),words) && covers(excerpt,words))return !rival(words);
+
+  // The SQL ranker alone can attest to the E5 lead over the whole candidate
+  // pool. Neither an RRF score nor the absence of rivals in a short list can.
+  if(first.topic_support!==true || !rest.length || first.fact || query.length>512 ||
+     /["“”«»0-9\r\n]|\b(?:AND|OR|NOT)\b/u.test(query))return false;
+  const keys=words.filter(t=>!questionWords.has(t));
+  if(keys.length<2 || keys.length>10)return false;
+  const matches=keys.filter(t=>excerpt.has(t)).length;
+  return matches>=2 && matches>=0.7*keys.length && !rival(keys);
 }
 
 // A model is an ordered selection of complete, cited Wiki lines. The recipe

@@ -16,6 +16,7 @@ def trace_rank(db, query, embedding, policy, profile, filters, limit=5):
         'trace',jsonb_build_object(
             'lexical_rank', CASE WHEN lex IS NOT NULL THEN lr END,
             'vector_rank', CASE WHEN distance IS NOT NULL THEN vr END,
+            'cosine', 1-distance, 'margin', next_distance-distance,
             'exact',exact, 'concept_hits',hits, 'title_hits',headline_hits,
             'fused_score',score, 'interval_boost',final_score>score,
             'alternate_excerpt',alt.anchor IS NOT NULL),

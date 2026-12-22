@@ -446,8 +446,12 @@ BEGIN
         FROM normalized WHERE overlap_count >= greatest(2,ceil(cardinality(stems)*0.4))
     ), ranks AS (
         SELECT c.*, row_number() OVER (ORDER BY lex DESC NULLS LAST,chunk_id,fact->>'text') AS lr,
-               row_number() OVER (ORDER BY distance,chunk_id,fact->>'text') AS vr
+               row_number() OVER vector_order AS vr,
+               -- Compare the nearest two eligible passages before grouping or limiting.
+               -- A second close passage on the same page also makes us abstain.
+               lead(distance) OVER vector_order AS next_distance
         FROM evidence c
+        WINDOW vector_order AS (ORDER BY distance,chunk_id,fact->>'text')
     ), fused AS (
         SELECT r.*, (CASE WHEN rerank THEN
                         0.007 * least(hits,6) + 0.004 * least(headline_hits,4)
@@ -556,6 +560,14 @@ BEGIN
         'results',coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
             'path',path,'title',title,'anchor',coalesce(alt.anchor,w.anchor),
             'excerpt',coalesce(alt.excerpt,w.excerpt),'context',context,
+            -- A private signal for the gateway. Never attach the score of a link
+            -- list to a substituted excerpt or calibrate a different encoder with it.
+            'topic_support', CASE WHEN rerank AND grouped AND NOT include_index AND p_limit>=3
+                  AND p_profile='e5-v2:intfloat/multilingual-e5-small@fd1525a9fd15316a2d503bf26ab031a61d056e98:384:l2:windowed:single-item'
+                  AND at_day IS NULL AND fact_kind IS NULL AND w.vr=1
+                  AND w.distance<=0.15 AND w.next_distance-w.distance>=0.01
+                  AND alt.anchor IS NULL AND w.excerpt !~ link_list
+                THEN true END,
             'type',kind,'wiki_sha',active.wiki_sha,'score',final_score,'fact',fact-'text'-'anchor'
         )) ORDER BY final_score DESC,chunk_id,w.excerpt),'[]'::jsonb)) INTO answer
     FROM winners w
