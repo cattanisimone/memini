@@ -1,0 +1,15 @@
+# Fictional alternatives. Copy only the entry you need into a private file.
+version: 1
+extractors:
+  - id: sample-chatgpt-browser
+    type: source
+    adapter: ai
+    enabled: false
+    options:
+      service: chatgpt
+      access:
+        method: agent_browser
+        tool_profile: chatgpt-browser
+        binding: example-reader
+        agent_profile: reader
+      scope: {projects: [orbit]}

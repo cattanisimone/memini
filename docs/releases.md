@@ -4,6 +4,8 @@
 
 The 0.6.2 source build adds [direct and agent source profiles](sources.md) (`source_connectors=1`). The [GitHub Projects schema](https://docs.github.com/en/graphql/reference/projects) supplies the direct card fields. [MCP schemas](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and [Work IQ paths](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) guide optional host checks. No new dependency, account, schedule, gateway permission or automatic import is added. Pin the reviewed Git revision until a corresponding package is published. Stop source jobs before rolling back and retain their state. The previous file readers and combined Mail adapter are unchanged.
 
+The [connector layout](../src/secondbrain/connectors/) on main groups readers by source. Existing launcher imports, disabled defaults, file receipts and checkpoints are unchanged. No configuration migration is required. See the [integration directory](../integrations/) for working offline examples.
+
 Version `v0.6.1` speeds up the Control room’s initial graph read with the safe native PyYAML reader where available. Worker parsing and Dreamer 1.1.0 stay unchanged.
 
 Version `v0.6.0` adds [on-demand Wiki exploration](dreamer-graph.md) during ingestion and periodic review (`dreamer_graph=1`). Dreamer 1.1.0 can check dependent decisions before submitting edits. This can add model calls within the shared lookup budget. Set `BRAIN_DREAM_GRAPH=0` to opt out. Page revisions, storage formats, MCP tools and database schema are unchanged.

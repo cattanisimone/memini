@@ -1,0 +1,42 @@
+# Fictional alternatives. Copy only the entry you need into a private file.
+version: 1
+extractors:
+  - id: sample-google-calendar-api
+    type: source
+    adapter: calendar
+    enabled: false
+    options:
+      service: google
+      access:
+        method: api
+        tool_profile: google-calendar-api
+        binding: example-reader
+      scope: {calendars: [primary]}
+      past_days: 3
+      future_days: 14
+
+  - id: sample-google-calendar-mcp
+    type: source
+    adapter: calendar
+    enabled: false
+    options:
+      service: google
+      access:
+        method: agent_mcp
+        tool_profile: google-calendar-mcp
+        binding: example-reader
+        agent_profile: reader
+      scope: {calendars: [orbit@example.org]}
+
+  - id: sample-outlook-calendar
+    type: source
+    adapter: calendar
+    enabled: false
+    options:
+      service: outlook
+      access:
+        method: agent_mcp
+        tool_profile: outlook-calendar
+        binding: example-reader
+        agent_profile: reader
+      scope: {calendars: [primary]}

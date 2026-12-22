@@ -15,7 +15,7 @@ Use [MCP capture](../mcp/README.md) for a single note. Use the existing [account
 
 ## Optional readers
 
-Use [source profiles](sources.md) for direct and agent connectors. They reuse the instance lock, receipts and atomic checkpoint below. Run `memini sources list` for the binding requirements.
+Choose a [connector by family](../integrations/connectors/) and configure its [source profile](sources.md). They reuse the instance lock, receipts and atomic checkpoint below. Run `memini sources list` for the binding requirements.
 
 Bind the included [Mail adapter](mail.md) explicitly for Gmail and optional
 Calendar. The host chooses each account, consent, session and selection

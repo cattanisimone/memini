@@ -71,7 +71,7 @@ def main(argv=None, *, adapters=None, processors=None, bindings=None, models=Non
         if (sources_only or args.local_root) and spec.type != "source":
             parser.error("Choose a source profile")
         if args.action == "simulate":
-            from .sources import simulate
+            from ..connectors.core.collection import simulate
             if spec.type != "source":
                 parser.error("Choose a source profile")
             print(json.dumps(simulate(spec)))
@@ -90,7 +90,7 @@ def main(argv=None, *, adapters=None, processors=None, bindings=None, models=Non
             print("Not due")
             return 0
         if spec.type == "source":
-            from .sources import source_collector
+            from ..connectors.core.collection import source_collector
             if (spec.options["access"]["method"] != "gh" and
                     (spec.id, spec.options["access"]["binding"]) not in (bindings or {})):
                 print("Missing source binding. Use an authorized instance launcher.", file=sys.stderr)

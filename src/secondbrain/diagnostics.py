@@ -101,7 +101,7 @@ def diagnose(args):
             checks["backup"]["age_hours"] = round(hours, 2)
             if hours >= 36:
                 checks["backup"].update(state="warn", advice="Backup is stale. Run backup create.")
-    from .collectors import catalog
+    from .connectors.files.imports import catalog
     check("collectors", lambda: all(item["installed"] or not item["enabled"] for item in catalog(root)),
           "Check private collector flags and the installed Memini readers.")
     provider = cfg.get("provider", "offline")

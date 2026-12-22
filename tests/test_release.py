@@ -18,6 +18,22 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+@pytest.mark.parametrize("contents", [None, b"wrong reader"])
+def test_release_rejects_missing_or_mismatched_family_modules(tmp_path, contents):
+    from scripts.build_release import verify_connectors
+
+    name = "secondbrain/connectors/chat/slack.py"
+    reader = tmp_path / "src" / name
+    reader.parent.mkdir(parents=True)
+    reader.write_bytes(b"fixture")
+    with zipfile.ZipFile(tmp_path / "candidate.whl", "w") as archive:
+        if contents is not None:
+            archive.writestr(name, contents)
+    with zipfile.ZipFile(tmp_path / "candidate.whl") as archive:
+        with pytest.raises(ValueError, match="slack.py"):
+            verify_connectors(tmp_path, archive)
+
+
 def test_single_distribution_with_bundled_readers():
     core = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert core["name"] == "memini-workbench"
@@ -92,6 +108,10 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
         assert z.read("secondbrain/config/jobs.example.json")
         for module in ("source_catalog", "sources", "source_github", "source_google", "source_agents"):
             assert z.read(f"secondbrain/extractors/{module}.py")
+        for module in ("catalog", "core/collection", "providers/google", "providers/microsoft",
+                       "ai/agent", "calendar/google", "chat/slack", "mail/gmail", "meetings/agent",
+                       "projects/github_gh", "files/imports"):
+            assert z.read(f"secondbrain/connectors/{module}.py")
     with tarfile.open(runtime) as bundle:
         assert all(m.isfile() and not m.name.startswith("/") and ".." not in Path(m.name).parts
                    for m in bundle.getmembers())

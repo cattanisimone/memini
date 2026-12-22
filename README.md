@@ -41,7 +41,7 @@ memini local ui
 
 One installation includes [file readers](docs/collectors.md) for text, WhatsApp excerpts, ChatGPT exports and `.eml` messages. They start disabled. Run `memini collectors list` and choose a reader per instance. For example, `memini collectors enable mail` permits manual imports from selected files without opening an account.
 
-On a build with `source_connectors=1`, run `memini sources list` to explore [direct and agent connectors](docs/sources.md). An existing GitHub CLI login can read selected project boards. Google APIs and agent profiles require an authorized instance binding. Try a disabled example offline before granting access. No account is linked by installing the package.
+Browse [connectors by source](integrations/) for prerequisites and disabled examples. Run `memini sources list` to see the profiles included in your build. An existing GitHub CLI login can read selected project boards. Google APIs and agent profiles require an [authorized instance binding](docs/sources.md#bind-a-trusted-reader). Try an example offline before granting access. No account is linked by installing the package.
 
 Open [the local map](http://127.0.0.1:8787/) while the last command runs. Press Ctrl-C to stop the viewer. The offline writer quotes each note with its source. Keep using the same `--root` if you chose a custom directory.
 
@@ -260,6 +260,7 @@ Start with the [deployment guide](docs/deployment.md) for the deployment view, a
 | Use an existing model subscription | [Claude-only or Codex with quota fallback and job scheduling](docs/workers.md) |
 | Inspect the graph, runs and usage | [Control room, local receipts and optional Grafana Cloud](docs/monitoring.md) |
 | Connect ChatGPT to your instance | [Package the optional plugin and verify Ideas consent](integrations/chatgpt-plugin/README.md) |
+| Connect a source | [Browse connectors](integrations/) · [Direct and agent access](docs/sources.md) · [Selected files](docs/collectors.md) |
 | Configure an extractor | [Guide](docs/extractors.md) · [Instance templates](integrations/extractors/instances.example.yaml) · [Custom adapter](integrations/extractors/custom.py) |
 | Add a source or a proposal queue | [Agent capture](integrations/README.md) · [Project sources](docs/project-sources.md) · [Ideas](docs/ideas.md) |
 

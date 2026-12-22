@@ -1,6 +1,6 @@
 # Import one selected file
 
-For ongoing reads from authorized accounts, use the separate [source catalog](sources.md). The WhatsApp reader accepts a text excerpt. The ChatGPT reader accepts a selected export. Neither starts an agent.
+See [selected file types](../integrations/connectors/files/) for supported formats and reader code. For ongoing reads from authorized accounts, use the separate [source catalog](sources.md). The WhatsApp reader accepts a text excerpt. The ChatGPT reader accepts a selected export. Neither starts an agent.
 
 For an instance with a different Raw layout, use the [writer callback](instance-extensions.md#use-your-own-raw-writer) to reuse selection and validation.
 

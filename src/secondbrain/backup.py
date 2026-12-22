@@ -162,7 +162,7 @@ def configure(root, args):
 
 
 def preferences(root):
-    from .collectors import CATALOG, enabled
+    from .connectors.files.imports import CATALOG, enabled
     files = {installation.PRIVATE, "instance.toml"}
     files.update(f"collector-{name}.json" for name in CATALOG if enabled(root, name))
     for optional in ("policy.toml", "classifications.json", "architecture.json"):

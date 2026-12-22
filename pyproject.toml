@@ -45,7 +45,19 @@ test = [
 
 [tool.setuptools]
 include-package-data = false
-packages = ["memini_collector_mail", "secondbrain", "secondbrain.extractors", "secondbrain.mcp", "secondbrain.config", "secondbrain.deploy.supabase"]
+packages = [
+    "memini_collector_mail", "secondbrain", "secondbrain.extractors",
+    "secondbrain.mcp", "secondbrain.config", "secondbrain.deploy.supabase",
+    "secondbrain.connectors", "secondbrain.connectors.core",
+    "secondbrain.connectors.ai",
+    "secondbrain.connectors.calendar",
+    "secondbrain.connectors.chat",
+    "secondbrain.connectors.files",
+    "secondbrain.connectors.mail",
+    "secondbrain.connectors.meetings",
+    "secondbrain.connectors.projects",
+    "secondbrain.connectors.providers",
+]
 package-dir = {"" = "src", "secondbrain.mcp" = "mcp", "secondbrain.config" = "config", "secondbrain.deploy.supabase" = "deploy/supabase"}
 
 [tool.setuptools.package-data]

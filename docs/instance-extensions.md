@@ -8,7 +8,7 @@ Trusted Python code in an instance can use the same [file readers](collectors.md
 
 ```python
 from secondbrain.agent_capture_redaction import redact_text
-from secondbrain.collectors import import_selected
+from secondbrain.connectors.files.imports import import_selected
 
 def select(name, path, active, save=None):
     return import_selected(name, path, enabled=active,
@@ -16,7 +16,7 @@ def select(name, path, active, save=None):
                            writer=save)
 ```
 
-Pass a `Path`. Only literal `True` enables a reader or approves a note. With no writer this returns a preview count. A run calls `save(key, {"text": note})` once and returns the instance receipt. The key stays `collector-<reader>-<sha256 of UTF-8 note>`. The writer owns authorization, idempotency, conflicts, evidence IDs and destination checks. Apply any stronger rules in both preview and run. Revalidate changed files. Put custom sources and transformations in the instance.
+The previous `from secondbrain.collectors import import_selected` still works. Pass a `Path`. Only literal `True` enables a reader or approves a note. With no writer this returns a preview count. A run calls `save(key, {"text": note})` once and returns the instance receipt. The key stays `collector-<reader>-<sha256 of UTF-8 note>`. The writer owns authorization, idempotency, conflicts, evidence IDs and destination checks. Apply any stronger rules in both preview and run. Revalidate changed files. Put custom sources and transformations in the instance.
 
 ## Describe existing local components
 
