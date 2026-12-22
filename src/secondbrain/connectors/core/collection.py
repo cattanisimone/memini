@@ -90,7 +90,7 @@ def source_collector(spec, *, bindings=None, models=None):
     instructions = opts.get("ai", {}).get("instructions", "")
     binding = (bindings or {}).get((spec.id, alias))
     if binding is None and profile.method == "gh":
-        from ...extractors.source_github import github
+        from ..projects.github_gh import github
         binding = github(alias, groups)
     allowed = preflight(spec, binding, models, groups, rules)
 

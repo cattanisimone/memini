@@ -49,6 +49,13 @@ packages = [
     "memini_collector_mail", "secondbrain", "secondbrain.extractors",
     "secondbrain.mcp", "secondbrain.config", "secondbrain.deploy.supabase",
     "secondbrain.connectors", "secondbrain.connectors.core",
+    "secondbrain.connectors.ai",
+    "secondbrain.connectors.calendar",
+    "secondbrain.connectors.chat",
+    "secondbrain.connectors.mail",
+    "secondbrain.connectors.meetings",
+    "secondbrain.connectors.projects",
+    "secondbrain.connectors.providers",
 ]
 package-dir = {"" = "src", "secondbrain.mcp" = "mcp", "secondbrain.config" = "config", "secondbrain.deploy.supabase" = "deploy/supabase"}
 

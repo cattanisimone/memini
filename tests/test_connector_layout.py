@@ -50,3 +50,27 @@ def test_original_launcher_and_new_connector_imports_share_one_contract():
         assert getattr(sources, name) is getattr(contracts, name)
     assert sources.source_collector is collection.source_collector
     assert sources.simulate is collection.simulate
+
+
+def test_instance_readers_use_the_same_factories_after_reorganization():
+    from secondbrain.connectors.ai.agent import conversations
+    from secondbrain.connectors.calendar.google import event_record
+    from secondbrain.connectors.chat.slack import slack_search
+    from secondbrain.connectors.mail.gmail import message_record
+    from secondbrain.connectors.meetings.agent import AgendaEvent, NoteRef, meetings
+    from secondbrain.connectors.projects.github_gh import github
+    from secondbrain.connectors.providers.google import google_api, google_mcp
+    from secondbrain.connectors.providers.microsoft import work_iq
+    from secondbrain.extractors import source_agents, source_github, source_google
+
+    assert source_agents.slack_search is slack_search
+    assert source_agents.AgendaEvent is AgendaEvent
+    assert source_agents.NoteRef is NoteRef
+    assert source_agents.meetings is meetings
+    assert source_agents.conversations is conversations
+    assert source_agents.work_iq is work_iq
+    assert source_github.github is github
+    assert source_google.google_api is google_api
+    assert source_google.google_mcp is google_mcp
+    assert source_google.event_record is event_record
+    assert source_google.message_record is message_record
