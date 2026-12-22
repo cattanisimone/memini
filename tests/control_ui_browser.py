@@ -460,7 +460,11 @@ def check_standalone(browser):
                         diagram = page.locator(".arch-graph")
                         expect(diagram).to_contain_text("Local Git")
                         expect(diagram).not_to_contain_text("GitHub")
-                        issues = diagram.evaluate(ARCH_GEOMETRY)
+                        # The initial local status refresh can replace the SVG.
+                        # Resolve and measure it in the same browser task.
+                        issues = page.evaluate(
+                            "() => (" + ARCH_GEOMETRY + ")(document.querySelector('.arch-graph'))"
+                        )
                         assert not issues, (name, direction, issues)
                         expect(diagram.locator('.arch-edge[data-from="dream"][data-to="wiki"]')).to_have_count(1)
                         expect(diagram.locator('.arch-edge[data-from="imports"][data-to="raw"]')).to_have_count(1)
