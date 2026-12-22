@@ -123,3 +123,29 @@ Use `group_by="passage"` to audit individual passages, including unsupported cop
 Run `node --test mcp/mcp.test.mjs`. The fictional station checks exact quotations and line numbers, revised wording, unchanged neighboring sections, all-or-nothing reads across pages, evidence withdrawal, incorrect contexts, expired and superseded statements, Git races and OAuth scope. The model path must never call the encoder or database. Discovery uses the existing fetch input.
 
 For a paired evaluation, fix the Wiki revision and write down the facts and exceptions required to answer each standing question. Retrieve the selected sections separately with compact fetch. Join their text with a newline and compare it with the model text, including headings and source URLs. Count both with the same tokenizer. Require at least 50% fewer tokens per question, every required qualifier, a verifiable citation for each selected statement, and no retired answer on the negative fixtures. Keep the questions, results and personal data local. These checks measure retrieval context and evidence coverage, not downstream answer accuracy or billing.
+
+## Topic hints
+
+Can a question suggest one useful page without sending the reader to a different topic? [Silvio De Pasquale](https://github.com/cattanisimone/memini/issues/67) proposed using semantic similarity. Inspired by [Cohen et al.](https://arxiv.org/abs/2105.04651) and [Kamath et al.](https://aclanthology.org/2020.acl-main.503/), we measured correct links, errors and abstentions separately. [E5 scores cluster together](https://huggingface.co/intfloat/multilingual-e5-small#faq). We chose the thresholds on development examples, including the first 18 articles of the development file. The papers supply evaluation ideas, without prescribing these values or adding any runtime dependency.
+
+Use the test environment above with Node, an empty disposable pgvector database and the pinned E5 model. The first run uses the fictional bilingual fixture. For the second, download [dev-v2.0.json](https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json) from [SQuAD 2.0](https://aclanthology.org/P18-2124/) by Rajpurkar, Jia and Liang. The script checks the file digest, indexes only the selected passages in a rolled-back transaction and prints aggregate counts. No dataset is bundled.
+
+```sh
+PYTHONPATH=src:tests python benchmarks/topic_hints.py
+PYTHONPATH=src:tests python benchmarks/topic_hints.py --squad dev-v2.0.json
+```
+
+The held-out run uses ten passages each from articles 19–28 and fifteen questions each from seven further articles omitted from the index. The first eligible answerable question per paragraph has no digits or double quotes. Each indexed paragraph becomes a separate page. A hit must select that exact page. The 105 absent-topic questions come from omitted articles, independent of the dataset's impossible-question labels. We replay the same ten-result RPC output through the gateway with and without the optional signal.
+
+| Rule on the first result | Correct page / 100 | Other page / 100 | Link to absent topic / 105 |
+| --- | ---: | ---: | ---: |
+| Always suggest first result | 88 | 12 | 105 |
+| Original strict title and excerpt | 0 | 0 | 0 |
+| Cosine ≥ 0.44 | 88 | 12 | 105 |
+| Cosine ≥ 0.85 | 51 | 6 | 0 |
+| Also require a vector lead ≥ 0.01 | 40 | 5 | 0 |
+| [Gateway rule](../mcp/README.md#retrieval-contract) including excerpt checks | 23 | 0 | 0 |
+
+On this split, 23 of 23 suggested pages were correct. The rule skipped 77 questions with a page available. This small English sample measures navigation only. It cannot establish a production error rate or verify the answer inside a passage.
+
+On the fictional fixture the gateway suggested 11 of 30 same-language questions, zero of 30 cross-language questions and all 30 exact titles, with no incorrect links or suggestions on 12 negatives. The first result was correct for 20 of the 30 cross-language questions. Literal overlap limits hints across languages even when search succeeds. Re-evaluate the thresholds on separate topics before changing profiles or expanding the rule.

@@ -270,9 +270,11 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,shadow,report=(_su
             !blocked(active.entries,row.path,meta,text);
         }});
     }
-    const complete=current&&data.wiki_sha===active.sha&&diagnostics.mode==="hybrid"&&data.relaxed===false&&
+    const currentHybrid=current&&data.wiki_sha===active.sha&&diagnostics.mode==="hybrid"&&
       data.metadata_ready===true&&!dated&&!precise&&options.group_by!=="passage"&&!options.include_indexes;
-    const hint=complete&&limit>=3&&topicMatch(query,rows);
+    // Relaxed matches can help navigation, never the direct citation shortcut.
+    const complete=currentHybrid&&data.relaxed===false;
+    const hint=currentHybrid&&limit>=3&&typeof data.relaxed==="boolean"&&topicMatch(query,rows,data.relaxed);
     return {...diagnostics,wiki_sha:data.wiki_sha??rows[0]?.wiki_sha,results:rows.map((r,i)=>({
       direct_refs:complete&&i<3?passageRefs(r,raw?.repo,origin):undefined,
       ...(hint&&i===0?{recall_hint:"topic"}:{}),

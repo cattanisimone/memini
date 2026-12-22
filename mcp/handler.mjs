@@ -20,7 +20,7 @@ const scopes = {...Object.fromEntries(ideaSpecs.map(t=>[t.name,"brain:ideas"])),
   ...Object.fromEntries(projectToolSpecs.map(t=>[t.name,"brain:read"]))};
 const citableFields = {id:{type:"string"},title:{type:"string"},url:{type:"string"}};
 const tools = [
-  {name:"search",description:"Search Wiki pages when prior work matters. A topic recall_hint is a possible link only. For simple recall start with limit 3. Cite a complete excerpt with direct_refs only if its cited text fully answers a low-risk question without conflict. Otherwise verify with fetch. valid_at only matches explicitly dated decisions or preferences.",
+  {name:"search",description:"Search Wiki pages when prior work matters. A topic recall_hint can suggest a link even on relaxed results. Verify relaxed hits with fetch. For simple recall start with limit 3. Cite a complete excerpt with direct_refs only if its cited text fully answers a low-risk question without conflict. Otherwise verify with fetch. valid_at only matches explicitly dated decisions or preferences.",
     inputSchema:{type:"object",properties:{query:{type:"string"},filters:{type:"object",properties:{
       synthesis_query:{type:"string",minLength:1,maxLength:512,
         description:"Optional shadow evaluation only. For a general pattern or principle, translate the same question into a second archive language. Omit for facts, codes and dates. Does not change returned results."},

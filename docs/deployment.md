@@ -21,7 +21,7 @@ The [first-run guide](standalone.md) uses the existing local CLI, Raw, Dreamer a
 
 ## Updating Ideas and search clients
 
-Deploy the gateway and Ideator together before the next publishing run. Upgrade the gateway first when installing manually. The new worker and publisher agree on [purpose and four checks](ideas.md#review-by-purpose). Existing documents remain readable. Update client instructions to recognize the optional topic hint. The gateway requires no migration, reindex, schedule, credential or permission change. Automatic reminders use available results. A client can still perform its ordinary lookup when it needs previous context.
+Deploy the gateway and Ideator together before the next publishing run. Upgrade the gateway first when installing manually. The new worker and publisher agree on [purpose and four checks](ideas.md#review-by-purpose). Existing documents remain readable. Update the client instructions for [topic hints](../mcp/README.md#retrieval-contract). For the additional E5 check, reapply [schema.sql](../src/secondbrain/sql/schema.sql) in one transaction as the existing migration owner and update the gateway. Either order is compatible. An older database or gateway keeps the original strict hints only. This update needs no new index, backfill, schedule, credentials, permissions or model calls. Compare the same revision and query before and after the change. Verify relaxed links with a pinned fetch.
 
 ## Upgrading an existing index
 

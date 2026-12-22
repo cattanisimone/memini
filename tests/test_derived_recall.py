@@ -140,3 +140,52 @@ def test_winner_trace(store, mode):
     assert details[0]["alternate_excerpt"] == (mode == "navigation")
     assert details[0]["interval_boost"] == (mode == "interval")
     print(mode, details)
+
+
+def test_topic_support_requires_a_distinct_vector_lead(store):
+    """Fixed coordinates exercise the SQL contract separately from the trained model."""
+    from math import sqrt
+    from secondbrain.embeddings import Encoder
+
+    winner = "wiki/orchard.md"
+    rival = "wiki/relay.md"
+    query = "When can I prune the apple trees?"
+
+    class Vectors:
+        profile = Encoder().profile
+
+        def passages(self, texts):
+            def coordinates(text):
+                value = float(text.split("cosine=")[1].split()[0])
+                return [value, sqrt(1 - value**2)] + [0.0] * 382
+            return [coordinates(t) for t in texts]
+
+    def evaluate(top, second, *, extra=False, include_rival=True):
+        docs = {winner: f"# Winter\nPrune dormant apple trees after frost. cosine={top}"}
+        if include_rival:
+            docs[rival] = f"# Relay\nReplace the radio at dawn. cosine={second}"
+        if extra:
+            docs[winner] += "\n## More\nThe growing season begins after winter. cosine=0.898"
+        publish(store, docs)
+        return store.recall(query, hybrid=True)
+
+    def supports(response):
+        return [r["path"] for r in response["results"] if r.get("topic_support")]
+
+    store.encoder = Vectors()
+    good = evaluate(0.9, 0.88)
+    assert good["relaxed"] and supports(good) == [winner]
+    assert all(not {"distance", "next_distance", "margin", "cosine"} & row.keys() for row in good["results"])
+    for limit in (3, 10):
+        assert supports(store.recall(query, hybrid=True, limit=limit)) == [winner]
+    for filters in ({"group_by": "passage"}, {"include_indexes": True}):
+        assert not supports(store.recall(query, filters, hybrid=True))
+    assert not supports(store.recall(query, hybrid=True, limit=2))
+    assert not supports(store.recall(query))
+    assert not supports(evaluate(0.849, 0.5))
+    assert not supports(evaluate(0.9, 0.891))
+    assert not supports(evaluate(0.9, 0.9))
+    assert not supports(evaluate(0.9, 0.7, extra=True))
+    assert not supports(evaluate(0.9, 0.7, include_rival=False))
+    store.encoder.profile = "different-model"
+    assert not supports(evaluate(0.91, 0.65))

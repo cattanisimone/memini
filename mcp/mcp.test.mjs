@@ -818,6 +818,46 @@ test("One current and distinctive topic can be offered from a normal search with
   ])assert.deepEqual(await check(options),[]);
 });
 
+test("A clear vector lead and matching passage can suggest navigation on a relaxed question",async()=>{
+  const question="When can I prune the apple trees?";
+  const key="src-"+"a".repeat(20);
+  const first={wiki_sha:head,path:"wiki/orchard.md",title:"Winter notes",type:"concept",
+    excerpt:"Prune dormant apple trees after frost. [^"+key+"]",topic_support:true,
+    direct_refs:[{key,resource:"https://github.com/owner/raw/blob/"+old+"/orchard.md"}]};
+  const other={wiki_sha:head,path:"wiki/relay.md",title:"Radio",type:"concept",excerpt:"Dawn slot."};
+  async function check({query=question,hit={},rival=other,data={},filters={},advanced=false,offline=false}={}) {
+    let calls=0,encodes=0,heads=0;
+    const rows=[{...first,...hit},...(rival?[rival]:[])];
+    const api=service({getHead:async()=>++heads>1&&advanced?old:head,
+      embed:async()=>{encodes++;return offline?null:{embedding:[1],profile:"fixture"};},
+      searchDB:async()=>{calls++;return {wiki_sha:head,metadata_ready:true,relaxed:true,results:rows,...data};}});
+    const response=await api.search({query,filters});
+    assert.equal(calls,1);
+    assert.ok(encodes<=1);
+    assert.deepEqual(response.results.map(r=>r.path),rows.map(r=>r.path));
+    for(const r of response.results){
+      assert.ok(!("topic_support" in r));
+      if(response.relaxed)assert.equal(r.direct_refs,undefined);
+    }
+    return response.results.filter(r=>r.recall_hint==="topic").map(r=>r.path);
+  }
+  assert.deepEqual(await check(),[first.path]);
+  assert.deepEqual(await check({data:{relaxed:false}}),[first.path]);
+  assert.deepEqual(await check({query:"Dove sono le batterie di ricambio?",
+    hit:{excerpt:"Le batterie di ricambio sono nel cassetto."}}),[first.path]);
+  for (const options of [
+    {hit:{topic_support:undefined}},{hit:{topic_support:"true"}},{hit:{topic_support:false,score:999}},
+    {rival:null},{rival:{...other,excerpt:"Prune apple trees in spring."}},
+    {hit:{excerpt:"Prune apple branches."}},{hit:{excerpt:"Prune apple trees @valid[2025-01-01,)"}},
+    {hit:{type:"profile"}},{hit:{type:"todo"}},{hit:{path:"wiki/orchard/index.md"}},
+    {hit:{fact:{kind:"decision"}}},{query:"apple"},{query:"apple AND trees"},{query:'"apple trees"'},
+    {query:"apple trees 2026"},{advanced:true},{offline:true},{data:{metadata_ready:false}},
+    {data:{relaxed:undefined}},{filters:{mode:"lexical"}},{filters:{limit:2}},
+    {filters:{include_indexes:true}},{filters:{group_by:"passage"}},{filters:{kind:"decision"}},
+    {filters:{valid_at:"2026-03-01"}}
+  ])assert.deepEqual(await check(options),[]);
+});
+
 test("Only complete pins on the first three current strict results can save a fetch",async()=>{
   const key="src-"+"a".repeat(20),resource="https://github.com/owner/raw/blob/"+old+"/notes/a.md#L1-L3";
   const hit={path:"wiki/relay.md",wiki_sha:head,type:"concept",title:"Aurora relay",
