@@ -7,6 +7,8 @@ For optional instance controls see [encrypted backups](backups.md), [classificat
 | Command | Effect |
 | --- | --- |
 | `memini demo` | Try a fictional in-memory note. |
+| `memini sources list` | List [direct and agent profiles](sources.md) and binding requirements offline. |
+| `memini sources example github-gh` | Print a disabled project reader for offline validation and simulation. |
 | `memini init` | Choose local, hybrid or an existing gateway interactively. |
 | `memini init --local` | Verify a first offline note in a new private directory. Use `--empty` to skip it. |
 | `memini doctor --local --query Aurora` | Check the local installation and try a real read. |

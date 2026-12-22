@@ -40,6 +40,8 @@ def parser() -> argparse.ArgumentParser:
     from . import backup, export_policy
     backup.arguments(command, commands)
     export_policy.arguments(command, commands)
+    from .extractors import source_catalog
+    source_catalog.arguments(command, commands)
     from .collectors import CATALOG
     readers = command(commands, "collectors", "manage opt-in imports of selected files into local Raw")
     readers.add_argument("--root", type=Path, help="directory created by init --local")
@@ -318,6 +320,9 @@ def gateway(profile, args):
 
 
 def render(args, data):
+    if args.command == "sources":
+        from .extractors.source_catalog import describe
+        return describe(data)
     if args.command == "demo":
         return ("Aurora · offline demo · scripted model reply\n\n"
                 f"{data['question']}\n{data['excerpt']}\n\n"
@@ -447,6 +452,11 @@ def main(argv=None, *, worker_python=None):
             result = run(args)
         elif args.command == "collectors":
             from .collectors import manage
+            result = manage(args)
+        elif args.command == "sources":
+            from .extractors.source_catalog import dispatch, manage
+            if hasattr(args, "config"):
+                return dispatch(args)
             result = manage(args)
         elif args.command == "connect" and (args.local or args.root is not None or args.allow_capture):
             from .onboarding import connect_local

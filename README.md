@@ -41,6 +41,8 @@ memini local ui
 
 One installation includes [file readers](docs/collectors.md) for text, WhatsApp excerpts, ChatGPT exports and `.eml` messages. They start disabled. Run `memini collectors list` and choose a reader per instance. For example, `memini collectors enable mail` permits manual imports from selected files without opening an account.
 
+On a build with `source_connectors=1`, run `memini sources list` to explore [direct and agent connectors](docs/sources.md). An existing GitHub CLI login can read selected project boards. Google APIs and agent profiles require an authorized instance binding. Try a disabled example offline before granting access. No account is linked by installing the package.
+
 Open [the local map](http://127.0.0.1:8787/) while the last command runs. Press Ctrl-C to stop the viewer. The offline writer quotes each note with its source. Keep using the same `--root` if you chose a custom directory.
 
 [Connect an assistant](docs/standalone.md#connect-an-assistant) · [Add a note](docs/standalone.md#first-note) · [Choose a model](docs/standalone.md#choose-a-model) · [Import a file](docs/collectors.md) · [Encrypted backups](docs/backups.md) · [Classify and review exports](docs/export-policy.md) · [Customize an instance](docs/instance-extensions.md) · [Try the two-week beta](docs/beta.md)
@@ -268,6 +270,8 @@ Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is r
 Memini is a personal project shared for technical review. See the [development notes](docs/development.md) for checks and limitations. The name comes from the Latin *meminī*, “I remember.”
 
 ## Design influences
+
+The [GitHub Projects schema](https://docs.github.com/en/graphql/reference/projects) informs the optional issue-card reader. [MCP tool discovery](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and the [Work IQ entity model](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) inform checks on tool schemas and resource paths. Only the direct project reader requires `gh`. Agent clients remain under instance control.
 
 [Microsoft's query rewriting guidance](https://learn.microsoft.com/en-us/azure/search/semantic-how-to-query-rewrite) informed the decision to preserve the original question and keep identifiers intact. [Bruch, Gai and Ingber](https://arxiv.org/abs/2210.11934) motivated comparing rank fusion with fixed-position insertion. The [MCP comparison](mcp/README.md#shadow-evaluation) runs with the existing search service. It adds no translation provider or external search dependency.
 

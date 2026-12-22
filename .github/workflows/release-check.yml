@@ -68,6 +68,9 @@ jobs:
           ../installed/bin/python -m pip check
           ../installed/bin/memini collectors --root "$RUNNER_TEMP/first" --json list | python3 -c 'import json,sys; items = json.load(sys.stdin)["collectors"]; assert len(items) == 4 and all(s["installed"] and not s["enabled"] for s in items)'
           ../installed/bin/python -I -c 'import memini_collector_mail'
+          ../installed/bin/memini sources list --json | python3 -c 'import json,sys; items = json.load(sys.stdin)["sources"]; assert len({p["source"] for p in items}) == 6 and not any(p["enabled"] for p in items)'
+          ../installed/bin/memini sources example github-gh > "$RUNNER_TEMP/board.yaml"
+          ../installed/bin/memini sources simulate --config "$RUNNER_TEMP/board.yaml" sample-projects
           printf 'Subject: Example\nContent-Type: text/plain\n\nField station' > "$RUNNER_TEMP/sample.eml"
           ../installed/bin/memini collectors --root "$RUNNER_TEMP/first" enable mail
           ../installed/bin/memini collectors --root "$RUNNER_TEMP/first" run mail "$RUNNER_TEMP/sample.eml"
