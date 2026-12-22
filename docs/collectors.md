@@ -1,5 +1,7 @@
 # Import one selected file
 
+For ongoing reads from authorized accounts, use the separate [source catalog](sources.md). The WhatsApp reader accepts a text excerpt. The ChatGPT reader accepts a selected export. Neither starts an agent.
+
 For an instance with a different Raw layout, use the [writer callback](instance-extensions.md#use-your-own-raw-writer) to reuse selection and validation.
 
 Use a [local instance](standalone.md). Memini 0.5 includes all four readers in `memini-workbench`. Each reader starts disabled. Enabling one permits manual runs for that instance only. It does not open an account, connect to a network, watch a folder or install a job.

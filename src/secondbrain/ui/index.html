@@ -2558,7 +2558,7 @@ const ARCH_NODES = {
   cli: ['Memini CLI', 'Terminal · MCP', 'Each profile selects one gateway. Read the Wiki with brain:read, save to Raw with brain:capture and review proposals with brain:ideas. A Git receipt confirms storage. Check search separately. On the worker host, explicit local commands run Dreamer or Indexer through the supervisor using a private job file.'],
   codex: ['Codex', 'CLI · MCP + hooks', 'Uses the remote gateway for retrieval. The local hook queues conversation capture.'],
   claudecode: ['Claude Code', 'CLI · MCP + hooks', 'Uses the remote gateway for retrieval. The local hook queues interactive conversation capture.'],
-  imports: ['File imports', 'Extractor framework', 'An extractor reads a source and writes Markdown evidence to Raw. Each configured instance owns its checkpoint. The worker commits both together. File, API, SQLite, Git and agent batches use the same contract. Account archive imports have their own receipts.'],
+  imports: ['File imports', 'Extractor framework', 'Run memini sources list to see optional direct and agent connectors. The host grants each account and tool separately. A reader may send results to a permitted model. Each configured instance owns its checkpoint. The worker commits it with the evidence in Raw. Manual file imports and account archives keep separate receipts.'],
   mail: ['Mail', 'Gmail · Calendar', 'Illustrative API adapter. The local Swift helper reads Gmail and Calendar using Keychain and Secure Enclave (DPoP). Bring your own collector. Only read results cross the helper boundary. Selected facts go to Raw.'],
   portfolio: ['Portfolio', 'Example inventory', 'Example git-snapshot instance. A private adapter can interpret inventory changes and publish evidence to Raw. Each instance has its own schedule and checkpoint.'],
   hooks: ['Capture hooks', 'Codex · Claude Code', 'Local agents queue conversation capture for the MCP gateway. The worker checks configured project and transcript exclusions before reading or retrying.'],
@@ -2611,7 +2611,7 @@ if (standalone) {
   delete ARCH_LAYOUTS.ideas;
   for (const id of Object.keys(archDetails)) delete archDetails[id];
   Object.assign(ARCH_NODES, {
-    cli:['Memini CLI','Local commands','Use init to verify a first note or doctor to check stores and MCP. Save to Raw, then run Dreamer to publish a cited page.'],
+    cli:['Memini CLI','Local commands','Use init to verify a first note or doctor to check stores and MCP. Optional direct and agent connectors can use --local-root to commit notes and a checkpoint in Raw. Accounts and models need separate authorization. Run Dreamer to publish cited pages.'],
     mcp:['MCP tools','Local stdio','The client starts a private process. Only --allow-capture enables new notes.'],
     raw:['Raw','Local Git','The original note is pinned to a commit on this device.',['raw'],'raw'],
     dream:['Dreamer','On demand','Offline mode quotes the note. Choosing a model sends selected excerpts to that provider. The model can follow Wiki links and request up to two additional pages.'],

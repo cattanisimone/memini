@@ -92,7 +92,25 @@ def prepare(source, records):
     return changes
 
 
-def collect_and_publish(store, source, collect, end, *, bootstrap_start=None):
+def prepare_local(source, records):
+    """The offline reader expects plain capture notes. Commit them with the same checkpoint."""
+    from ..local import capture_record
+    changes = {}
+    for row in records:
+        if not isinstance(row, Evidence):
+            raise ValueError("Invalid source record")
+        key = digest([instance_id(source), row.key, row.version])
+        text = f"{row.fact}\n\n{source} · {row.kind} · {row.at.isoformat()}\n{row.reference}"
+        path, record = capture_record("source-" + key, {"text": text})
+        record["created_at"] = row.at.isoformat()
+        data = json.dumps(record).encode()
+        if path in changes and changes[path] != data:
+            raise ValueError("Conflicting local records")
+        changes[path] = data
+    return changes
+
+
+def collect_and_publish(store, source, collect, end, *, bootstrap_start=None, encode=prepare):
     """Call collect(start, end, old) once. A failed collection never advances state."""
     prefix = f"extractors/{instance_id(source)}/daily/"
     marker = prefix + "state.json"
@@ -111,7 +129,7 @@ def collect_and_publish(store, source, collect, end, *, bootstrap_start=None):
     records, extra = collect(start, end, old)
     if not isinstance(extra, dict) or {"schema", "through"} & extra.keys():
         raise ValueError("Collector state cannot override the checkpoint")
-    changes = {p: data for p, data in prepare(source, records).items() if p not in files}
+    changes = {p: data for p, data in encode(source, records).items() if p not in files}
     checkpoint = {"schema": 1, **extra, "through": end.isoformat()}
     changes[marker] = (json.dumps(checkpoint, ensure_ascii=False, sort_keys=True, indent=2,
                                   allow_nan=False) + "\n").encode()
@@ -127,7 +145,7 @@ def collect_and_publish(store, source, collect, end, *, bootstrap_start=None):
     raise Conflict("Raw is busy. The source checkpoint is still pending.")
 
 
-def publish(spec, collect, end, folder):
+def publish(spec, collect, end, folder, *, local_root=None):
     instance_id(spec.id)
     if not spec.enabled:
         raise ValueError("Disabled instance")
@@ -136,7 +154,12 @@ def publish(spec, collect, end, folder):
     if not pending.exists():
         private_write(pending, (end - timedelta(days=1)).isoformat())
     start = instant(pending.read_text().strip())
-    with closing(GitStore.from_env("raw", wait_for_rate_limit=True)) as raw:
-        count = collect_and_publish(raw, spec.id, collect, end, bootstrap_start=start)
+    if local_root is not None:
+        from ..local_store import LocalStore
+        raw = LocalStore(local_root, "raw", write=True)
+        count = collect_and_publish(raw, spec.id, collect, end, bootstrap_start=start, encode=prepare_local)
+    else:
+        with closing(GitStore.from_env("raw", wait_for_rate_limit=True)) as raw:
+            count = collect_and_publish(raw, spec.id, collect, end, bootstrap_start=start)
     pending.unlink(missing_ok=True)
     return count

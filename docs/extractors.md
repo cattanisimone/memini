@@ -15,6 +15,8 @@ Use [MCP capture](../mcp/README.md) for a single note. Use the existing [account
 
 ## Optional readers
 
+Use [source profiles](sources.md) for direct and agent connectors. They reuse the instance lock, receipts and atomic checkpoint below. Run `memini sources list` for the binding requirements.
+
 Bind the included [Mail adapter](mail.md) explicitly for Gmail and optional
 Calendar. The host chooses each account, consent, session and selection
 policy. Importing a single `.eml` file needs none of these bindings.
@@ -39,6 +41,7 @@ The [examples](../integrations/extractors/instances.example.yaml) are disabled. 
 
 | Type | Reader and options | Input contract |
 | --- | --- | --- |
+| `source` | Logical `adapter`, service, scope and access profile | [Trusted binding](sources.md#bind-a-trusted-reader) or the built-in GitHub CLI reader |
 | `file-import` | `path` relative to the config or absolute | UTF-8 JSON array, JSONL or CSV with headers |
 | `api-polling` | HTTPS `url` and optional `token_env` naming a bearer token in the environment | GET with `start` inclusive and `end` exclusive, ISO timestamps. Return one [complete JSON batch](../integrations/extractors/batch.json). Redirects and partial batches fail. |
 | `database` | `path` to SQLite opened read-only | Table or view `memini_evidence` with the six columns below, at most 10,000 rows |

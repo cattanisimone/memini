@@ -1208,6 +1208,11 @@ def check_monitoring_configuration(context, record_page_error):
 
 
 def check_architecture_map(page, views):
+    page.locator('.arch-graph .arch-node[data-arg="imports"]').press("Enter")
+    expect(page.locator(".arch-inspector")).to_contain_text("memini sources list")
+    expect(page.locator(".arch-inspector")).to_contain_text("direct and agent")
+    expect(page.locator('.arch-inspector .arch-peers [data-arg="raw"]')).to_have_count(1)
+    page.get_by_role("button", name="Close details").click()
     page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
     expect(page.locator(".arch-inspector")).to_contain_text("Daily topic review")
     expect(page.locator(".arch-inspector")).to_contain_text("follow two hops")

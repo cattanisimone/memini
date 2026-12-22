@@ -18,8 +18,8 @@ ISSUER = "urn:memini:local"
 WRITER = hashlib.sha256((ISSUER + "\nowner").encode()).hexdigest()
 
 
-def capture(store, key, payload):
-    """Retry a Raw write under the same identity, including through stdio."""
+def capture_record(key, payload):
+    """Build the same checked note for single writes and atomic source batches."""
     if not isinstance(key, str) or not key.strip() or len(key) > 256:
         raise RuntimeError("Provide a nonempty key of at most 256 characters.")
     if not isinstance(payload, dict) or set(payload) != {"text"} or not isinstance(payload["text"], str):
@@ -31,7 +31,14 @@ def capture(store, key, payload):
     path = evidence + "/capture.json"
     record = {"version": 1, "evidence_id": evidence, "writer": WRITER, "kind": "note",
               "key_hash": digest, "payload": payload}
-    receipt = {"evidence_id": evidence, "path": path}
+    return path, record
+
+
+def capture(store, key, payload):
+    """Retry a Raw write under the same identity, including through stdio."""
+    path, record = capture_record(key, payload)
+    digest = record["key_hash"]
+    receipt = {"evidence_id": record["evidence_id"], "path": path}
     for _ in range(5):
         head = store.head()
         if path in store.files(head):

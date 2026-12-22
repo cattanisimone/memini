@@ -73,6 +73,7 @@ def load_instances(path, *, adapters=None, providers=("codex",)):
             or not isinstance(config["extractors"], list)):
         raise ValueError("Expected a version 1 extractor list")
     result = {}
+    writers = set()
     for entry in config["extractors"]:
         if not isinstance(entry, dict) or entry.keys() - {
                 "id", "type", "adapter", "options", "enabled", "schedule", "timezone", "processing"}:
@@ -84,9 +85,18 @@ def load_instances(path, *, adapters=None, providers=("codex",)):
         enabled = entry.get("enabled", False)
         if name in result or type(enabled) is not bool or not isinstance(options, dict):
             raise ValueError("Invalid or duplicate instance")
-        if kind not in (*FIELDS, "custom") or not isinstance(adapter, str):
+        if kind not in (*FIELDS, "source", "custom") or not isinstance(adapter, str):
             raise ValueError("Unknown extractor family")
-        if adapter == kind and kind in FIELDS:
+        if kind == "source":
+            from .source_catalog import validate
+            if entry.get("processing", {"mode": "deterministic"}) != {"mode": "deterministic"}:
+                raise ValueError("Configure selection within the source")
+            targets = validate(adapter, options)
+            if enabled:
+                if writers & targets:
+                    raise ValueError("Multiple writers for one source")
+                writers.update(targets)
+        elif adapter == kind and kind in FIELDS:
             validate_options(kind, options)
         elif adapter in FIELDS or (adapters or {}).get(adapter) != kind:
             raise ValueError("Unregistered adapter for this family")
