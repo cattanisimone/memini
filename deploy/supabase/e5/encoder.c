@@ -1,11 +1,11 @@
 // Fixed-shape forward pass for the pinned 12-layer E5-small BERT. No allocator.
-// Decode the row-scaled int6 blocks once into float32. All math is float32.
+// Expand Q6 to signed bytes once. Restore one row at a time for float32 SIMD.
 #define D 384
 #define MAX 64
 #define ENTRY(name) __attribute__((export_name(#name)))
 typedef float f4 __attribute__((vector_size(16)));
 __attribute__((import_module("env"),import_name("exp"))) extern float exponential(float x);
-static float parameters[22000000] __attribute__((aligned(16)));
+static float parameters[5600000] __attribute__((aligned(16)));
 static float x[MAX*D],q[MAX*D],k[MAX*D],v[MAX*D],context[MAX*D],wide[MAX*D*4],y[MAX*D];
 static float *w;
 static float block[150000];
@@ -14,26 +14,26 @@ ENTRY(weights) float *weights(void){return parameters;}
 ENTRY(inputs) float *inputs(void){return x;}
 ENTRY(unpack) void unpack(int offset,int rows,int width){
     float *out=parameters+offset;
-    unsigned char *bytes=(unsigned char *)(block+rows);
-    if(offset<0 || rows<1 || rows>1536 || (width!=D && width!=4*D) || rows*(width+4)>sizeof(block) || offset>22000000-rows*width) return;
-    // The packed scales precede the int6 matrix. Use separate staging space.
-    for(int i=rows-1;i>=0;i--){
-        float scale=block[i];
-        for(int j=0;j<width;j+=4){
-            int at=(i*width+j)/4*3;
-            int bits=bytes[at]|(bytes[at+1]<<8)|(bytes[at+2]<<16);
-            for(int z=0;z<4;z++){
-                int a=(bits>>(z*6))&63;
-                out[i*width+j+z]=scale*((a^32)-32);
-            }
-        }
+    for(int i=0;i<rows;i++)out[i]=block[i];
+    unsigned char *src=(unsigned char *)(block+rows);
+    signed char *dst=(signed char *)(out+rows);
+    for(int i=0;i<rows*width;i+=4){
+        int at=i/4*3;
+        int bits=src[at]|src[at+1]<<8|src[at+2]<<16;
+        for(int z=0;z<4;z++)dst[i+z]=(((bits>>(z*6))&63)^32)-32;
     }
 }
 static void dense(float *a,float *b,int n,int in,int out){
-    const float *matrix=w, *bias=w+in*out;
-    w+=in*out+out;
+    float *scales=w;
+    const unsigned char *matrix=(const unsigned char*)(w+out);
+    const float *bias=(const float*)(matrix+out*in);
+    w=(float*)bias+out;
+    float buf[4*D] __attribute__((aligned(16)));
     for(int row=0;row<out;row++){
-        const f4 *m=(const f4 *)(matrix+row*in);
+        float scale=scales[row];
+        const signed char *s=(const signed char*)matrix+in*row;
+        for(int i=0;i<in;i++)buf[i]=scale*s[i];
+        const f4 *m=(const f4 *)buf;
         for(int t=0;t<n;t++){
             const f4 *r=(const f4 *)(a+t*in);
             f4 c0={0},c1={0},c2={0},c3={0};

@@ -12,7 +12,8 @@ export async function nativeQuery(text:string, origin:string, token:string, requ
     headers:{"Content-Type":"application/json","x-brain-time":stamp,"x-brain-signature":hex},
     signal:AbortSignal.timeout(6000)});
   if(r.status===422) return {reason:"query_limit"};
-  if(!r.ok) return {reason:r.status===546?"worker_limit":"http_error"};
+  if(!r.ok) return {reason:r.status===546?"worker_limit":r.status===429?"rate_limit":
+    r.status>=500?"upstream_5xx":"http_error"};
   const result=await r.json();
   if(!result || typeof result.profile!=="string" || !Array.isArray(result.embedding) ||
     result.embedding.length!==384 || !result.embedding.every(Number.isFinite) ||

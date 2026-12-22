@@ -1699,12 +1699,16 @@ function cloudComponent(id,drawer=false){
  const shared=id==='api'||id==='capture';
  if(!shared&&!['db','encoder','index','mcp'].includes(id))return '';
  const component=shared?'mcp':id;
+ const outcomes=edge?.outcomes,eligible=Object.values(outcomes||{}).reduce((a,b)=>a+b,0);
+ const failed=eligible-(outcomes?.ok||0);
+ const causes=Object.entries(outcomes||{}).filter(([k,v])=>k!=='ok'&&v).map(([k,v])=>k.replaceAll('_',' ')+' '+v).join(', ');
  const items={
    db:[['Search storage',cloudBytes(q?.searchBytes)],['Share of project database',dPct(q?.searchBytes==null?null:q.searchBytes/db?.value)],
      ['Project database',cloudBytes(db?.value)],['Space remaining',cloudBytes(db?Math.max(0,db.limit-db.value):null)]],
    encoder:[['E5 model storage',cloudBytes(db?q.model:null)],['Edge invocations',cloudCount(edge?.e5)],
      ['Successful /embed',cloudCount(edge?.embeds)],['Mean /embed time',edge?.embed_timed?cloudCount(Math.round(edge.embed_ms/edge.embed_timed))+' ms':'—'],
-     ['Known response sizes',cloudBytes(edge?.e5_bytes)]],
+     ['Known response sizes',cloudBytes(edge?.e5_bytes)],
+     ['Lexical fallbacks',eligible?cloudCount(failed)+' / '+cloudCount(eligible)+' ('+(100*failed/eligible).toFixed(2)+'%)':'—']],
    mcp:[['Edge invocations',cloudCount(edge?.mcp)],['Server errors (5xx)',cloudCount(edge?.mcp_errors)],
      ['Known response sizes',cloudBytes(edge?.mcp_bytes)]],
    index:[['Indexer + Atlas reads',cloudBytes(logs?q.index_bytes:null)],
@@ -1712,7 +1716,7 @@ function cloudComponent(id,drawer=false){
  }[component];
  const explain={
    db:'Index storage excludes the E5 model. Both count towards the database limit.',
-   encoder:edge?.embed_timed?'Mean of '+cloudCount(edge.embed_timed)+' timed successes. Excludes probes.':'Timing requires a successful /embed with a recorded duration.',
+   encoder:'Eligible searches only. Excludes diagnostics and intentional lexical routing. '+(causes?'Fallbacks by cause · '+causes+'. ':'')+(edge?.embed_timed?'Mean of '+cloudCount(edge.embed_timed)+' timed successes. Excludes probes.':'Timing requires a successful /embed with a recorded duration.'),
    mcp:shared?'Shared MCP gateway totals. This feature has no separate usage counter.':'Includes all routes on the gateway, including discovery and probes.',
    index:'SQL payloads recorded by local jobs since metering began. Excludes protocol overhead.'
  }[component];
@@ -2568,7 +2572,7 @@ const ARCH_NODES = {
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
   auth: ['Auth0', 'GitHub sign-in', 'GitHub verifies identity. Auth0 issues the access token accepted by the gateway.'],
   mcp: ['MCP gateway', 'Supabase Edge', 'With Ideas enabled, the gateway offers 13 tools before optional project tools. Search, fetch, context and changes read memory. Fetch can assemble a named mental model from reviewed Wiki sections at one revision. Changed evidence requires review. Explain reads dated Wiki claims and separates direct citations from premises without opening Raw. It checks one earlier claim on the page and optionally filters by effective date before the 24-claim limit. Capture writes to Raw. Seven tools manage ideas. Fetch reads full pages or compact cited sections. Compact sections can omit unused Git source definitions. Changes compares GitHub revisions. Search and one-hop context use the active index. An empty reference question can retry once with the exact code and title. Context can return the type and direction of a Wiki link. Clients with cached schemas can request the same reads through search and fetch. Search reports its actual mode and fallback reason. A topic hint can point to a distinctive title or a clear E5 lead with matching excerpt terms. Relaxed hits still require verification. The hint starts no background searches. Optional shadow comparisons use the same search filters. An empty numeric query can retry with reference terms and English month names. A second-language question can test synthesis ranking against a pinned Wiki page. Only counts, positions and timing by outcome are logged. The original search results stay unchanged. The discovery probe checks OAuth metadata and reachability.', ['mcp']],
-  encoder: ['Query encoder', 'Supabase · E5', 'An isolated Edge Function encodes short queries with multilingual-e5-small. The probe checks reachability. Verify real inference via the search mode. Longer or unsupported input falls back to lexical search.', ['encoder']]
+  encoder: ['Query encoder', 'Supabase · E5', 'An isolated Edge Function encodes short queries with multilingual-e5-small using compact Q6 weights. Gateway logs count eligible searches and fallback causes. The probe checks reachability. Verify real inference via the search mode. Longer or unsupported input falls back to lexical search.', ['encoder']]
 };
 const ARCH_WEB_ICON = '<rect x="1.5" y="2.5" width="13" height="10" rx="2"/><path d="M1.5 5.5h13m-9 4.5h5"/>';
 const ARCH_CLI_ICON = '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="m4.5 6 2 2-2 2m4.5 0h2.5"/>';

@@ -1194,3 +1194,28 @@ test("numeric recovery preserves date and code, joins distinct ranks, never chan
   await ok.svc.search({query:datedQuestion});
   assert.equal(ok.queue.length,0);
 });
+
+test("count only eligible searches and bound production labels",async()=>{
+  const {searchOutcome}=await import("./handler.mjs");
+  const ok={requested_mode:"hybrid",mode:"hybrid"};
+  assert.equal(searchOutcome(ok),"ok");
+  assert.equal(searchOutcome(ok,{"memini.dev/diagnostic":true}),null);
+  assert.equal(searchOutcome({requested_mode:"lexical",mode:"lexical"}),null);
+  const fallback=why=>searchOutcome({...ok,mode:"lexical",fallback_reason:why});
+  for(const reason of ["exact_query","fact_filter","query_limit"])assert.equal(fallback(reason),null);
+  for(const reason of ["rate_limit","worker_limit","timeout","upstream_5xx","profile_mismatch"])
+    assert.equal(fallback(reason),reason);
+  assert.equal(fallback("private text"),"other");
+});
+
+test("only the hosted observer records ordinary search outcomes",async()=>{
+  const counts=[];
+  const handler=makeHandler({...config,onOutcome:value=>counts.push(value),
+    service:{search:async()=>({requested_mode:"hybrid",mode:"hybrid",results:[]})}});
+  for(const diagnostic of [true,false]){
+    const response=await handler(rpc({jsonrpc:"2.0",id:1,method:"tools/call",
+      params:{name:"search",arguments:{query:"buoy"},_meta:{"memini.dev/diagnostic":diagnostic}}}));
+    assert.equal(response.status,200);
+  }
+  assert.deepEqual(counts,["ok"]);
+});

@@ -74,6 +74,7 @@ export async function initialize(wasm,core){
   const {instance}=await WebAssembly.instantiate(wasm,{env:{exp:Math.exp}});
   const m=instance.exports, base=m.weights();
   const mem=new Uint8Array(m.memory.buffer);
+  if(core.length!==16432128) throw Error("Unexpected model layout");
   let src=0,dst=0;
   function load(size,target=base+dst*4){
     mem.set(core.subarray(src,src+size),target);
@@ -83,7 +84,8 @@ export async function initialize(wasm,core){
   function linear(rows,width){
     load(rows*(4+width*3/4),m.staging());
     m.unpack(dst,rows,width);
-    dst+=rows*width;
+    // Offsets are measured in float slots. Each row has a scale and signed bytes.
+    dst+=rows+rows*width/4;
     floats(rows);
   }
   floats((maxTokens+2)*dim);

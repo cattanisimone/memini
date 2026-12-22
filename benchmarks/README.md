@@ -149,3 +149,17 @@ The held-out run uses ten passages each from articles 19–28 and fifteen questi
 On this split, 23 of 23 suggested pages were correct. The rule skipped 77 questions with a page available. This small English sample measures navigation only. It cannot establish a production error rate or verify the answer inside a passage.
 
 On the fictional fixture the gateway suggested 11 of 30 same-language questions, zero of 30 cross-language questions and all 30 exact titles, with no incorrect links or suggestions on 12 negatives. The first result was correct for 20 of the 30 cross-language questions. Literal overlap limits hints across languages even when search succeeds. Re-evaluate the thresholds on separate topics before changing profiles or expanding the rule.
+
+## Keep ranking quality separate from load
+
+Use `scripts/retrieval_quality.py` for ranking on a fixed SQL snapshot with local embeddings.
+Its scheduled or manual report contains no gateway load test. Keep that result independent
+of network timing, worker rotation and lexical degradation.
+
+Run `python scripts/retrieval_stress.py --requests 20 --concurrency 2` only against an
+approved test gateway. Set MCP_TEST_URL to its HTTPS MCP endpoint and MCP_TEST_TOKEN
+to a short-lived read token in the environment. The four synthetic questions exercise
+the same read path. Each call consumes normal resources and carries the diagnostic
+marker. The standalone JSON shows observed modes, errors and latency across all attempts.
+There is no scheduled stress job and no write to the quality history. Repeated questions
+measure this workload only. Do not interpret these numbers as ranking accuracy.

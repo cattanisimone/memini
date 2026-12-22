@@ -161,3 +161,24 @@ To enable this route, remove any existing `BRAIN_EMBED_URL` override, set `BRAIN
 ## Verify search comparisons
 
 Both comparisons default to off. Set either switch to `1` on a hosted gateway to enable it. Check the active deployment and inspect `tools/list` as a reader. Use a fictional reference that returns no result and a general question with a second-language formulation. Check [shadow events and their read limits](../mcp/README.md#shadow-evaluation). Verify the returned search and citations are unchanged. Compare service latency separately from the reported background duration. Disable an arm independently if its extra calls exhaust quotas.
+
+### Observe fallback to lexical search
+
+The separate E5 worker expands six-bit weights to signed bytes once and restores one
+matrix row at a time for float32 SIMD. Rebuild the Wasm and deploy it with its matching
+loader. The embedding profile, vocabulary, SQL, client tools and read permissions stay
+unchanged. Roll back both files together.
+
+Open Monitoring → Cloud → Query encoder or inspect that node in Architecture. The
+existing usage collector reads hourly aggregates from Supabase logs. The ratio counts
+lexical fallbacks among completed eligible hybrid searches over observed hours in the last
+30 days. A dash means no eligible events. A zero rate requires observed successes.
+Inspect timeout, worker limit, rate limit, upstream errors and profile mismatch separately.
+Check MCP 5xx alongside this ratio since a terminated request may never emit an outcome.
+No query, page, user identifier or vector is included in the new event or stored counters.
+One fixed log line is added per eligible call. No extra inference or database writes.
+
+Explicit lexical, exact, dated and unsupported queries are excluded. Test clients should
+set `params._meta["memini.dev/diagnostic"] = true` on tools/call. This flag only skips
+the ratio. It grants no permissions and usage still counts towards quotas. Unmarked tests
+can affect the measure. See the [benchmark guide](../benchmarks/README.md).
