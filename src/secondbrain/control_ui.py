@@ -217,7 +217,7 @@ def run_model(data):
     coverage = sum(c["input"] is not None and c["output"] is not None for c in calls)
     estimates = [c["estimate"] for c in calls if c["estimate"] is not None]
     finished = data["outcome"] == "ok"
-    kinds = {"entity-backfill": "People and projects", "classification-backfill": "Classification backfill", "external-profile": "External profile refresh"}
+    kinds = {"graph-backfill": "Wiki link review", "entity-backfill": "People and projects", "classification-backfill": "Classification backfill", "external-profile": "External profile refresh"}
     kind = data.get("kind")
     if not isinstance(kind, str) or kind not in kinds:
         kind = "scheduled"

@@ -274,6 +274,9 @@ def render_prompt(payload: dict, *, guidance: str = "", idea_guidance: str = "")
         if payload.get("stage") == "review" and "challenges" in payload:
             from .extended_review import REVIEW
             instructions += REVIEW
+    if payload.get("mode") in ("graph-select", "graph-audit"):
+        from . import dreamer_graph_backfill as graph_review
+        instructions = graph_review.SELECT if payload["mode"] == "graph-select" else graph_review.AUDIT
     if payload.get("mode") == "classification-backfill":
         instructions = INSTRUCTIONS + """
 CLASSIFICATION BACKFILL MODE: Apply only skill 6. The supplied wiki_pages

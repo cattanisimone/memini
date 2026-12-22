@@ -55,3 +55,22 @@ The same deterministic policy runs against both configurations, using fictional 
 The byte counts measure JSON payloads only. These deliberately difficult cases measure access and validation. They do not estimate ordinary recall, token cost or a model's willingness to look things up.
 
 For an optional live comparison, run `PYTHONPATH=src python scripts/benchmark_dreamer_graph.py --live` using an authorized Codex subscription. This uses model quota. Each arm starts from a fresh synthetic checkpoint. Check whether the 18 kg crate is now disallowed under the corrected 12 kg limit, whether the original weight and correction are cited, and how many calls were needed. Inspect the verdict itself, since citing two numbers does not establish a correct conclusion.
+
+## Review isolated pages
+
+This optional operation starts from a fixed revision of the Git Wiki. It uses the same visible graph as the Control room. Incoming and outgoing links, dependencies and citations to other pages count. Index navigation does not. Isolation is often intentional, so success is measured by supported new relationships and the preservation of existing content.
+
+Use the worker environment from a checkout containing this module. The Git stores and read-only semantic connection must already be configured. Supply a full Wiki commit ID. A matching local Git mirror avoids downloading unchanged Wiki files. The following preview checks up to twelve pages and consumes model quota.
+
+```sh
+python -m secondbrain.dreamer_graph_backfill --config "$WORKER_CONFIG" --revision "$WIKI_COMMIT" --mirror "$WIKI_MIRROR" --limit 12
+```
+
+The preview opens both Git stores read-only. Add `--publish` to run a fresh review and publish accepted links in one commit at that same base. A second run can reach a different verdict. Each run selects at most 400 eligible pages in reproducible hash order. A smaller limit samples that order. Previously rejected pages can recur. There is no new cursor. Wait for the index to catch up after any Wiki edit.
+
+1. Acquire the existing maintenance locks and check for pending withdrawals. Exclude indexes, tasks, people, protected profiles, signed answers, manually edited text, reserved metadata and ambiguous page IDs. Protect inputs of active topic answers. Require cited lines with immutable pins to the configured Raw repository on both sides. The worker checks citation provenance in the Wiki. It does not reprocess the underlying Raw conversations.
+2. Require the current generation, withdrawal hash, path, context, stable ID and Git blob. Rank up to four same-context candidates by cosine distance between page averages of existing passage vectors. Vector distance alone cannot authorize an edit.
+3. Group up to ten isolated pages per request, in one context. The configured provider sees bounded titles and up to two cited lines per candidate or seed. A fresh call sees just the selected line pairs in reverse order. Both calls must support the link. At most three windows run concurrently. No external tools are enabled. Provider quota fallback follows the existing worker policy.
+4. Insert at most one outgoing `related_to` on each accepted source. A pair proposed in both directions produces a single link. Preserve existing links, all Markdown bytes, source metadata and dependencies. Recompute the graph and reject unexpected changes. Check for withdrawals and competing edits before each model call and before publication. Verify all blob IDs at the resulting Wiki commit.
+
+The aggregate report distinguishes proposed, confirmed and unique links. In a preview the result counts are projected and `written` is zero. When worker receipts are enabled, provider token counts include cached inputs. Missing counters are unknown. A second model judgment filters proposals. Actual precision still needs human review. Review a sample of the accepted links after publication. If needed, revert only the metadata commit after checking for intervening edits. Never reset the Raw checkpoint.
