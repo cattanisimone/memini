@@ -2,6 +2,8 @@
 
 ## Upgrade or roll back with uv
 
+Version `v0.6.1` speeds up the Control room’s initial graph read with the safe native PyYAML reader where available. Worker parsing and Dreamer 1.1.0 stay unchanged.
+
 Version `v0.6.0` adds [on-demand Wiki exploration](dreamer-graph.md) during ingestion and periodic review (`dreamer_graph=1`). Dreamer 1.1.0 can check dependent decisions before submitting edits. This can add model calls within the shared lookup budget. Set `BRAIN_DREAM_GRAPH=0` to opt out. Page revisions, storage formats, MCP tools and database schema are unchanged.
 
 Version `v0.5.0` includes four [file readers](collectors.md) in one Python distribution. Existing choices and import receipts stay in the instance. New instances start with all readers disabled. The `memini_collector_mail` Python import remains available to account adapters. The local map uses Shapely 2.2.0 on Python 3.15 and keeps 2.1.2 on earlier Python versions. Use Python 3.12 for the embedding and development extras.
@@ -19,16 +21,16 @@ Install the CLI with [uv tools](https://docs.astral.sh/uv/guides/tools/) from [P
 3. Reinstall the selected version with the same extras. This example assumes a local installation. Use `[local,embeddings]` if applicable. For 0.5 or later omit the old `--with memini-collector-mail` option. Use a fresh environment when upgrading with pip. The old Mail distribution has a conflicting dependency and owns the same import path.
 
 ```sh
-uv tool install --reinstall --python 3.12 'memini-workbench[local]==0.6.0'
+uv tool install --reinstall --python 3.12 'memini-workbench[local]==0.6.1'
 memini --version
 memini doctor --local
 memini local status
 ```
 
-Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. To roll back, reinstall the version and extras you recorded. For a PyPI install, replace `0.6.0` with the previous published version. For a Git install, use the original tag or commit. For example, the following commands restore the previous tagged CLI for a local installation without optional packages.
+Verify a known search, fetch and citation, then reconnect clients. Use the same `--root` as before. To roll back, reinstall the version and extras you recorded. For a PyPI install, replace `0.6.1` with the previous published version. For a Git install, use the original tag or commit. For example, the following commands restore the previous tagged CLI for a local installation without optional packages.
 
 ```sh
-previous=v0.5.0
+previous=v0.6.0
 uv tool install --reinstall --python 3.12 "memini-workbench[local] @ git+https://github.com/cattanisimone/memini.git@$previous"
 memini local status
 ```
@@ -107,5 +109,5 @@ A pending publisher does not reserve the project name. After the first upload, c
 
 1. Review the change, run the checks above and merge the approved commit. Tag the exact reviewed revision on main with `v` followed by the version in `pyproject.toml`. Verify the tag remotely.
 2. Run the workflow manually on the tag without the publish option first. Check the version, hashes, installed CLI, source build and test results. A pull request, push or tag alone cannot upload to PyPI.
-3. Only after release approval, run the same workflow on the same tag with the publish option. For example, to publish 0.6.0 use `gh workflow run release-check.yml --ref v0.6.0 -f publish=true`. The verification job builds and tests both files again. A separate job receives only the checked wheel and Python source archive and uses the environment's publishing identity.
-4. Verify the two filenames and SHA-256 digests on PyPI against the publishing run. In a clean environment run `uvx --from 'memini-workbench==0.6.0' memini demo`. Keep the old tag and installation available. Use a new version for any replacement.
+3. Only after release approval, run the same workflow on the same tag with the publish option. For example, to publish 0.6.1 use `gh workflow run release-check.yml --ref v0.6.1 -f publish=true`. The verification job builds and tests both files again. A separate job receives only the checked wheel and Python source archive and uses the environment's publishing identity.
+4. Verify the two filenames and SHA-256 digests on PyPI against the publishing run. In a clean environment run `uvx --from 'memini-workbench==0.6.1' memini demo`. Keep the old tag and installation available. Use a new version for any replacement.

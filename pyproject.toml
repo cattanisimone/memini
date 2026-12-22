@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memini-workbench"
-version = "0.6.0"
+version = "0.6.1"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 description = "Build a searchable, cited wiki from private Git-backed notes and selected exports"

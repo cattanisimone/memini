@@ -108,8 +108,9 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None, *, layout_h
         if not path.startswith("wiki/") or not path.endswith(".md"):
             continue
         content = read(path)
-        meta, body = markdown(content)
-        page = parse_page(path, content)
+        # Keep the original display body and the normalized indexing body distinct.
+        meta, body = markdown(content, native=True)
+        page = parse_page(path, content, native=True)
         if 'sources' in meta and not isinstance(meta['sources'], list):
             meta['sources'] = [meta['sources']]
         page["id"] = page_id(path, meta)

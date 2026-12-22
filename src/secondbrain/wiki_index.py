@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from .source_urls import SOURCE_URL_PATTERN
-from .dreamer_policy import page_classification, page_relations
+from .dreamer_policy import load_metadata, page_classification, page_relations
 from .dreamer_publish import dated_fact, FOOTNOTE, MANAGED_END, MANAGED_START, NAV_END, NAV_START
 
 
@@ -118,14 +118,14 @@ class Forget:
         return cls(digest(raw), paths, pages, evidence)
 
 
-def split_frontmatter(text: str) -> tuple[dict, str]:
+def split_frontmatter(text: str, *, native: bool = False) -> tuple[dict, str]:
     text = text.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     if not text.startswith("---\n"):
         return {}, text
     close = re.search(r"^(?:---|\.\.\.)[ \t]*$", text[4:], flags=re.MULTILINE)
     if not close:
         raise ValueError("Unterminated YAML frontmatter")
-    metadata = yaml.safe_load(text[4:4 + close.start()]) or {}
+    metadata = load_metadata(text[4:4 + close.start()], native=native) or {}
     if not isinstance(metadata, dict):
         raise ValueError("Expected a mapping in frontmatter")
     return metadata, text[4 + close.end():].lstrip("\n")
@@ -260,9 +260,9 @@ def passage_pins(body, items, sources, parts):
     return pins
 
 
-def parse_page(path: str, raw: bytes) -> dict:
+def parse_page(path: str, raw: bytes, *, native: bool = False) -> dict:
     try:
-        meta, body = split_frontmatter(raw.decode("utf-8"))
+        meta, body = split_frontmatter(raw.decode("utf-8"), native=native)
         declared = meta.get("sources")
         source_items = declared if isinstance(declared, list) else [declared]
         generated_definitions = {
