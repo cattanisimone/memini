@@ -132,3 +132,5 @@ Both comparisons default to off. Set either switch to `1` on a hosted gateway to
 ## Dreamer context
 
 With a model provider, [Wiki exploration](dreamer-graph.md) is enabled by default for ingestion and ordinary review. The provider may receive up to two additional same-context pages. Use `BRAIN_DREAM_GRAPH=0` on the worker to disable this. No extra permissions are required.
+
+The separate [isolated page review](dreamer-graph.md#review-isolated-pages) requires a current pgvector generation and a Git-backed worker. Use the existing read-only semantic connection and the same configured model subscription. Preview with read-only Wiki access. Only publication uses the existing Wiki writer. No new permission, collector or scheduled job is required.

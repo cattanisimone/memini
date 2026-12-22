@@ -27,7 +27,7 @@ def test_default_preserves_exact_instructions_and_payload():
 
 
 @pytest.mark.parametrize("role", ["entity-audit", "entity-backfill", "entity-membership", "entity-consolidation",
-                                  "classification-backfill", "ideation", "unknown", None])
+                                  "classification-backfill", "graph-select", "graph-audit", "ideation", "unknown", None])
 def test_preference_never_leaks_into_other_roles(role):
     payload = {"mode": role, "stage": "review"}
     assert model.render_prompt(payload, guidance="Private preference") == model.render_prompt(payload)

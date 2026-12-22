@@ -1203,6 +1203,9 @@ def check_architecture_map(page, views):
     page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
     expect(page.locator(".arch-inspector")).to_contain_text("Daily topic review")
     expect(page.locator(".arch-inspector")).to_contain_text("follow two hops")
+    expect(page.locator(".arch-inspector")).to_contain_text("Manual link review")
+    expect(page.locator('.arch-inspector .arch-peers [data-arg="db"]').filter(
+        has_text="Rank current Wiki neighbors")).to_have_count(1)
     wiki_links = page.locator('.arch-inspector .arch-peers [data-arg="wiki"]')
     expect(wiki_links).to_have_count(2)
     expect(wiki_links.filter(has_text="Explore pinned Wiki links")).to_have_count(1)
