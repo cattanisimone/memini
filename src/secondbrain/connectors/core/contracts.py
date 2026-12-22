@@ -1,6 +1,6 @@
 """Source contract for trusted, already authorized readers. No plugin discovery."""
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Callable
 
 

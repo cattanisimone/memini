@@ -42,7 +42,7 @@ def parser() -> argparse.ArgumentParser:
     export_policy.arguments(command, commands)
     from .connectors import cli as connector_cli
     connector_cli.arguments(command, commands)
-    from .collectors import CATALOG
+    from .connectors.files.imports import CATALOG
     readers = command(commands, "collectors", "manage opt-in imports of selected files into local Raw")
     readers.add_argument("--root", type=Path, help="directory created by init --local")
     manage = readers.add_subparsers(dest="action", required=True)
@@ -329,7 +329,7 @@ def render(args, data):
                 f"Raw → {data['page']}#{data['section']} → passage\n"
                 "Citation verified against the original note in memory.")
     if args.command == "collectors":
-        from .collectors import describe
+        from .connectors.files.imports import describe
         return describe(data)
     if args.command == "profile":
         return "\n".join(f"{'*' if p['name'] == data['current'] else ' '} {p['name']}  {p['url']}"
@@ -451,7 +451,7 @@ def main(argv=None, *, worker_python=None):
             from .backup import run
             result = run(args)
         elif args.command == "collectors":
-            from .collectors import manage
+            from .connectors.files.imports import manage
             result = manage(args)
         elif args.command == "sources":
             from .connectors.cli import dispatch, manage

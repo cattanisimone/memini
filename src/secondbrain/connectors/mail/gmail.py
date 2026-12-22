@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 from email.utils import parseaddr
 import re
 
-from memini_collector_mail import GMAIL, message_text
 from ..core.contracts import Page, Record, require
 from ..providers.google_pages import get, page_data
+from .message import GMAIL, message_text
 
 
 def message_record(message, request, thread, *, api):

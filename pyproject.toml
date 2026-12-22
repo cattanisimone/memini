@@ -52,6 +52,7 @@ packages = [
     "secondbrain.connectors.ai",
     "secondbrain.connectors.calendar",
     "secondbrain.connectors.chat",
+    "secondbrain.connectors.files",
     "secondbrain.connectors.mail",
     "secondbrain.connectors.meetings",
     "secondbrain.connectors.projects",

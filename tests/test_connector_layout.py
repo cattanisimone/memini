@@ -74,3 +74,24 @@ def test_instance_readers_use_the_same_factories_after_reorganization():
     assert source_google.google_mcp is google_mcp
     assert source_google.event_record is event_record
     assert source_google.message_record is message_record
+
+
+def test_file_imports_and_combined_mail_account_keep_their_public_api(tmp_path):
+    import memini_collector_mail as previous_mail
+    from secondbrain import collectors
+    from secondbrain.connectors.ai.chatgpt_export import chat_text
+    from secondbrain.connectors.files import imports
+    from secondbrain.connectors.mail import account, eml
+
+    assert previous_mail.exported_note is eml.exported_note
+    assert previous_mail.account is account.account
+    assert previous_mail.register is account.register
+    assert collectors.chat_text is chat_text
+    assert collectors.CATALOG is imports.CATALOG
+    assert collectors.import_selected is imports.import_selected
+    sample = tmp_path / "note.eml"
+    sample.write_bytes(b"Subject: Sample\n\nOrbit")
+    receipts = [api.import_selected("mail", sample, enabled=True, writer=lambda key, data: (key, data))
+                for api in (collectors, imports)]
+    assert receipts[0] == receipts[1]
+    assert receipts[0][1] == {"text": "Imported from mail\n\nOrbit"}

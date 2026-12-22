@@ -81,6 +81,15 @@ def build_python(source, output, version, epoch):
     write_archive(sdist, files, epoch)
 
 
+def verify_connectors(source, archive):
+    """Every connector in the reviewed snapshot must ship in the single wheel."""
+    src = source / "src"
+    for path in sorted((src / "secondbrain/connectors").rglob("*.py")):
+        name = path.relative_to(src).as_posix()
+        if name not in archive.namelist() or archive.read(name) != path.read_bytes():
+            raise ValueError(f"Missing or mismatched connector {name}")
+
+
 def runtime(source, destination, epoch):
     migrations = (source / "deploy/supabase/migrations").glob("*.sql")
     paths = [*RUNTIME, *(str(p.relative_to(source)) for p in migrations)]
@@ -103,6 +112,7 @@ def build(output):
         wheel, = stage.glob("memini_workbench-*.whl")
         schema = (source / SCHEMA).read_bytes()
         with zipfile.ZipFile(wheel) as z:
+            verify_connectors(source, z)
             if z.read("memini_collector_mail/__init__.py") != (source / "src/memini_collector_mail/__init__.py").read_bytes():
                 raise ValueError("Mail reader differs from source")
             if z.read("secondbrain/sql/schema.sql") != schema:

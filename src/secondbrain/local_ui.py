@@ -124,7 +124,7 @@ def architecture(root):
 
 def serve_ui(root, cfg):
     from . import backup, export_policy
-    from .collectors import catalog
+    from .connectors.files.imports import catalog
     active = [item["name"] for item in catalog(root) if item["enabled"] and item["installed"]]
     readers = b' data-imports="' + ", ".join(active).encode("ascii") + b'"' if active else b""
     extra = architecture(root)
