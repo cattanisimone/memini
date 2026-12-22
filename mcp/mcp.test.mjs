@@ -1207,3 +1207,15 @@ test("count only eligible searches and bound production labels",async()=>{
     assert.equal(fallback(reason),reason);
   assert.equal(fallback("private text"),"other");
 });
+
+test("only the hosted observer records ordinary search outcomes",async()=>{
+  const counts=[];
+  const handler=makeHandler({...config,onOutcome:value=>counts.push(value),
+    service:{search:async()=>({requested_mode:"hybrid",mode:"hybrid",results:[]})}});
+  for(const diagnostic of [true,false]){
+    const response=await handler(rpc({jsonrpc:"2.0",id:1,method:"tools/call",
+      params:{name:"search",arguments:{query:"buoy"},_meta:{"memini.dev/diagnostic":diagnostic}}}));
+    assert.equal(response.status,200);
+  }
+  assert.deepEqual(counts,["ok"]);
+});

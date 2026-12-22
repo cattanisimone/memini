@@ -78,7 +78,7 @@ export function searchOutcome(output,meta){
     "profile_mismatch","unconfigured","invalid_origin","unavailable"].includes(why)?why:"other";
 }
 
-export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],authorize,service,synthesisShadow=false}) {
+export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],authorize,service,onOutcome=(_label)=>{},synthesisShadow=false}) {
   const advertised=structuredClone(tools);
   if(!synthesisShadow) {
     const search=advertised.find(tool=>tool.name==="search");
@@ -240,7 +240,7 @@ export function makeHandler({resourceURL,innerPath,issuer,allowedOrigins=[],auth
           const output=await service[params.name](args,principal);
           if(params.name==="search"){
             const outcome=searchOutcome(output,metadata);
-            if(outcome) console.info("memini_retrieval_v1 "+outcome);
+            if(outcome) onOutcome(outcome);
           }
           const payload={content:[{type:"text",text:JSON.stringify(output)}]};
           if (tool.outputSchema && object(output)) payload.structuredContent=output;

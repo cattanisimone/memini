@@ -123,6 +123,7 @@ export function createHandler(getenv: Env, native?:QueryEncoder) {
   const api=ideasRepo?ideaService({store:gitReader({repo:ideasRepo,branch,issueToken,write:true}),wiki,raw,fetchPage:service.fetch}):null;
   if(api) Object.assign(service,api.tools);
   const handler=makeHandler({resourceURL,innerPath:getenv("BRAIN_MCP_INTERNAL_PATH"),issuer,authorize,service,
+    onOutcome:runtime ? (label:string)=>console.info("memini_retrieval_v1 "+label) : undefined,
     synthesisShadow:shadow?.synthesis===true,
     allowedOrigins:listSetting(getenv("BRAIN_ALLOWED_ORIGINS"))});
   return api?withIdeas(handler,api,getenv):handler;
