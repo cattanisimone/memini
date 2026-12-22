@@ -1,5 +1,8 @@
 # Connect a source
 
+Start with the [connector directory](../integrations/connectors/) for prerequisites
+and disabled configuration examples by family.
+
 A source is a set of records to collect. A profile identifies a way to read them.
 One installation includes both direct and agent connectors. All examples start
 disabled. Listing profiles opens no account, reads no credential, runs no model

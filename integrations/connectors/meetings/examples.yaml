@@ -1,0 +1,31 @@
+# Fictional alternatives. Copy only the entry you need into a private file.
+version: 1
+extractors:
+  - id: sample-notion-notes
+    type: source
+    adapter: meetings
+    enabled: false
+    options:
+      service: notion
+      access:
+        method: agent_mcp
+        tool_profile: notion-notes
+        binding: example-reader
+        agent_profile: reader
+      scope: {collections: [orbit-notes]}
+      sections: [notes, summary]
+      settle_minutes: 30
+
+  - id: sample-granola-notes
+    type: source
+    adapter: meetings
+    enabled: false
+    options:
+      service: granola
+      access:
+        method: agent_mcp
+        tool_profile: granola-notes
+        binding: example-reader
+        agent_profile: reader
+      scope: {collections: [lab-notes]}
+      sections: [summary]

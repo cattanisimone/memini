@@ -1,0 +1,55 @@
+# Fictional alternatives. Copy only the entry you need into a private file.
+version: 1
+extractors:
+  - id: sample-slack-search
+    type: source
+    adapter: chat
+    enabled: false
+    options:
+      service: slack
+      access:
+        method: agent_mcp
+        tool_profile: slack-search
+        binding: example-reader
+        agent_profile: reader
+      scope: {channels: [C_ORBIT, C_ALERTS], never_read: [C_PRIVATE], direct_messages: false, group_messages: false}
+      quiet_minutes: 30
+      rules:
+        - channel: C_ORBIT
+          priority: high
+          select: mentions_or_followed_threads
+          output: excerpts
+        - channel: C_ALERTS
+          include: [incident, launch]
+          exclude: [rehearsal]
+          output: summary
+      ai:
+        classify: false
+        summarize: brief
+        instructions: "Keep decisions, owners and open questions."
+
+  - id: sample-slack-history
+    type: source
+    adapter: chat
+    enabled: false
+    options:
+      service: slack
+      access:
+        method: agent_mcp
+        tool_profile: slack-history
+        binding: example-reader
+        agent_profile: reader
+      scope: {channels: [C_ARCHIVE]}
+
+  - id: sample-teams-chat
+    type: source
+    adapter: chat
+    enabled: false
+    options:
+      service: teams
+      access:
+        method: agent_mcp
+        tool_profile: teams-chat
+        binding: example-reader
+        agent_profile: reader
+      scope: {channels: [orbit-team]}

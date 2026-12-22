@@ -1,0 +1,45 @@
+# Fictional alternatives. Copy only the entry you need into a private file.
+version: 1
+extractors:
+  - id: sample-gmail-api
+    type: source
+    adapter: mail
+    enabled: false
+    options:
+      service: gmail
+      access:
+        method: api
+        tool_profile: gmail-api
+        binding: example-reader
+      scope: {labels: [INBOX]}
+      rules:
+        - label: INBOX
+          senders: [example.org]
+          exclude: ["Automatic reply"]
+          output: excerpts
+
+  - id: sample-gmail-mcp
+    type: source
+    adapter: mail
+    enabled: false
+    options:
+      service: gmail
+      access:
+        method: agent_mcp
+        tool_profile: gmail-mcp
+        binding: example-reader
+        agent_profile: reader
+      scope: {labels: [PROJECT_MAIL]}
+
+  - id: sample-outlook-mail
+    type: source
+    adapter: mail
+    enabled: false
+    options:
+      service: outlook
+      access:
+        method: agent_mcp
+        tool_profile: outlook-mail
+        binding: example-reader
+        agent_profile: reader
+      scope: {labels: [folder-orbit]}

@@ -1,0 +1,42 @@
+# Fictional alternatives. Copy only the entry you need into a private file.
+version: 1
+extractors:
+  - id: sample-github-gh
+    type: source
+    adapter: projects
+    enabled: false
+    options:
+      service: github
+      access:
+        method: gh
+        tool_profile: github-gh
+        binding: example-reader
+      scope: {boards: [example-org/1]}
+      fields: [Status]
+      query: "is:open"
+
+  - id: sample-github-projects
+    type: source
+    adapter: projects
+    enabled: false
+    options:
+      service: github
+      access:
+        method: agent_mcp
+        tool_profile: github-projects
+        binding: example-reader
+        agent_profile: reader
+      scope: {boards: [example-org/2]}
+
+  - id: sample-linear-issues
+    type: source
+    adapter: projects
+    enabled: false
+    options:
+      service: linear
+      access:
+        method: agent_mcp
+        tool_profile: linear-issues
+        binding: example-reader
+        agent_profile: reader
+      scope: {boards: [orbit]}
