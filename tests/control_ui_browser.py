@@ -460,7 +460,8 @@ def check_standalone(browser):
                         diagram = page.locator(".arch-graph")
                         expect(diagram).to_contain_text("Local Git")
                         expect(diagram).not_to_contain_text("GitHub")
-                        assert not diagram.evaluate(ARCH_GEOMETRY)
+                        issues = diagram.evaluate(ARCH_GEOMETRY)
+                        assert not issues, (name, direction, issues)
                         expect(diagram.locator('.arch-edge[data-from="dream"][data-to="wiki"]')).to_have_count(1)
                         expect(diagram.locator('.arch-edge[data-from="imports"][data-to="raw"]')).to_have_count(1)
                         for source in ("raw", "wiki"):
@@ -1201,6 +1202,10 @@ def check_monitoring_configuration(context, record_page_error):
 def check_architecture_map(page, views):
     page.locator('.arch-graph .arch-node[data-arg="dream"]').press("Enter")
     expect(page.locator(".arch-inspector")).to_contain_text("Daily topic review")
+    expect(page.locator(".arch-inspector")).to_contain_text("follow two hops")
+    wiki_links = page.locator('.arch-inspector .arch-peers [data-arg="wiki"]')
+    expect(wiki_links).to_have_count(2)
+    expect(wiki_links.filter(has_text="Explore pinned Wiki links")).to_have_count(1)
     expect(page.locator(".arch-inspector")).to_contain_text("Topic upgrades share the daily limit")
     expect(page.locator(".arch-inspector")).to_contain_text("A second model call")
     expect(page.locator(".arch-inspector")).to_contain_text("People and project backfill")
@@ -1275,6 +1280,11 @@ def check_architecture_map(page, views):
                 target = "gates" if view == "Ideas" else "ideator"
                 feedback = diagram.locator(f'.arch-edge[data-from="api"][data-to="{target}"] + .arch-edge-label')
                 expect(feedback).to_have_text("Opt-in feedback")
+            if view in ("Memory", "Deployment"):
+                edge = diagram.locator('.arch-edge[data-from="dream"][data-to="wiki"]')
+                expect(edge).to_have_attribute("marker-start", "url(#arch-arrow-major)")
+                expect(edge).to_have_attribute("marker-end", "url(#arch-arrow-major)")
+                expect(diagram.locator('.arch-edge-label').filter(has_text="Read / edit")).to_have_count(1)
             errors = diagram.evaluate(ARCH_GEOMETRY)
             assert not errors, (view, orientation, errors)
             positions = diagram.evaluate("""svg=>{

@@ -329,7 +329,8 @@ class DreamerTests(unittest.TestCase):
         wiki = MemoryGit({"wiki/manual.md": b"# Manual\n\nOwner notes.\n"})
         calls = []
 
-        def no_edits(_model, payload, _projects, _sources, _entries):
+        def no_edits(_model, payload, _projects, _sources, _entries, *, graph):
+            self.assertEqual(graph.sha, payload["wiki_commit"])
             calls.append([row["source"]["evidence_id"] for row in payload["episodes"]])
             return {"actions": []}, False
 

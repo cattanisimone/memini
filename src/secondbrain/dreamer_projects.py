@@ -116,20 +116,24 @@ def prevent_excerpt_copy(actions, excerpts):
                 raise ValueError("synthesize evidence instead of copying source text")
 
 
-def model_actions(model, payload, projects, sources, entries):
+def model_actions(model, payload, projects, sources, entries, *, graph=None):
     """Negotiate optional lookups before accepting a single final edit proposal."""
     forbidden = {identifier for entry in entries for identifier in entry["evidence_ids"]}
     with ExitStack() as stack:
         documents = DocumentChecks(payload, forbidden, stack)
-        return _propose(model, payload, projects, sources, forbidden, documents)
+        return _propose(model, payload, projects, sources, forbidden, documents, graph)
 
 
-def _propose(model, payload, projects, sources, forbidden, documents):
+def _propose(model, payload, projects, sources, forbidden, documents, graph):
     replies, excerpts = [], []
     for round_number in range(MAX_ROUNDS + 1):
+        used = len(replies) + len(documents.results) + (len(graph.results) if graph else 0)
         remaining = {"remaining_rounds": MAX_ROUNDS - round_number,
-                     "remaining_requests": MAX_REQUESTS - len(replies) - len(documents.results)}
+                     "remaining_requests": MAX_REQUESTS - used}
         context = dict(payload)
+        if graph and graph.enabled:
+            context["wiki_access"] = {**remaining, **graph.access()}
+            context["wiki_pages"] = payload["wiki_pages"] + graph.rows
         if projects is not None:
             context["project_access"] = {**remaining, "results": list(replies)}
         if documents.options or documents.results:
@@ -143,7 +147,10 @@ def _propose(model, payload, projects, sources, forbidden, documents):
             raise ValueError("project_lookups and document_lookups must be arrays")
         if requests and projects is None:
             raise ValueError("project lookup requires the read-only project reader")
-        count = len(requests) + len(checks)
+        lookups = result.get("wiki_lookups", [])
+        if not isinstance(lookups, list) or (lookups and not (graph and graph.enabled)):
+            raise ValueError("invalid or disabled wiki_lookups")
+        count = len(requests) + len(checks) + len(lookups)
         if not count:
             prevent_excerpt_copy(result["actions"], excerpts)
             check_anchors(result["actions"], sources)
@@ -151,6 +158,8 @@ def _propose(model, payload, projects, sources, forbidden, documents):
         if (result["actions"] or round_number == MAX_ROUNDS or count > 2
                 or count > remaining["remaining_requests"]):
             raise ValueError("shared lookup budget exceeded or actions mixed with lookups")
+        if lookups:
+            graph.lookup(lookups, sources)
         documents.validate(checks)
         for request in checks:
             documents.lookup(request, sources, excerpts)

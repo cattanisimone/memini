@@ -128,3 +128,7 @@ A wording correction with unchanged citation slots is read at the new revision. 
 ## Optional retrieval measurements
 
 Both comparisons default to off. Set either switch to `1` on a hosted gateway to enable it. The switches are `BRAIN_SHADOW_NUMERIC` and `BRAIN_SHADOW_SYNTHESIS`. Restart the hosted worker after configuration changes and refresh the client's tool list. Check that the translated question field appears only when the synthesis comparison is available. See [eligibility, permissions and costs](../mcp/README.md#shadow-evaluation).
+
+## Dreamer context
+
+With a model provider, [Wiki exploration](dreamer-graph.md) is enabled by default for ingestion and ordinary review. The provider may receive up to two additional same-context pages. Use `BRAIN_DREAM_GRAPH=0` on the worker to disable this. No extra permissions are required.

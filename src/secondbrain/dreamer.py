@@ -28,6 +28,7 @@ from .dreamer_entities import is_owner, review_profiles
 from .dreamer_policy import FORGET, REDIRECTS, STATE, expand_forget, markdown, packed, render, classification_catalog
 from .dreamer_policy import prune_relations
 from .dreamer_projects import expand_project_targets, model_actions
+from .dreamer_graph import WikiLookups
 from .dreamer_semantic import SemanticCandidates
 from .project_reader import ProjectReader
 from .dreamer_publish import ProposalRejected, apply_actions, manual_body, refresh_navigation, resolve_redirect
@@ -218,6 +219,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
             if "handling" in record and (path not in outcome_keys or outcome_keys[path] & denied):
                 del record["handling"]
     rows = []
+    graph = None
     consulted_projects = False
     note_key, batches, reviewed = None, [], []
     if not forget_pass:
@@ -257,13 +259,18 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 if check:
                     payload["page_review"] = check
             with telemetry.span("dreamer.model"):
-                result, consulted_projects = model_actions(model, payload, projects, sources, entries)
+                graph = WikiLookups(pages, payload, wiki, body_limit)
+                result, consulted_projects = model_actions(model, payload, projects, sources, entries, graph=graph)
+                if graph.rows:
+                    payload["wiki_pages"] = wiki_rows + graph.rows
+                    editable.update(row["path"] for row in graph.rows)
+                    sources.update(graph.sources)
             with telemetry.span("dreamer.validate"):
                 referenced = apply_actions(result, pages, editable, sources, entries, links["paths"])
                 review_profiles(model, payload, result["actions"])
                 record_page_reviews(result, payload, originals, pages, wiki_files, state)
                 record_handling(rows, state_before, state, referenced)
-                if note_key and not result["actions"] and not consulted_projects:
+                if note_key and not result["actions"] and not consulted_projects and not graph.results:
                     reviewed = wiki_rows
                 erased_again = expand_forget(entries, pages)
                 if erased_again:
@@ -292,6 +299,9 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     summary = {"mode": "forget" if forget_pass else ("ingest" if rows else "review"),
                "raw_sha": raw_sha, "wiki_base": wiki_sha, "dry_run": dry_run,
                "changes": sorted(changes), "episodes_examined": len(rows), "last_batch_size": batch_size}
+    if graph and graph.results:
+        summary["wiki_lookups"] = len(graph.results)
+        summary["wiki_fetched"] = len(graph.rows)
     if reflection_result:
         summary["reflection"] = reflection_result
     with telemetry.span("dreamer.publish"):
@@ -344,6 +354,9 @@ def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
             episodes_examined += result["episodes_examined"]
             if summary is None:
                 summary = result.copy()
+            elif "wiki_lookups" in result:
+                for key in ("wiki_lookups", "wiki_fetched"):
+                    summary[key] = summary.get(key, 0) + result[key]
             if "reflection" in result:
                 previous = summary.get("reflection", {}) if passes > 1 else {}
                 latest = result["reflection"]
@@ -387,7 +400,7 @@ def main(argv=None):
     parser.add_argument("--instance", type=Path, default=os.getenv("BRAIN_INSTANCE_FILE"),
                         help="read [agents.dreamer] from this private TOML file")
     parser.add_argument("--show-profile", action="store_true", help="print private settings and sample prompt offline")
-    parser.add_argument("--page-limit", type=int, help="wiki pages per model input (2..16, default 6)")
+    parser.add_argument("--page-limit", type=int, help="initial wiki pages before optional lookups (2..16, default 6)")
     parser.add_argument("--body-limit", type=int, default=16000,
                         help="full-page edit context in characters (256..24000)")
     parser.add_argument("--chunk-chars", type=int, default=5500,

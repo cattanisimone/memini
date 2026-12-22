@@ -358,7 +358,7 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
     # individual captures and explicitly referenced episodes ahead of titles.
     direct = {row["source"].get("evidence_id") for row in evidence_rows} - {None}
     pairs = review_pairs(pages, sweep)
-    from .dreamer_entities import entity_candidates, is_owner, aliases
+    from .dreamer_entities import entity_candidates
     entity_peers = entity_candidates(pages, sweep, evidence_rows)
 
     def rank(path):
@@ -428,6 +428,14 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
 
         remaining.sort(key=idle_priority)
     selected += remaining[:max_pages - len(selected)]
+    return page_rows(selected, pages, sha, wiki, body_limit, blocked=blocked,
+                     entity_peers=entity_peers, semantic_rank=semantic_rank, pairs=pairs)
+
+
+def page_rows(selected, pages, sha, wiki, body_limit, *, blocked, history=True,
+              entity_peers=(), semantic_rank=(), pairs=()):
+    """Build the same pinned citation and edit scope for both initial and requested pages."""
+    from .dreamer_entities import is_owner, aliases
     extended = os.getenv("BRAIN_EXTENDED_REVIEW") == "1"
     if extended:
         from .extended_review import reading_copy, topics
@@ -443,11 +451,11 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
             editable.add(path)
         # Historical patches may contain actively forgotten text. Current content
         # and commit attribution still provide context after a forget command.
-        history = wiki.history(path, limit=3, sha=sha)
+        revisions = wiki.history(path, limit=3, sha=sha) if history else []
         hist = [{k: item.get(k) for k in ("sha", "author", "committer", "verified", "date")}
-                for item in history]
+                for item in revisions]
         if not blocked:
-            for dest, old in zip(hist, history):
+            for dest, old in zip(hist, revisions):
                 dest["patch"] = (old.get("patch") or "")[:900]
         key = "wiki-" + digest(f"{sha}:{path}")[:20]
         sources[key] = {"id": key, "resource": f"{SOURCE_URL_BASE}/{wiki.repo}/blob/{sha}/{quote(path)}",
@@ -458,7 +466,7 @@ def context_pages(pages, sha, wiki, state, evidence_rows, max_pages, body_limit,
         row = {"id": pid, "title": meta.get("title"), "path": path, "editable": complete,
                "source_key": key, "sources": meta.get("sources", []),
                "depends_on": meta.get("depends_on", []),
-                "relations": page_relations(meta),
+               "relations": page_relations(meta),
                "body": body[:body_limit], "history": hist,
                "classification": page_classification(meta),
                "classification_reviewed": "classification" in meta,

@@ -65,6 +65,10 @@ needs review. Change `REVISION` in `dreamer_reflection.py` only when earlier
 topic decisions warrant another assessment. Run
 `python -m pytest -q tests/test_dreamer_revisions.py` with synthetic examples.
 
+### On-demand Wiki review
+
+[Wiki lookups](dreamer-graph.md) let the model follow links, find dependent decisions and read up to two extra pages before proposing a change. The three extra rounds are shared with project and document checks. Set `BRAIN_DREAM_GRAPH=0` to keep the initial window fixed. No additional reader service is required.
+
 ### Daily topic review
 
 Scheduled Dreamer runs reserve a review after normal intake drains, including
