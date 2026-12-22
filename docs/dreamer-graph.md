@@ -32,6 +32,10 @@ The default initial window is six pages. Discovery can follow two hops and add u
 
 The selected model provider receives the requested context. To keep the initial window fixed, set `BRAIN_DREAM_GRAPH=0` in the worker environment before the next run. This also removes the lookup instructions. The default is enabled. No provider or schedule changes. The worker summary reports `wiki_lookups` and `wiki_fetched` when used, without search terms or page text. No automatic backfill runs.
 
+## Control room
+
+The first graph request uses PyYAML’s safe LibYAML reader when available. It falls back to the Python safe reader when the extension is absent or rejects an input. The display reader preserves the original body while the indexing reader normalizes line endings. Only the Control room graph opts into this path. The scheduled Dreamer, indexing, storage, policy and graph visibility checks are unchanged.
+
 ## Reproducing the evaluation
 
 From a checkout with the test dependencies installed, run

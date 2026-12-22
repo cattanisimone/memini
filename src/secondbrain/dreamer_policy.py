@@ -159,14 +159,25 @@ def wiki_path(path: str) -> str:
     return path
 
 
-def markdown(data: bytes) -> tuple[dict, str]:
+def load_metadata(text: str, *, native: bool = False):
+    """Use only safe constructors. Keep worker and index ingestion on the original reader."""
+    if native and hasattr(yaml, "CSafeLoader"):
+        try:
+            return yaml.load(text, Loader=yaml.CSafeLoader)
+        except yaml.YAMLError:
+            # LibYAML rejects some input accepted by the Python reader.
+            pass
+    return yaml.safe_load(text)
+
+
+def markdown(data: bytes, *, native: bool = False) -> tuple[dict, str]:
     text = data.decode("utf-8-sig")
     match = FRONT.match(text)
     if not match:
         if text.startswith("---\n") or text.startswith("---\r\n"):
             raise ValueError("unterminated wiki frontmatter")
         return {}, text
-    meta = yaml.safe_load(match.group(1)) or {}
+    meta = load_metadata(match.group(1), native=native) or {}
     if not isinstance(meta, dict):
         raise ValueError("wiki frontmatter must be a mapping")
     return meta, text[match.end():]
