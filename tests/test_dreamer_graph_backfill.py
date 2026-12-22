@@ -175,6 +175,23 @@ def test_real_pgvector_query_ranks_only_same_context_matching_blobs():
             assert not db.execute("SELECT 1 FROM brain_index.state").fetchone()
             reconcile(db, git, FixtureEncoder())
             db.execute("SET LOCAL search_path = pg_catalog, extensions, public")
+            # Exercise the deployed column boundary when the disposable DB
+            # allows test roles. The surrounding rollback also removes this role.
+            if db.execute("SELECT rolsuper FROM pg_roles WHERE rolname=current_user").fetchone()[0]:
+                db.execute("""
+                    CREATE ROLE test_link_reader NOLOGIN;
+                    GRANT USAGE ON SCHEMA brain_index, extensions TO test_link_reader;
+                    GRANT SELECT (singleton,generation) ON brain_index.state TO test_link_reader;
+                    GRANT SELECT (id,profile,forget_hash) ON brain_index.generations TO test_link_reader;
+                    GRANT SELECT (path,blob_sha) ON brain_index.documents TO test_link_reader;
+                    GRANT SELECT (generation,page_id,path,profile,content_hash)
+                        ON brain_index.chunks TO test_link_reader;
+                    GRANT SELECT (profile,content_hash,embedding) ON brain_index.vectors TO test_link_reader;
+                    SET LOCAL ROLE test_link_reader
+                """)
+                assert not db.execute("""SELECT has_column_privilege(
+                    'brain_index.chunks','context','SELECT') OR has_column_privilege(
+                    'brain_index.generations','wiki_sha','SELECT')""").fetchone()[0]
             assert review.rank(db, git.head(), EMPTY_HASH, pages, files, pages, [A]) == {A: [B]}
             for rev, ledger in [(git.head(), "changed"), ("outdated", EMPTY_HASH)]:
                 with pytest.raises(Conflict):
