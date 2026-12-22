@@ -34,3 +34,19 @@ def test_connector_guide_links_resolve_in_the_checkout():
         for link in re.findall(r"\]\(([^)#]+)", page.read_text()):
             if "://" not in link:
                 assert (page.parent / link).exists(), (page, link)
+
+
+def test_original_launcher_and_new_connector_imports_share_one_contract():
+    from secondbrain.connectors import catalog as current
+    from secondbrain.connectors.core import agents, collection, contracts
+    from secondbrain.extractors import source_agents, source_catalog, sources
+
+    assert source_catalog.PROFILES is current.PROFILES
+    assert source_catalog.example is current.example
+    assert source_catalog.validate is current.validate
+    assert source_agents.Agent is agents.Agent
+    assert source_agents.VerifiedTools is agents.VerifiedTools
+    for name in ("Request", "Record", "Page", "Binding", "Model"):
+        assert getattr(sources, name) is getattr(contracts, name)
+    assert sources.source_collector is collection.source_collector
+    assert sources.simulate is collection.simulate

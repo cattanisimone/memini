@@ -88,7 +88,7 @@ def load_instances(path, *, adapters=None, providers=("codex",)):
         if kind not in (*FIELDS, "source", "custom") or not isinstance(adapter, str):
             raise ValueError("Unknown extractor family")
         if kind == "source":
-            from .source_catalog import validate
+            from ..connectors.catalog import validate
             if entry.get("processing", {"mode": "deterministic"}) != {"mode": "deterministic"}:
                 raise ValueError("Configure selection within the source")
             targets = validate(adapter, options)
