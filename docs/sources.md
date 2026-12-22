@@ -124,6 +124,11 @@ the scope list and single rule selector respectively.
 
 ## Bind a trusted reader
 
+The [code map](../src/secondbrain/connectors/) lists the readers by family.
+The imports below target the reorganized source tree. Existing launchers using
+`secondbrain.extractors.source_agents` and `secondbrain.extractors.sources` continue
+to work, including on earlier builds that predate the new paths.
+
 Instance code passes bindings to `secondbrain.extractors.runner.main`.
 There is no executable or credential in YAML. The runner accepts `--config FILE`,
 optional `--local-root DIR`, then `validate`, `simulate ID`, `preview ID --allow-external`
@@ -133,8 +138,9 @@ invoke your launcher with the same arguments.
 
 ```python
 from secondbrain.extractors import runner
-from secondbrain.extractors.source_agents import Agent, slack_search
-from secondbrain.extractors.sources import Model
+from secondbrain.connectors.chat.slack import slack_search
+from secondbrain.connectors.core.agents import Agent
+from secondbrain.connectors.core.contracts import Model
 
 
 def run_chat(argv, scoped_search, summarize):
@@ -156,10 +162,10 @@ takes `(text, instructions)` and returns a short string. A classifier returns a 
 
 ### Bindings for other hosts
 
-- [Google readers](../src/secondbrain/extractors/source_google.py) use `google_api(source, containers, open_session)` with a scoped read-only session context manager, or `google_mcp(source, containers, invoke, agent_profile=..., provider=...)`. The tool callback receives a name and parameter dictionary. This client dialect uses `list_events` or `search_threads` and `get_thread`. Map schemas at the host boundary. Only use the thread reader where reading other messages in the same thread is permitted. It filters each message for publication. The Google API reader excludes attachments and drafts. Binding the API and MCP to the same account alias preserves IDs when their fields match.
-- [Agent adapters](../src/secondbrain/extractors/source_agents.py) include `work_iq`. Its host supplies `fetch(path, request)` returning a list of objects and a next cursor or `None`. Pin the [resource path](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) as well as the operation. Validate folders, calendars, supported time filters and thread access on the tenant. A Teams chat grant does not imply channel access.
+- [Google readers](../src/secondbrain/connectors/providers/google.py) use `google_api(source, containers, open_session)` with a scoped read-only session context manager, or `google_mcp(source, containers, invoke, agent_profile=..., provider=...)`. The tool callback receives a name and parameter dictionary. This client dialect uses `list_events` or `search_threads` and `get_thread`. Map schemas at the host boundary. Only use the thread reader where reading other messages in the same thread is permitted. It filters each message for publication. The Google API reader excludes attachments and drafts. Binding the API and MCP to the same account alias preserves IDs when their fields match.
+- [Microsoft readers](../src/secondbrain/connectors/providers/microsoft.py) share `work_iq`. Its host supplies `fetch(path, request)` returning a list of objects and a next cursor or `None`. Pin the [resource path](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) as well as the operation. Validate folders, calendars, supported time filters and thread access on the tenant. A Teams chat grant does not imply channel access.
 - `meetings` takes a listing callback yielding a list of `NoteRef` and the next cursor, plus `read_note(ref, sections)` returning only the requested sections. Bind to a specific collection. Convert vendor markup at the host boundary. `conversations` accepts a read-only callback returning a finished batch with `complete: true`, `coverage: partial_unverified` and `items` containing `project`, `id`, `at`, `reference`, `role` and `text`. Allowed roles are `user`, `assistant`, `summary` and `candidate`. Never point it at a job that already writes the same stream.
-- For other authorized clients implement the [Binding contract](../src/secondbrain/extractors/sources.py). A read receives one `Request` with an authorized container, window and cursor. Return `Page(records, cursor)` with a terminal `None` only after successful enumeration. Keep stable timestamps, native IDs, references and revision semantics. Raise on timeout or incomplete replies. Full mode is off until the host explicitly attests to the declared fields. Private services can also register a [custom adapter](extractors.md#choose-a-type).
+- For other authorized clients implement the [Binding contract](../src/secondbrain/connectors/core/contracts.py). A read receives one `Request` with an authorized container, window and cursor. Return `Page(records, cursor)` with a terminal `None` only after successful enumeration. Keep stable timestamps, native IDs, references and revision semantics. Raise on timeout or incomplete replies. Full mode is off until the host explicitly attests to the declared fields. Private services can also register a [custom adapter](extractors.md#choose-a-type).
 
 [Tool discovery](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 is a check against an approved profile. The optional `VerifiedTools` wrapper

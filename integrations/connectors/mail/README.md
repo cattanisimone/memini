@@ -25,3 +25,7 @@ memini sources simulate --config integrations/connectors/mail/examples.yaml samp
 ```
 
 [All connectors](../) · [Configuration and permissions](../../../docs/sources.md)
+
+## Implementation
+
+[Gmail](../../../src/secondbrain/connectors/mail/gmail.py) · [Google client](../../../src/secondbrain/connectors/providers/google.py) · [Outlook](../../../src/secondbrain/connectors/providers/microsoft.py) · [Combined account](../../../src/secondbrain/connectors/mail/account.py)

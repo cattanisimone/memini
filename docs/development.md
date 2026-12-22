@@ -4,7 +4,7 @@ The public-facing name is Memini. Python imports retain the `secondbrain` namesp
 
 ## Checks
 
-Run `python -m pytest -q tests/test_source*.py` for the opt-in source profiles. Synthetic clients cover scope, pagination, model permissions, identity and both publication formats. Live compatibility and scheduled authorization require a separate check on the intended account.
+Use the [connector code map](../src/secondbrain/connectors/) to find a reader. Run `python -m pytest -q tests/test_connector_layout.py tests/test_source*.py tests/test_collectors.py tests/test_mail*.py` to check examples, compatibility imports and opt-in profiles. Synthetic clients cover scope, pagination, model permissions, identity and both publication formats. Live compatibility and scheduled authorization require a separate check on the intended account.
 
 Install age and age-keygen for the encrypted recovery and browser tests. The release workflow exercises a standalone round trip and stages a hybrid project outside the checkout. It checks a first note, local and hybrid diagnostics, and one fictional email import from the same wheel. The default tests never pull a Docker image or fetch E5 weights. To include the temporary local vector stack, install the embeddings extra and set `MEMINI_TEST_VECTOR_IMAGE` to a reviewed `pgvector/pgvector@sha256:<digest>` for PostgreSQL 17. This opt-in test creates a fresh local Compose project, loads E5 and removes that project and its volume on exit. Use a disposable test host.
 

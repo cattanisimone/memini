@@ -36,4 +36,4 @@ Pick a family for its profiles, prerequisites and disabled examples.
    external preview can read live data even if the entry is disabled. Plan
    [one writer per stream](../../docs/sources.md#migrate-one-stream) before enabling it.
 
-[All integrations](../) · [Custom adapter](../extractors/custom.py)
+[Reader code map](../../src/secondbrain/connectors/) · [All integrations](../) · [Custom adapter](../extractors/custom.py)

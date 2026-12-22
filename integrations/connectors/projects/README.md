@@ -25,3 +25,7 @@ memini sources simulate --config integrations/connectors/projects/examples.yaml 
 ```
 
 [All connectors](../) · [Configuration and permissions](../../../docs/sources.md)
+
+## Implementation
+
+[GitHub CLI reader](../../../src/secondbrain/connectors/projects/github_gh.py) · [MCP page contract](../../../src/secondbrain/connectors/core/contracts.py)

@@ -27,7 +27,7 @@ memini sources validate --config integrations/connectors/chat/examples.yaml
 memini sources simulate --config integrations/connectors/chat/examples.yaml sample-slack-search
 ```
 
-[All profiles and prerequisites](connectors/) · [Selection, model policies and delivery](../docs/sources.md) · [File import commands](../docs/collectors.md)
+[Reader code map](../src/secondbrain/connectors/) · [All profiles and prerequisites](connectors/) · [Selection, model policies and delivery](../docs/sources.md) · [File import commands](../docs/collectors.md)
 
 ## Custom sources
 

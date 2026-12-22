@@ -23,3 +23,7 @@ memini sources simulate --config integrations/connectors/ai/examples.yaml sample
 ```
 
 [All connectors](../) · [Configuration and permissions](../../../docs/sources.md)
+
+## Implementation
+
+[Browser reader](../../../src/secondbrain/connectors/ai/agent.py) · [JSON reader](../../../src/secondbrain/connectors/ai/chatgpt_export.py)

@@ -25,3 +25,7 @@ memini sources simulate --config integrations/connectors/chat/examples.yaml samp
 ```
 
 [All connectors](../) · [Configuration and permissions](../../../docs/sources.md)
+
+## Implementation
+
+[Slack search](../../../src/secondbrain/connectors/chat/slack.py) · [Teams](../../../src/secondbrain/connectors/providers/microsoft.py) · [History page contract](../../../src/secondbrain/connectors/core/contracts.py)

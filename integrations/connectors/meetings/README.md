@@ -22,3 +22,7 @@ memini sources simulate --config integrations/connectors/meetings/examples.yaml 
 ```
 
 [All connectors](../) · [Configuration and permissions](../../../docs/sources.md)
+
+## Implementation
+
+[Sections and event matching](../../../src/secondbrain/connectors/meetings/agent.py)

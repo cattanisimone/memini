@@ -20,3 +20,7 @@ memini collectors preview text sample.txt
 ```
 
 [Import and disable a reader](../../../docs/collectors.md) · [Live sources](../)
+
+## Implementation
+
+[File selection and text](../../../src/secondbrain/connectors/files/imports.py) · [EML](../../../src/secondbrain/connectors/mail/eml.py) · [ChatGPT JSON](../../../src/secondbrain/connectors/ai/chatgpt_export.py)

@@ -22,3 +22,7 @@ memini sources simulate --config integrations/connectors/calendar/examples.yaml 
 ```
 
 [All connectors](../) · [Configuration and permissions](../../../docs/sources.md)
+
+## Implementation
+
+[Occurrences](../../../src/secondbrain/connectors/calendar/google.py) · [Google client](../../../src/secondbrain/connectors/providers/google.py) · [Outlook](../../../src/secondbrain/connectors/providers/microsoft.py)

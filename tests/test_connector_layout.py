@@ -18,6 +18,7 @@ def test_every_profile_has_a_discoverable_disabled_example():
         assert f"(connectors/{family}/)" in index
         guide = (GUIDES / family / "README.md").read_text()
         assert "(examples.yaml)" in guide
+        assert f"(../../../src/secondbrain/connectors/{family}/" in guide
         for spec in load_instances(GUIDES / family / "examples.yaml").values():
             name = spec.options["access"]["tool_profile"]
             examples.append(name)
@@ -29,7 +30,8 @@ def test_every_profile_has_a_discoverable_disabled_example():
 
 
 def test_connector_guide_links_resolve_in_the_checkout():
-    guides = [GUIDES.parent / "README.md", *GUIDES.rglob("README.md")]
+    guides = [GUIDES.parent / "README.md", *GUIDES.rglob("README.md"),
+              ROOT / "src/secondbrain/connectors/README.md"]
     for page in guides:
         for link in re.findall(r"\]\(([^)#]+)", page.read_text()):
             if "://" not in link:
