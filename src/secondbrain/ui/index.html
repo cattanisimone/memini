@@ -2124,7 +2124,7 @@ const ARCH_LAYOUTS = {
         ["mcp","wiki","M420 319H488","Fetch",437,306,"major"],
         ["mcp","encoder","M316 354V650","E5 query",327,530,"secondary"],
         ["mcp","db","M392 354V420H454V685H488","Context",466,530,"major"],
-        ["dream","wiki","M748 319H672","Publish",687,306,"major"],
+        ["dream","wiki","M748 319H672","Read / edit",680,306,"major"],
         ["wiki","index","M580 354V474H830V650","Read Wiki",679,461,""],
         ["index","db","M748 685H672","Index",694,672,"major"],
         ["projects","dream","M580 162V210H838V284","Read projects",622,197,"secondary"],
@@ -2179,7 +2179,7 @@ const ARCH_LAYOUTS = {
         ["raw","dream","M570 636V574","Read evidence",582,592,"major"],
         ["projects","dream","M352 636V586H523V574","Read projects",367,604,"secondary"],
         ["observer","portfolio","M570 998V843","Read inventory",582,887,"secondary"],
-        ["dream","wiki","M570 504V433","Publish Wiki",583,459,"major"],
+        ["dream","wiki","M570 504V433","Read / edit",583,459,"major"],
         ["wiki","index","M662 398H729V509H790","Read Wiki",739,461,""],
         ["index","db","M872 474V433","Publish index",885,458,"major"],
         ["mcp","wiki","M570 292V363","Wiki + changes",580,317,"major"],
@@ -2305,7 +2305,7 @@ const ARCH_LAYOUTS = {
         ["portfolio","raw","M468 367H490V297",null,null,null,"branch"],
         ["raw","dream","M651 260V320H505V426H386V442","Read evidence",514,311,"major"],
         ["dream","projects","M468 455H537V381H616","Read projects",520,370,"secondary"],
-        ["dream","wiki","M468 491H606","Publish Wiki",524,480,"major"],
+        ["dream","wiki","M468 491H606","Read / edit",524,480,"major"],
         ["wiki","index","M698 502V586H468","Read Wiki",536,574,""],
         ["index","db","M468 607H914","Publish index",706,598,"major"],
         ["mcp","wiki","M914 467H790","Wiki + changes",798,457,"major"],
@@ -2381,7 +2381,7 @@ const ARCH_LAYOUTS = {
         ["observer","portfolio","M134 615V490","Read inventory",150,545,"secondary"],
         ["raw","dream","M403 615V535H531V490","Read evidence",412,527,"major"],
         ["projects","dream","M582 615V490","Read projects",591,554,"secondary"],
-        ["dream","wiki","M630 490V534H753V615","Publish Wiki",657,526,"major"],
+        ["dream","wiki","M630 490V534H753V615","Read / edit",657,526,"major"],
         ["wiki","index","M806 615V490","Read Wiki",818,552,""],
         ["index","db","M888 455H935V891H898","Publish index",941,708,"major"],
         ["mcp","db","M1010 914H898","Context",928,936,"major"],
@@ -2434,7 +2434,8 @@ const ARCH_LINKS = [
   ['dream','docChecks','Send approved lookup'], ['docChecks','dream','Return untrusted excerpt'],
   ['ext','chatgpt','Drive Chrome'], ['ext','raw','Publish export'], ['mail','raw','Write selected facts'],
   ['imports','raw','Import'], ['observer','portfolio','Read inventory'], ['portfolio','raw','Write changes'],
-  ['raw','dream','Read evidence'], ['projects','dream','Read references'], ['dream','wiki','Publish cited pages and checked syntheses'],
+  ['raw','dream','Read evidence'], ['projects','dream','Read references'], ['wiki','dream','Explore pinned Wiki links'],
+  ['dream','wiki','Publish cited pages and checked syntheses'],
   ['wiki','index','Read changes'], ['index','db','Publish index'], ['mcp','wiki','Fetch, explain and changes'],
   ['mcp','encoder','E5 query'], ['encoder','db','Vocabulary'], ['mcp','rank','Search and optional shadow comparison'],
   ['rank','db','Rank passages'], ['mcp','db','Context'], ['auth','mcp','OAuth'],
@@ -2560,7 +2561,7 @@ const ARCH_NODES = {
   raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints. Configured historical aliases preserve evidence identity across recorded folder moves.', ['raw'], 'raw'],
   projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
-  dream: ['Dreamer', 'Scheduled worker', 'Dreamer records its version on generated text. Each existing review window can recheck one older page. Unchanged pages get a checkpoint receipt. Topic upgrades share the daily limit. Daily topic review compares independent sources in one context. A second model call checks a proposed answer. The worker withdraws unchanged machine-written answers when their premises change. Checks repeated cited statements after a backfill on request. Reads Raw, the existing Wiki and project references. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Optional instance guidance goes to the selected model during ingestion and idle review. The worker can skip idle review and keeps withdrawal checks active. Idle reviews use short-lived local page hashes to vary optional choices. Review pairs cited names and project overviews. People and project backfill uses existing Wiki citations and can store optional progress receipts in Wiki. Review compares reordered titles, overlapping prose and project overviews. New title collisions trigger a comparison before publication. Retiring a page requires retaining its sources. The Wiki index highlights project overviews using existing links. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
+  dream: ['Dreamer', 'Scheduled worker', 'Dreamer can follow two hops in a pinned Wiki snapshot, check dependent pages and search within the same context. The worker may send up to two extra pages to the model. Publication still requires validation. Dreamer records its version on generated text. Each existing review window can recheck one older page. Unchanged pages get a checkpoint receipt. Topic upgrades share the daily limit. Daily topic review compares independent sources in one context. A second model call checks a proposed answer. The worker withdraws unchanged machine-written answers when their premises change. Checks repeated cited statements after a backfill on request. Reads Raw, the existing Wiki and project references. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Optional instance guidance goes to the selected model during ingestion and idle review. The worker can skip idle review and keeps withdrawal checks active. Idle reviews use short-lived local page hashes to vary optional choices. Review pairs cited names and project overviews. People and project backfill uses existing Wiki citations and can store optional progress receipts in Wiki. Review compares reordered titles, overlapping prose and project overviews. New title collisions trigger a comparison before publication. Retiring a page requires retaining its sources. The Wiki index highlights project overviews using existing links. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
   wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. Atlas uses links and local affinity to place whole islands. The Inspector explains territory similarity, shared classifications and independent placement. Only explicit connections draw lines. Capture outcomes stay outside pages and search. The Inspector groups directly cited passages, separates unresolved citations from unknown origins and shows dated decisions. Other page references stay folded. Pinned external links open in GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
   index: ['Indexer', 'Mac · launchd', 'Reads changed Wiki pages. PostgreSQL copies unchanged passages within the database. The Indexer pairs citations with source records on complete pages. A local Wiki checkout can supply matching blobs for a bounded metadata refresh. Search can return direct citations for complete passages in the first three current strict hybrid results. Clients still check the statement and open the source for ambiguity or higher stakes. Atlas keeps a private vector cache on the Mac, reads missing vectors and uses mutual neighbors for placement. The control room compares territory averages using visible passages from the private cache. Vectors stay on the host. The worker log records the last successful revision.'],
   db: ['Search index', 'Supabase · pgvector', 'Stores read-only E5 vocabulary blocks separately from Wiki passages, links and dated claims. The capacity monitor reads size counters and aggregated usage. Hybrid ranking weighs concept and title matches across four languages. Context reads only visible pages in the same scope. A database observation is needed to verify the active revision.'],
@@ -2608,7 +2609,7 @@ if (standalone) {
     cli:['Memini CLI','Local commands','Use init to verify a first note or doctor to check stores and MCP. Save to Raw, then run Dreamer to publish a cited page.'],
     mcp:['MCP tools','Local stdio','The client starts a private process. Only --allow-capture enables new notes.'],
     raw:['Raw','Local Git','The original note is pinned to a commit on this device.',['raw'],'raw'],
-    dream:['Dreamer','On demand','Offline mode quotes the note. Choosing a model sends selected excerpts to that provider.'],
+    dream:['Dreamer','On demand','Offline mode quotes the note. Choosing a model sends selected excerpts to that provider. The model can follow Wiki links and request up to two additional pages.'],
     wiki:['Wiki','Local Git','Dreamer maintains the pages. The viewer reads the current withdrawal policy.',['wiki'],'wiki'],
     review:['Control room','Loopback','Read the Wiki map and follow citations to the original Git revision.'],
     index:['Indexer','Local E5','Encode the current Wiki on this machine with the pinned embedding model.'],
@@ -2617,7 +2618,7 @@ if (standalone) {
   const grid={cli:[0,0],raw:[1,0],dream:[2,0],mcp:[0,1],wiki:[2,1],review:[2,2]};
   ARCH_LINKS.splice(0,ARCH_LINKS.length,
     ['cli','raw','Save a note'],['cli','mcp','Use local search'],['mcp','raw','Capture if enabled'],
-    ['raw','dream','Read evidence'],['dream','wiki','Publish citations'],['wiki','review','View pages'],
+    ['raw','dream','Read evidence'],['wiki','dream','Read pinned pages'],['dream','wiki','Publish citations'],['wiki','review','View pages'],
     ['mcp','wiki',vector?'Fetch a revision':'Search and fetch']);
   const imports=document.documentElement.dataset.imports;
   if(imports){
@@ -2669,7 +2670,7 @@ if (standalone) {
         const t=Math.min(w/Math.abs(dx),35/Math.abs(dy));
         return [x+dx*t,y+dy*t];
       }
-      const edges=ARCH_LINKS.map(([a,b])=>[a,b,'M'+border(a,b)+'L'+border(b,a)]);
+      const edges=ARCH_LINKS.filter(([a,b])=>a!=='wiki'||b!=='dream').map(([a,b])=>[a,b,'M'+border(a,b)+'L'+border(b,a)]);
       const width=Math.max(...Object.values(centers).map(([x])=>x))+142;
       const height=Math.max(...Object.values(centers).map(([,y])=>y))+80;
       const zones=key==='deployment'?[[12,10,width-24,height-23,'This computer']]:[];
@@ -2960,12 +2961,13 @@ function archDiagram(layout) {
   ).join('');
   const edges = layout.edges.map(([from, to, path, label, x, y, kind]) => {
     const type = kind || 'standard';
+    const start = from === 'dream' && to === 'wiki' ? ' marker-start="url(#arch-arrow-' + type + ')"' : '';
     const end = type === 'branch' ? '' : ' marker-end="url(#arch-arrow-' + type + ')"';
-    return '<path class="arch-edge ' + type + '" data-from="'+from+'" data-to="'+to+'" d="' + path + '"' + end + '/>' +
+    return '<path class="arch-edge ' + type + '" data-from="'+from+'" data-to="'+to+'" d="' + path + '"' + start + end + '/>' +
       (label ? '<text class="arch-edge-label" x="' + x + '" y="' + y + '">' + esc(label) + '</text>' : '');
   }).join('');
   const markers = ['major', 'standard', 'secondary', 'browser'].map(kind =>
-    '<marker id="arch-arrow-' + kind + '" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 7 6">' +
+    '<marker id="arch-arrow-' + kind + '" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse" viewBox="0 0 7 6">' +
     '<path class="arch-arrow ' + kind + '" d="M0 0L6 3L0 6Z"/></marker>'
   ).join('');
   const cards = Object.entries(layout.positions).map(([id, [x, y]]) => {

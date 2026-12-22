@@ -26,7 +26,7 @@ FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL)
 
 # Worker release and editorial revisions are independent of the checkpoint
 # format. Append a rule only when older prose benefits from a specific check.
-DREAMER_VERSION = "1.0.0"
+DREAMER_VERSION = "1.1.0"
 PAGE_REVISIONS = (
     (1, {"concept", "decision", "entity", "event", "note", "preference", "project"},
      "Lead with the reusable answer, preserving exceptions, dates and cited history."),

@@ -13,6 +13,7 @@ from . import telemetry
 from .dreamer_entities import AUDIT, GUIDANCE
 from .dreamer_documents import GUIDANCE as DOCUMENT_GUIDANCE
 from .dreamer_projects import PROJECT_GUIDANCE
+from .dreamer_graph import GUIDANCE as WIKI_GUIDANCE
 from .dreamer_subscriptions import (
     CLAUDE_BASE, SubscriptionQuotaExhausted, codex_exhausted, require_claude_subscription,
     require_codex_subscription, subscription_environment, claude_only,
@@ -264,6 +265,8 @@ def call_model(payload: dict, *, guidance: str = "") -> dict:
 
 def render_prompt(payload: dict, *, guidance: str = "", idea_guidance: str = "") -> str:
     instructions = INSTRUCTIONS + (PROJECT_GUIDANCE if "project_access" in payload else "")
+    if "wiki_access" in payload:
+        instructions += WIKI_GUIDANCE
     if "document_access" in payload:
         instructions += DOCUMENT_GUIDANCE
     if payload.get("mode") == "ideation":
