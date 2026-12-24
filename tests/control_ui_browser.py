@@ -423,6 +423,10 @@ def check_standalone(browser):
             "consumer": {"name": "Briefing", "action": "Read pages", "detail": "Prepare a local draft."},
         }))
         config.chmod(0o600)
+        projects = Path(root) / "projects.json"
+        projects.write_text(json.dumps({"providers": [{"type": "local-git", "owner": "example",
+                                                     "root": directory, "repos": ["sample"]}]}))
+        projects.chmod(0o600)
         policy = Path(root) / "policy.toml"
         policy.write_text(f'format=1\n[targets.review]\ndirectory="{directory}/shared"\n'
                           'sensitivity=["public"]\nownership=["personal"]\n')
@@ -473,17 +477,21 @@ def check_standalone(browser):
                         expect(diagram.locator('.arch-edge[data-from="wiki"][data-to="exports"]')).to_have_count(1)
                         for source, target in (("reader", "raw"), ("wiki", "consumer")):
                             expect(diagram.locator(f'.arch-edge[data-from="{source}"][data-to="{target}"]')).to_have_count(1)
-                        diagram.get_by_text("Briefing", exact=True).click()
+                        expect(diagram.locator('.arch-edge[data-from="projectReads"][data-to="dream"]')).to_have_count(1)
+                        diagram.get_by_role("button", name="Project access", exact=True).click()
+                        expect(page.locator("#arch-inspector")).to_contain_text("Run check-project to verify access")
+                        page.get_by_role("button", name="Close details").click()
+                        diagram.get_by_role("button", name="Briefing", exact=True).click()
                         expect(page.locator("#arch-inspector")).to_contain_text("Prepare a local draft")
                         expect(page.locator("#arch-inspector")).to_contain_text("Read pages")
                         page.get_by_role("button", name="Close details").click()
-                        diagram.get_by_text("Export", exact=True).click()
+                        diagram.get_by_role("button", name="Export", exact=True).click()
                         expect(page.locator("#arch-inspector")).to_contain_text("approval")
                         page.get_by_role("button", name="Close details").click()
-                        diagram.get_by_text("Backup", exact=True).click()
+                        diagram.get_by_role("button", name="Backup", exact=True).click()
                         expect(page.locator("#arch-inspector")).to_contain_text("Encrypted")
                         page.get_by_role("button", name="Close details").click()
-                        diagram.get_by_text("File imports", exact=True).click()
+                        diagram.get_by_role("button", name="File imports", exact=True).click()
                         expect(page.locator("#arch-inspector")).to_contain_text("Enabled at startup · text, mail")
                         expect(page.locator("#arch-inspector")).to_contain_text("No schedule or account access")
                         page.get_by_role("button", name="Close details").click()
@@ -494,6 +502,7 @@ def check_standalone(browser):
                 expect(page.locator(".arch-board")).to_contain_text("Backup")
                 expect(page.locator(".arch-board")).to_contain_text("Export")
                 expect(page.locator(".arch-board")).to_contain_text("Briefing")
+                expect(page.locator(".arch-board")).to_contain_text("Project access")
                 expect(page.locator(".arch-board")).to_contain_text("Log import")
                 page.set_viewport_size({"width": 1280, "height": 900})
                 page.goto(origin + "/#graph")
@@ -1228,6 +1237,14 @@ def check_architecture_map(page, views):
     expect(page.locator(".arch-inspector")).to_contain_text("New title collisions")
     expect(page.locator(".arch-inspector")).to_contain_text("index highlights project overviews")
     page.get_by_role("button", name="Close details").click()
+    page.locator('.arch-graph .arch-node[data-arg="projects"]').press("Enter")
+    expect(page.locator(".arch-inspector")).to_contain_text("local clones on the Mac worker")
+    page.locator('.arch-peers[aria-label="Related operations"] [data-arg="projectReads"]').click()
+    for detail in ("local Git HEAD", "GitHub App", "GitHub CLI", "GitHub MCP", "never switches accounts"):
+        expect(page.locator(".arch-inspector")).to_contain_text(detail)
+    expect(page.locator('.arch-inspector .arch-peers [data-arg="dream"]').filter(
+        has_text="Verify Git revision")).to_have_count(1)
+    page.get_by_role("button", name="Close details").click()
     direction = page.get_by_role("group", name="Reading direction")
     expect(views.locator("button")).to_have_text(["Memory", "Ideas", "Deployment"])
     expect(page.locator(".arch-filters, [data-flow]")).to_have_count(0)
@@ -1297,6 +1314,8 @@ def check_architecture_map(page, views):
                 feedback = diagram.locator(f'.arch-edge[data-from="api"][data-to="{target}"] + .arch-edge-label')
                 expect(feedback).to_have_text("Opt-in feedback")
             if view in ("Memory", "Deployment"):
+                assert ("projects", "dream") in map(tuple, edges) or ("dream", "projects") in map(tuple, edges)
+                expect(diagram.locator('.arch-edge-label').filter(has_text="Read Git")).to_have_count(1)
                 edge = diagram.locator('.arch-edge[data-from="dream"][data-to="wiki"]')
                 expect(edge).to_have_attribute("marker-start", "url(#arch-arrow-major)")
                 expect(edge).to_have_attribute("marker-end", "url(#arch-arrow-major)")

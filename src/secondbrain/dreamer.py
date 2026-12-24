@@ -31,6 +31,7 @@ from .dreamer_projects import expand_project_targets, model_actions
 from .dreamer_graph import WikiLookups
 from .dreamer_semantic import SemanticCandidates
 from .project_reader import ProjectReader
+from .project_providers import ProjectRouter
 from .dreamer_publish import ProposalRejected, apply_actions, manual_body, refresh_navigation, resolve_redirect
 from .gitstore import Conflict, GitError, GitStore
 from .raw_layout import raw_path_aliases
@@ -235,8 +236,9 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                     candidate_lookup = lambda seeds: semantic.candidates(pages, wiki_files, forget_hash, rows, seeds)
                 if review_path and not rows and not validation_feedback:
                     note_key = dreamer_notes.scope(raw, raw_sha, wiki, wiki_files, page_limit, body_limit, writers)
-                    if guidance:
-                        note_key = hashlib.sha256((note_key + guidance).encode()).hexdigest()
+                    fingerprint = projects.fingerprint if isinstance(projects, ProjectRouter) else ""
+                    if guidance or fingerprint:
+                        note_key = hashlib.sha256((note_key + guidance + fingerprint).encode()).hexdigest()
                     batches = dreamer_notes.read(review_path, note_key)
                 wiki_rows, editable, sources = context_pages(
                     pages, wiki_sha, wiki, state, rows, page_limit, body_limit, blocked=bool(entries),
@@ -299,6 +301,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     summary = {"mode": "forget" if forget_pass else ("ingest" if rows else "review"),
                "raw_sha": raw_sha, "wiki_base": wiki_sha, "dry_run": dry_run,
                "changes": sorted(changes), "episodes_examined": len(rows), "last_batch_size": batch_size}
+    if isinstance(projects, ProjectRouter):
+        summary.update(projects.stats)
     if graph and graph.results:
         summary["wiki_lookups"] = len(graph.results)
         summary["wiki_fetched"] = len(graph.rows)
@@ -354,9 +358,10 @@ def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
             episodes_examined += result["episodes_examined"]
             if summary is None:
                 summary = result.copy()
-            elif "wiki_lookups" in result:
-                for key in ("wiki_lookups", "wiki_fetched"):
-                    summary[key] = summary.get(key, 0) + result[key]
+            else:
+                for key in ("wiki_lookups", "wiki_fetched", "project_lookups", "project_fetched", "project_unavailable"):
+                    if key in result:
+                        summary[key] = summary.get(key, 0) + result[key]
             if "reflection" in result:
                 previous = summary.get("reflection", {}) if passes > 1 else {}
                 latest = result["reflection"]

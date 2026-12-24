@@ -85,7 +85,7 @@ class ReadSession:
                 break
         raise ValueError("Invalid MCP response")
 
-    def discover(self, spec):
+    def tools(self):
         init = self._send("initialize", {"protocolVersion": VERSIONS[0], "capabilities": {},
                                         "clientInfo": {"name": "dreamer", "version": "1"}})
         if init["protocolVersion"] not in VERSIONS or "tools" not in init["capabilities"]:
@@ -102,6 +102,10 @@ class ReadSession:
             if not page.get("nextCursor"):
                 break
             params = {"cursor": page["nextCursor"]}
+        return tools
+
+    def discover(self, spec):
+        tools = self.tools()
         for op in ("read", "search"):
             rule = spec.get(op)
             if not rule or rule["tool"] not in tools:
@@ -116,10 +120,13 @@ class ReadSession:
                     and schema.get("properties", {}).get(field, {}).get("type") == "string"):
                 self.reads[op] = rule
 
+    def call_tool(self, name, arguments):
+        return self._send("tools/call", {"name": name, "arguments": arguments})
+
     def call(self, operation, value, *, expected_url=None):
         rule = self.reads[operation]
         arguments = {**rule.get("fixed", {}), rule["argument"]: value}
-        result = self._send("tools/call", {"name": rule["tool"], "arguments": arguments})
+        result = self.call_tool(rule["tool"], arguments)
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
         return decode_result(result, rule, expected_url, token)
 

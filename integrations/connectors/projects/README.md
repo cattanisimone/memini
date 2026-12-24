@@ -1,5 +1,7 @@
 # Projects
 
+These connectors import issue cards. To verify source files and commit history from Dreamer, configure [project references](../../../docs/project-sources.md).
+
 | Profile | What you supply | How it works |
 | --- | --- | --- |
 | `github-gh` | Existing authorized GitHub CLI login | Built-in reader for issue cards on organization boards. |

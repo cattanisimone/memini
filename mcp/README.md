@@ -181,7 +181,7 @@ Each file read permits up to 80 lines, 8 KiB returned and a 128 KiB UTF-8 blob. 
 
 Project file reads, path histories and directory listings consult the current wiki forget ledger. A composite project citation covers its file path across revisions and any identical blob. Dedicated `project-file-…` and `project-blob-…` IDs select each target separately. An unresolved legacy identifier blocks reads until reconciled. The gateway rejects a response if the ledger changed during retrieval. Project operations do not mutate Git, clone repositories or populate the index. Ordinary `search` continues to query the wiki.
 
-The local Dreamer uses the same reference format. See the [Dreamer project reader](../docs/project-sources.md).
+The [Dreamer project reader](../docs/project-sources.md) can separately use local Git, GitHub CLI, an App or GitHub MCP. The gateway does not inherit these permissions. For a project key, `explain` accepts a matching immutable GitHub or `git-local://` citation regardless of the Raw store location. It never opens a worker checkout.
 
 GitHub API references cover [installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app), [commit comparisons](https://docs.github.com/en/rest/commits/commits#compare-two-commits) and [Git tree modes](https://docs.github.com/en/rest/git/trees#get-a-tree).
 

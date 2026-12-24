@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {brainTools} from "./service.mjs";
-import {passageRefs} from "./retrieval.mjs";
+import {explainPage,passageRefs} from "./retrieval.mjs";
 
 const base="http://127.0.0.1:8765/git", sha="a".repeat(40);
 const wiki={repo:"sample/wiki", head:async()=>sha, read:async path=>
@@ -27,4 +27,17 @@ test("passage references match the exact configured base and preserve line valid
   assert.equal(passageRefs(row,"sample/raw"),undefined);
   ref.resource=ref.resource.replace("L2-L4","L4-L2");
   assert.equal(passageRefs(row,"sample/raw",base),undefined);
+});
+
+test("explain preserves project pins independently of the Raw store location",()=>{
+  for (const prefix of ["git-local://","https://github.com/","file:///"]) {
+    const key="project-"+"1".repeat(32)+"-"+"2".repeat(40)+"-"+"3".repeat(20);
+    const resource=prefix+"sample/demo/blob/"+sha+"/docs/plan.md#L1-L5";
+    const text="- [decision] @valid[2025-01-01,) Adopt the plan. [^"+key+"]\n[^"+key+"]: <"+resource+">";
+    const meta={sources:[{id:key,resource}]};
+    for (const origin of [base,undefined]) {
+      const [row]=explainPage(text,meta,"sample/wiki",{},"sample/raw",origin).claims;
+      assert.deepEqual(row.direct_refs,prefix==="file:///"?[]:[{key,resource}]);
+    }
+  }
 });

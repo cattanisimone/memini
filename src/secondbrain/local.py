@@ -101,23 +101,40 @@ def model_name(provider, model):
     return model or options[provider][0]
 
 
+def project_settings(root):
+    path = root / "projects.json"
+    if path.exists() or path.is_symlink():
+        os.environ["BRAIN_PROJECTS_FILE"] = str(path)
+        os.environ.update(BRAIN_RAW_REPO="local/raw", BRAIN_WIKI_REPO="local/wiki")
+
+
 def publish(root, args):
     from . import dreamer, dreamer_model, dreamer_profile
     profile = dreamer_profile.load(root / "instance.toml")
     model = offline_notes
     name = model_name(args.provider, args.model)
     if args.provider != "offline":
+        project_settings(root)
         os.environ.update(BRAIN_DREAM_PROVIDER=args.provider, BRAIN_DREAM_MODEL=name)
         model = partial(dreamer_model.call_subscription, provider=args.provider, model=name,
                         guidance=profile.guidance)
     with dreamer.local_lock() as notes:
         return dreamer.run_pending(LocalStore(root, "raw"), LocalStore(root, "wiki", write=True),
+                                   project_scope=dreamer.open_project_scope,
                                    model=model, chunk_chars=16000, batch_size=2, body_limit=24000,
                                    review_when_idle=args.provider != "offline" and profile.review_when_idle,
                                    page_limit=profile.page_limit, review_path=notes)
 
 
 def execute(root, cfg, args):
+    if args.action == "check-project":
+        from .project_providers import check_project
+        project_settings(root)
+        provider = args.provider or cfg.get("provider", "offline")
+        model = model_name(provider, None if args.provider else cfg.get("model"))
+        if model:
+            os.environ.update(BRAIN_DREAM_PROVIDER=provider, BRAIN_DREAM_MODEL=model)
+        return check_project(args.repo, args.path)
     if args.action == "status":
         return {"root": str(root), "mode": "local", "port": cfg["port"],
                 "search": "vector" if (root / "vector.active").is_file() else "lexical",

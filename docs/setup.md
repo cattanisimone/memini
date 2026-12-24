@@ -64,7 +64,8 @@ Create a GitHub App for the new instance and install it only on its Raw and Wiki
 | Indexer | Read Wiki |
 | MCP | Read Wiki, write Raw if capture is enabled |
 | [Optional extractor](extractors.md) | Read one authorized source, read and write only its private Raw destination |
-| Optional project reader | Read only selected project repositories through a separate App |
+| [Dreamer project reader](project-sources.md) | Read selected repositories with local Git, GitHub CLI, GitHub MCP or a separate read-only App |
+| Gateway project tools | Read selected GitHub repositories with a separate read-only App |
 
 Set the [instance policy](dreamer-sources.md#instance-policy) before choosing a connector. Identify the permitted provider, fallback, document collections and operations. If the instance already has a native connector such as Notion in Claude Code, [check the scheduled launcher](dreamer-sources.md#check-native-access) first. Use a private `BRAIN_DREAM_SOURCES_FILE` for [native Claude Code connectors](dreamer-sources.md#use-a-native-claude-code-connector) or direct worker endpoints. For a shared Claude Code profile, [pin each native connector](dreamer-sources.md#pin-one-connector) to keep unrelated servers from starting. Leave the file variable unset to disable both.
 

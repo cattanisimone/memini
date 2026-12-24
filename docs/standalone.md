@@ -74,6 +74,8 @@ Run `memini local dream` before searching for a new note. Read-only clients cann
 
 ## Choose a model
 
+For optional [project access](project-sources.md), add a private `projects.json` in the instance directory. Test a read with `memini local --root "$INSTANCE" check-project example-team/aurora`. Model-backed Dreamer runs can cite a verified file even when both memory stores are local. Offline transcription ignores these settings. Back up this access policy separately.
+
 During guided setup you can save a provider and model for this instance. For unattended setup the equivalent is `memini init --local --provider claude --model sonnet`. Memini keeps the preference in `memini.json`. Both the first note and plain `memini local dream` stay offline. Running `memini local dream --configured` explicitly uses that saved choice for one pass. Selecting a hosted model may incur usage charges and sends selected excerpts to its provider.
 
 Use the default offline writer first. To send selected Raw and Wiki excerpts to a provider, sign in under the worker's account and explicitly choose **one** of the following commands for that pass.
