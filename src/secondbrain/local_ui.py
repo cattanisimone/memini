@@ -132,6 +132,8 @@ def serve_ui(root, cfg):
         readers += b' data-components="' + html.escape(json.dumps(extra), quote=True).encode("ascii") + b'"'
     if (root / export_policy.POLICY).exists() and export_policy.load(root).get("targets"):
         readers += b' data-exports="configured"'
+    if (root / "projects.json").is_file():
+        readers += b' data-projects="present"'
     if (root / backup.SETTINGS).is_file():
         readers += b' data-backup="configured"'
     with Server("127.0.0.1", cfg["port"], LocalReader(root), handler=LocalHandler) as server:

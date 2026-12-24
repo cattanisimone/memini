@@ -110,7 +110,7 @@ def _read_only(tools, name):
     return hints.get("readOnly") is True and hints.get("destructive", False) is False
 
 
-def _verify(channel, server, connector, *required):
+def _verify(channel, server, connector, *required, source="claudeai"):
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         servers = channel.request("mcp_status", deadline)["mcpServers"]
@@ -124,7 +124,7 @@ def _verify(channel, server, connector, *required):
             break
         entry = matches[0]
         if connector is None:
-            if entry.get("source") != "claudeai":
+            if entry.get("source") != source or (source == "user" and entry["name"] != server):
                 break
         else:
             # --mcp-config entries report source=dynamic, including native cloud connectors.

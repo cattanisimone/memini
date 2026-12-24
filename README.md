@@ -179,6 +179,8 @@ An optional [review of isolated pages](docs/dreamer-graph.md#review-isolated-pag
 
 [Dreamer can follow Wiki links](docs/dreamer-graph.md) to check dependent decisions before publishing an update. It can read up to two extra pages from the same context. The original evidence and validated edits stay in Git.
 
+[Read Git projects from Dreamer](docs/project-sources.md) using local checkouts, an existing GitHub CLI login, a GitHub App or a compatible GitHub MCP server. Give each repository one route. Check access with `memini local check-project example-team/aurora` before using a model. Raw and Wiki can stay local.
+
 Each installation decides which document sources and operations it permits. [Check how the scheduled Dreamer accesses a connector](docs/dreamer-sources.md#can-dreamer-use-my-existing-connector). The standard worker can use a [native Claude Code connector](docs/dreamer-sources.md#use-a-native-claude-code-connector) or a direct MCP endpoint to clarify a reference in Raw. [Pin a native connector](docs/dreamer-sources.md#pin-one-connector) to limit the session to one server. The Wiki keeps the original evidence and a dated document citation.
 
 [![Memory view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
@@ -272,7 +274,9 @@ Memini is a personal project shared for technical review. See the [development n
 
 ## Design influences
 
-The [GitHub Projects schema](https://docs.github.com/en/graphql/reference/projects) informs the optional issue-card reader. [MCP tool discovery](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and the [Work IQ entity model](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) inform checks on tool schemas and resource paths. Only the direct project reader requires `gh`. Agent clients remain under instance control.
+The [GitHub MCP Server tool definitions](https://github.com/github/github-mcp-server/tree/abadc771cdadacb4de16dc59dd8faf748ee82ab6/pkg/github) informed the optional project adapter. Memini checks the repository, pins each tree and verifies returned bytes against the blob ID. Only the GitHub MCP route needs a compatible server.
+
+The [GitHub Projects schema](https://docs.github.com/en/graphql/reference/projects) informs the optional issue-card reader. [MCP tool discovery](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and the [Work IQ entity model](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) inform checks on tool schemas and resource paths. The direct board reader and the GitHub CLI project route require `gh`. Agent clients remain under instance control.
 
 [Microsoft's query rewriting guidance](https://learn.microsoft.com/en-us/azure/search/semantic-how-to-query-rewrite) informed the decision to preserve the original question and keep identifiers intact. [Bruch, Gai and Ingber](https://arxiv.org/abs/2210.11934) motivated comparing rank fusion with fixed-position insertion. The [MCP comparison](mcp/README.md#shadow-evaluation) runs with the existing search service. It adds no translation provider or external search dependency.
 

@@ -187,7 +187,10 @@ export function explainPage(text,meta,repo,{claim_id,include_history,valid_at},r
     const {prior,keys,...claim}=candidate;
     const direct_refs=[],premises=[],unresolved=[];
     for (const key of keys) {
-      const resource=sources.get(key), pin=pinnedSource(resource,base);
+      const resource=sources.get(key);
+      const pin=key.startsWith("project-")
+        ? pinnedSource(resource,"git-local:/") || pinnedSource(resource,"https://github.com")
+        : pinnedSource(resource,base);
       const target=defs.has(key)?lines[defs.get(key)].match(definition)[2].trim():"";
       if (ambiguous.has(key) || !pin || (target!==resource && target!=="<"+resource+">")) {
         unresolved.push(key);

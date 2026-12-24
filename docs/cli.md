@@ -12,6 +12,7 @@ For optional instance controls see [encrypted backups](backups.md), [classificat
 | `memini init` | Choose local, hybrid or an existing gateway interactively. |
 | `memini init --local` | Verify a first offline note in a new private directory. Use `--empty` to skip it. |
 | `memini doctor --local --query Aurora` | Check the local installation and try a real read. |
+| `memini local check-project example-team/aurora` | [Verify a project file](project-sources.md) without a model call or a write. Use `--path` to select a file other than README.md. |
 | `memini doctor --hybrid` | Check staged files offline. Deployment stays untested. |
 | `memini collectors list` | Check available [file readers](collectors.md) and opt-in flags. |
 | `memini setup --local` | Create [persistent Git stores](standalone.md) on this computer. Use `memini local --help` for the local workflow. |

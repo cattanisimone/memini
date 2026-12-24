@@ -39,7 +39,7 @@ def test_single_distribution_with_bundled_readers():
     assert core["name"] == "memini-workbench"
     assert not (ROOT / "packages/mail/pyproject.toml").exists()
     caps = json.loads((ROOT / "config/capabilities.json").read_text())
-    assert caps["dreamer_graph"] == 1
+    assert caps["dreamer_graph"] == caps["dreamer_project_providers"] == 1
     assert caps["source_connectors"] == 1
     assert caps["worker_interpreter"] == caps["bundled_collectors"] == 1
     assert caps["collector_writer"] == caps["idea_profiles"] == caps["capture_exclusions"] == caps["local_components"] == 1
@@ -103,7 +103,9 @@ def test_release_is_pinned_repeatable_and_installable(tmp_path):
         assert not any("memini-collector-mail" in dep for dep in meta.get_all("Requires-Dist", []))
         assert z.read("secondbrain/ui/favicon.svg") and z.read("secondbrain/ui/wiki-atlas.js")
         assert z.read("secondbrain/mcp/standalone.mjs")
-        assert all(z.read(f"secondbrain/{mod}.py") for mod in ("dreamer_graph", "collectors", "diagnostics", "onboarding", "backup", "export_policy"))
+        assert all(z.read(f"secondbrain/{mod}.py") for mod in (
+            "dreamer_graph", "collectors", "diagnostics", "onboarding", "backup", "export_policy",
+            "project_reader", "project_commands", "project_providers", "project_mcp"))
         assert z.read("secondbrain/deploy/supabase/functions/memini-mcp/index.ts")
         assert z.read("secondbrain/config/jobs.example.json")
         for module in ("source_catalog", "sources", "source_github", "source_google", "source_agents"):

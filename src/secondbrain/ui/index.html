@@ -2131,7 +2131,7 @@ const ARCH_LAYOUTS = {
         ["dream","wiki","M748 319H672","Read / edit",680,306,"major"],
         ["wiki","index","M580 354V474H830V650","Read Wiki",679,461,""],
         ["index","db","M748 685H672","Index",694,672,"major"],
-        ["projects","dream","M580 162V210H838V284","Read projects",622,197,"secondary"],
+        ["projects","dream","M580 162V210H838V284","Read Git",622,197,"secondary"],
         ["raw","dream","M872 162V284","Read",882,197,"major"],
         ["ext","raw","M982 127H922",null,null,null,"major"],
         ["mail","raw","M982 237H950V127",null,null,null,"branch"],
@@ -2181,7 +2181,7 @@ const ARCH_LAYOUTS = {
         ["hooks","capture","M974 876V843","Send",986,864,""],
         ["capture","raw","M974 773V736H631V706","Write to Raw",804,728,""],
         ["raw","dream","M570 636V574","Read evidence",582,592,"major"],
-        ["projects","dream","M352 636V586H523V574","Read projects",367,604,"secondary"],
+        ["projects","dream","M352 636V586H523V574","Read Git",367,604,"secondary"],
         ["observer","portfolio","M570 998V843","Read inventory",582,887,"secondary"],
         ["dream","wiki","M570 504V433","Read / edit",583,459,"major"],
         ["wiki","index","M662 398H729V509H790","Read Wiki",739,461,""],
@@ -2308,7 +2308,7 @@ const ARCH_LAYOUTS = {
         ["imports","raw","M468 297H490V216",null,null,null,"branch"],
         ["portfolio","raw","M468 367H490V297",null,null,null,"branch"],
         ["raw","dream","M651 260V320H505V426H386V442","Read evidence",514,311,"major"],
-        ["dream","projects","M468 455H537V381H616","Read projects",520,370,"secondary"],
+        ["dream","projects","M468 455H537V381H616","Read Git",520,370,"secondary"],
         ["dream","wiki","M468 491H606","Read / edit",524,480,"major"],
         ["wiki","index","M698 502V586H468","Read Wiki",536,574,""],
         ["index","db","M468 607H914","Publish index",706,598,"major"],
@@ -2384,7 +2384,7 @@ const ARCH_LAYOUTS = {
         ["portfolio","raw","M216 455H354",null,null,null,"branch"],
         ["observer","portfolio","M134 615V490","Read inventory",150,545,"secondary"],
         ["raw","dream","M403 615V535H531V490","Read evidence",412,527,"major"],
-        ["projects","dream","M582 615V490","Read projects",591,554,"secondary"],
+        ["projects","dream","M582 615V490","Read Git",591,554,"secondary"],
         ["dream","wiki","M630 490V534H753V615","Read / edit",657,526,"major"],
         ["wiki","index","M806 615V490","Read Wiki",818,552,""],
         ["index","db","M888 455H935V891H898","Publish index",941,708,"major"],
@@ -2435,10 +2435,12 @@ function archLayout(){
 // Direct relationships stay visible in the inspector even when the map bundles
 // multiple operations between the same two hosts into one arrow.
 const ARCH_LINKS = [
+  ['dream','projectReads','Select approved repository'], ['projectReads','dream','Verify Git revision'],
+  ['projects','projectReads','Read Git objects'],
   ['dream','docChecks','Send approved lookup'], ['docChecks','dream','Return untrusted excerpt'],
   ['ext','chatgpt','Drive Chrome'], ['ext','raw','Publish export'], ['mail','raw','Write selected facts'],
   ['imports','raw','Import'], ['observer','portfolio','Read inventory'], ['portfolio','raw','Write changes'],
-  ['raw','dream','Read evidence'], ['projects','dream','Read references'], ['wiki','dream','Explore pinned Wiki links'],
+  ['raw','dream','Read evidence'], ['projects','dream','Read pinned Git references'], ['wiki','dream','Explore pinned Wiki links'],
   ['dream','wiki','Publish cited pages, syntheses and verified links'],
   ['db','dream','Rank current Wiki neighbors'],
   ['wiki','index','Read changes'], ['index','db','Publish index'], ['mcp','wiki','Fetch, explain and changes'],
@@ -2459,7 +2461,8 @@ const ARCH_LINKS = [
   ['db','benchmark','Read snapshot'], ['benchmark','reports','Save scores'], ['reports','quality','Read scores']
 ];
 const archDetails = {
-  dream: ['docChecks'],
+  dream: ['docChecks','projectReads'],
+  projects: ['projectReads'],
   db: ['rank','sampler','benchmark'],
   mcp: ['capture','rank'],
   ideator: ['pairs','draft','gates'],
@@ -2533,6 +2536,7 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
+  projectReads: ['Project access', 'Mac worker · optional', 'The worker reads local Git HEAD under an approved folder or uses a GitHub App, GitHub CLI (gh) or GitHub MCP through Claude Code or an HTTP endpoint. Remote reads send repository and file identifiers. Selected excerpts can reach the configured model. Each repository uses one route. A denial never switches accounts. Only verified revisions can be cited.'],
   docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. A pinned connector limits each Claude session to one configured server. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
   pairs:['Pair selection','Up to 32 pairs','Ideator matches page identifiers and content hashes to the index. It reuses existing vectors and selects pairs from distinct eligible pages.'],
@@ -2564,7 +2568,7 @@ const ARCH_NODES = {
   hooks: ['Capture hooks', 'Codex · Claude Code', 'Local agents queue conversation capture for the MCP gateway. The worker checks configured project and transcript exclusions before reading or retrying.'],
   capture: ['Capture MCP', 'Gateway write tool', 'Clients with the brain:capture scope can write to Raw through the same gateway that serves retrieval.'],
   raw: ['Raw', 'Private GitHub repo', 'memini-raw preserves source evidence, captures and extraction checkpoints. Configured historical aliases preserve evidence identity across recorded folder moves.', ['raw'], 'raw'],
-  projects: ['Project repositories', 'Pinned Git references', 'Dreamer and MCP project tools read authorized repositories, when configured. Wiki pages can cite a pinned file without copying its contents.'],
+  projects: ['Project repositories', 'Pinned Git references', 'The reference deployment shows private GitHub repositories. Dreamer can also read local clones on the Mac worker. The separate gateway project tools use a GitHub App. Wiki pages cite a pinned file without copying its contents.'],
   observer: ['example-inventory', 'External Git repo', 'Example external data source. The Portfolio collector reads the verified inventory. Dreamer accesses this repository through project references.'],
   dream: ['Dreamer', 'Scheduled worker', 'Dreamer can follow two hops in a pinned Wiki snapshot, check dependent pages and search within the same context. The worker may send up to two extra pages to the model. Publication still requires validation. Manual link review ranks isolated pages against current vectors in their own context. The configured model checks cited excerpts twice before an approved run can add a related_to link. Raw stays read-only. Dreamer records its version on generated text. Each existing review window can recheck one older page. Unchanged pages get a checkpoint receipt. Topic upgrades share the daily limit. Daily topic review compares independent sources in one context. A second model call checks a proposed answer. The worker withdraws unchanged machine-written answers when their premises change. Checks repeated cited statements after a backfill on request. Reads Raw, the existing Wiki and project references. The checkpoint records how each new MCP capture was handled, including duplicates and mixed fragments. Indexing requires separate verification. Optional instance guidance goes to the selected model during ingestion and idle review. The worker can skip idle review and keeps withdrawal checks active. Idle reviews use short-lived local page hashes to vary optional choices. Review pairs cited names and project overviews. People and project backfill uses existing Wiki citations and can store optional progress receipts in Wiki. Review compares reordered titles, overlapping prose and project overviews. New title collisions trigger a comparison before publication. Retiring a page requires retaining its sources. The Wiki index highlights project overviews using existing links. Compares possible duplicates and validates typed links before publishing cited knowledge to Wiki. Codex is the default, with Claude Code on quota exhaustion.', ['dreamer', 'checkpoint', 'pending'], 'checkpoint'],
   wiki: ['Wiki', 'Private GitHub repo', 'memini-wiki is the primary knowledge base. It holds curated pages, typed links by stable page ID and evidence citations. Only Wiki citations affect Atlas. Atlas uses links and local affinity to place whole islands. The Inspector explains territory similarity, shared classifications and independent placement. Only explicit connections draw lines. Capture outcomes stay outside pages and search. The Inspector groups directly cited passages, separates unresolved citations from unknown origins and shows dated decisions. Other page references stay folded. Pinned external links open in GitHub with your own access.', ['wiki', 'checkout'], 'wiki'],
@@ -2660,6 +2664,13 @@ if (standalone) {
     for(const pair of Object.values(grid)) pair[1]++;
     grid.reader=[1,0];
     ARCH_LINKS.push(['reader','raw',action]);
+  }
+  if(document.documentElement.dataset.projects){
+    if(!components.reader)for(const pair of Object.values(grid)) pair[1]++;
+    grid.projectReads=[2,0];
+    ARCH_NODES.projectReads[1]='Settings present';
+    ARCH_NODES.projectReads[2]='A settings file exists. Run check-project to verify access. '+ARCH_NODES.projectReads[2];
+    ARCH_LINKS.push(['projectReads','dream','Read pinned Git references']);
   }
   for(const [key,view] of Object.entries(ARCH_LAYOUTS)){
     for(const dir of ['lr','tb']){

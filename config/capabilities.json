@@ -2,6 +2,7 @@
   "claude_json_fence": 1,
   "dreamer_profile": 1,
   "dreamer_graph": 1,
+  "dreamer_project_providers": 1,
   "entity_receipts": 1,
   "extended_review": 1,
   "ideator_feedback": 1,
