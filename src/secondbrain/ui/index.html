@@ -522,58 +522,71 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .host-link,.host-link *{cursor:pointer;pointer-events:all}.host-link:hover .arch-zone-name{fill:var(--ink);text-decoration:underline}
 .idea-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin:12px 0;color:var(--muted)}
 .workspace-main:has(.idea-page){padding-bottom:0;overflow:hidden}
-.idea-page{height:100%;display:flex;flex-direction:column;max-width:1670px;margin:auto;--wash:var(--soft);--accent:var(--volume);overflow-wrap:anywhere}
+/* The Skills shadow tree inherits the same review layout and workspace theme. */
+.idea-page,#skills-host{
+  --review-columns:clamp(290px,30%,440px) minmax(0,1fr);
+  --review-header:18px 0 14px;--review-gap:20px;--review-control:32px;
+  --review-selection:inset 2px 0 var(--atlas-focus);
+  max-width:1530px;margin:auto;overflow-wrap:anywhere;display:flex;flex-direction:column}
+#skills-host{min-height:100%}
+.idea-page{height:100%}
 .idea-page *{box-sizing:border-box}
-.idea-page .title-row{align-items:center;margin:20px 0 15px}
+.idea-page :is(button,input,textarea){border-radius:0}
+.idea-page textarea:focus-visible{outline:2px solid var(--atlas-focus);outline-offset:2px}
+.idea-page .title-row{align-items:center;margin:0;padding:var(--review-header)}
 .idea-page button,.idea-page a{transition:background .12s}
 .idea-page button:disabled{opacity:.48;cursor:default}
 .idea-page svg{width:16px;height:16px;flex-shrink:0}
 .ir-line,.ir-btn,.ir-meta,.ir-tabs,.ir-label,.ir-foot,.ir-src{display:flex;align-items:center;gap:8px}
 .ir-between{justify-content:space-between}
 .ir-meta{font-size:12px;color:var(--muted);gap:10px;flex-wrap:wrap}
-.ir-meta kbd{font:11px var(--mono);padding:1px 5px;border:1px solid var(--line);border-radius:4px}
-.ir-tabs{gap:20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ir-meta kbd{font:11px var(--mono);padding:1px 5px;border:1px solid var(--line)}
+.ir-tabs{gap:var(--review-gap);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .ir-tabs button{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;border-bottom:2px solid transparent;padding:8px 0 11px}
-.ir-tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);font-weight:550}
-.ir-tabs span{font-size:11px;background:var(--soft);border-radius:6px;min-width:20px;padding:1px 5px}
-.ir-tabs [aria-pressed=true] span{background:var(--wash);color:var(--accent)}
-.ir-btn{font-size:13px;font-weight:500;justify-content:center;min-height:33px;padding:6px 11px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:var(--paper)}
-.ir-btn:hover:not(:disabled),.ir-src:hover,.idea-row:hover{background:var(--soft)}
+.ir-tabs button:hover{color:var(--ink)}
+.ir-tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--atlas-focus);font-weight:600}
+.ir-tabs span{font-size:11px;background:var(--soft);min-width:20px;padding:1px 5px}
+.ir-tabs [aria-pressed=true] span{background:var(--sel);color:var(--ink)}
+.ir-btn{font-size:12px;font-weight:500;gap:6px;justify-content:center;min-height:var(--review-control);padding:5px 10px;border:1px solid var(--line);color:var(--ink);background:var(--paper)}
+.ir-btn:hover:not(:disabled){background:var(--soft);border-color:var(--edge-dim)}
+.ir-src:hover,.idea-row:hover{background:var(--soft)}
 .ir-btn.primary{background:var(--ok);color:var(--paper);border-color:transparent}
 .ir-btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--ok) 86%,var(--ink))}
 .ir-btn.negative{color:var(--danger)}
 .ir-btn.flat{border-color:transparent;background:none}
-.ir-grid{flex:1;min-height:0;display:grid;grid-template-columns:clamp(290px,30%,440px) minmax(0,1fr)}
+.ir-grid{flex:1;min-height:0;display:grid;grid-template-columns:var(--review-columns)}
 .ir-list,.ir-reading{min-width:0;min-height:0;display:flex;flex-direction:column}
 .ir-list{border-right:1px solid var(--line);padding:16px 14px 0 0;gap:12px}
-.ir-find{border:1px solid var(--line);border-radius:7px;padding:7px 10px;color:var(--muted);gap:9px}
-.ir-find:focus-within{border-color:var(--accent)}
+.ir-find{border:1px solid var(--line);min-height:var(--review-control);padding:5px 10px;color:var(--muted);gap:8px}
+.ir-find:focus-within{border-color:var(--atlas-focus);box-shadow:inset 0 0 0 1px var(--atlas-focus)}
 .ir-find input{width:100%;min-width:0;outline:none!important;color:var(--ink);font:inherit}
+.ir-find input::placeholder,.ir-foot textarea::placeholder{color:var(--muted);opacity:1}
 .ir-stack,.ir-scroll{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
-.idea-row{display:block;width:100%;padding:14px;text-align:left;border:1px solid transparent;border-radius:9px;margin-bottom:5px}
-.idea-row[aria-current=true]{border-color:color-mix(in srgb,var(--accent) 25%,var(--line));background:var(--wash)}
-.idea-row strong{display:block;font-size:14px;font-weight:550;line-height:1.42;margin:7px 0 5px;letter-spacing:-.01em}
-.idea-row .ir-preview{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.idea-row{display:block;width:100%;padding:12px;text-align:left;border-bottom:1px solid var(--line)}
+.idea-row[aria-current=true]{background:var(--sel);box-shadow:var(--review-selection)}
+.idea-row:focus-visible{outline-offset:-2px}
+.idea-row strong{display:block;font-size:14px;font-weight:600;line-height:1.42;margin:7px 0 5px;letter-spacing:-.01em}
+.idea-row .ir-preview{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12px;line-height:1.55;color:var(--muted)}
 .ir-kind{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--kind);font-size:12px}
 .ir-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px 26px;gap:10px}
-.ir-bar .ir-btn{min-height:26px;padding:3px 6px}
+.ir-bar .ir-btn{min-height:28px;padding:3px 6px}
 .ir-content{max-width:830px;margin:auto;padding:10px clamp(16px,3vw,52px) 25px}
-.ir-content h2{font-size:clamp(20px,1.65vw,27px);line-height:1.27;font-weight:580;letter-spacing:-.026em;margin:4px 0 16px}
-.ir-content p{font-size:14.5px;line-height:1.63;margin:6px 0 0;white-space:pre-line}
-.ir-content code{font:13px var(--mono);background:var(--soft);padding:1px 4px;border-radius:3px}
+.ir-content h2{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.025em;margin:4px 0 16px}
+.ir-content p{font-size:14px;line-height:1.55;margin:6px 0 0;white-space:pre-line}
+.ir-content code{font:13px var(--mono);background:var(--soft);padding:1px 4px}
 .ir-label,.ir-content summary{font-size:13px;font-weight:560}
 .ir-label{margin:19px 0 3px}
-.ir-step{padding:14px 17px;border-radius:9px;margin:18px 0;background:color-mix(in srgb,var(--mineral-jade) 7%,var(--paper));border-left:3px solid var(--mineral-jade)}
+.ir-step{padding:12px 14px;margin:16px 0;background:color-mix(in srgb,var(--ok) 6%,var(--paper));border-left:3px solid var(--ok)}
 .ir-step .ir-label{color:var(--ok);margin:0}
 .ir-content details{border-top:1px solid var(--line)}
 .ir-content summary{cursor:pointer;padding:13px 0}
 .ir-content summary span{color:var(--muted);font-weight:400;margin-left:10px;font-size:12px}
 .ir-content details p,.ir-event{color:var(--muted);font-size:13px;margin:0 0 14px}
-.ir-src{padding:7px 4px;color:var(--accent);text-decoration:none;font-size:13px;border-radius:5px}
+.ir-src{padding:7px 4px;color:var(--ink);text-decoration:none;font-size:13px}
 .ir-src:last-child{margin-bottom:10px}
 .ir-src svg:last-child{margin-left:auto}
 .ir-foot{flex-direction:column;align-items:stretch;gap:9px;border-top:1px solid var(--line);padding:13px 0 16px 24px}
-.ir-foot textarea,.ir-foot input{font:inherit;line-height:1.45;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.ir-foot textarea,.ir-foot input{font:inherit;line-height:1.45;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:8px 10px}
 .ir-foot textarea{width:100%;display:block;min-height:38px;max-height:100px;resize:vertical}
 .ir-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ir-actions .ir-push{margin-left:auto}
@@ -582,8 +595,8 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 .ir-note{padding:9px 12px;color:var(--ok);background:var(--rail);border-bottom:1px solid var(--line)}
 .ir-error{color:var(--danger)}
 .ir-back{display:none}
-@media(max-width:1050px){.ir-grid{grid-template-columns:260px minmax(0,1fr)}.ir-actions .ir-btn{font-size:12px;padding:5px 7px}.ir-bar,.ir-foot{padding-left:12px}.ir-meta.ir-keys{display:none}.ir-tabs{gap:13px}}
-@media(max-width:875px){.ir-grid{display:flex}.ir-grid>*{width:100%}.ir-list{padding-right:0;border:0}.ir-grid.open .ir-list,.ir-grid:not(.open) .ir-reading{display:none}.ir-back{display:flex}.ir-tabs{gap:8px}.ir-bar,.ir-foot{padding-left:0}.ir-content{padding-inline:3px}.ir-tabs button{font-size:12px}.ir-tabs span{min-width:15px}.ir-actions{gap:4px}}
+@media(max-width:1050px){.idea-page,#skills-host{--review-columns:260px minmax(0,1fr);--review-gap:13px}.ir-actions .ir-btn{font-size:12px;padding:5px 7px}.ir-bar,.ir-foot{padding-left:12px}.ir-meta.ir-keys{display:none}}
+@media(max-width:875px){.ir-grid{display:flex}.ir-grid>*{width:100%}.ir-list{padding-right:0;border:0}.ir-grid.open .ir-list,.ir-grid:not(.open) .ir-reading{display:none}.ir-back{display:flex}.idea-page,#skills-host{--review-gap:8px}.ir-bar,.ir-foot{padding-left:0}.ir-content{padding-inline:3px}.ir-tabs button{font-size:12px}.ir-tabs span{min-width:15px}.ir-actions{gap:4px}}
 .dm-prior{position:absolute;left:11%;width:78%;height:2px;background:var(--baseline);box-shadow:0 0 0 1px var(--paper);pointer-events:none}
 .dm-legend span.prior-key:before{width:15px;height:2px;background:var(--baseline);border-radius:0;vertical-align:middle}
 .dm-delta{display:grid;grid-template-columns:1fr 1.15fr auto;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-size:12px;margin:12px 0}
@@ -698,7 +711,14 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .raw-queue{gap:4px;font-size:11px}
  .workspace-main:has(.idea-page){overflow:auto}
  .idea-page{height:auto;min-height:100%}
- .idea-page .title-row{margin:10px 0;gap:8px}
+ .idea-page,#skills-host{--review-header:10px 0;--review-control:40px}
+ .idea-page .title-row{gap:8px}
+ .ir-tabs span[data-empty]{display:none}
+ .ir-tabs{justify-content:space-between}
+ .ir-tabs button{min-height:40px;gap:4px}
+ .ir-bar .ir-btn{min-width:40px}
+ .ir-find input{font-size:16px}
+ .ir-actions{row-gap:8px}
  .ir-grid,.ir-stack,.ir-scroll{flex:auto;overflow:visible}
  .ir-bar,.ir-foot{padding-left:0;flex-wrap:wrap}
  .ir-reading .ir-bar{position:sticky;top:0;z-index:2;background:var(--paper)}
@@ -737,7 +757,6 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 @media(prefers-reduced-motion:no-preference){.btn,.ctl,.relational-feature,.arch-node-box{transition:background .14s,border-color .14s,fill .18s,stroke .14s}}
 .phone-top>span{font:700 22px/1 var(--sans);letter-spacing:-.05em}.phone-top>span small{font:11px system-ui;letter-spacing:0}
 
-.idea-page{--accent:var(--atlas-focus)}
 .dm-panel{box-shadow:inset 0 1px var(--hair)}
 
 @media(min-width:761px){.graph-title{margin-top:14px;gap:12px}.graph-title h1{font-size:24px;line-height:1.2;font-weight:650;letter-spacing:-.035em}}
@@ -2908,8 +2927,8 @@ function ideasView(){
  const rows=irRows(),d=ir.page,pos=rows.findIndex(r=>r.id===ir.id);
  const empty=ir.search?'No matching ideas':ir.tab==='inbox'?'Inbox clear':'No ideas here yet';
  return `<section class="idea-page"><div class="title-row"><div class="ir-line"><h1>Ideas</h1></div>
- <div class="ir-line"><div class="ir-meta ir-keys"><kbd>J</kbd><kbd>K</kbd> Navigate</div>${irBtn(ir.loading?'Refreshing…':'Refresh','ideasReload','','refresh','flat',ir.loading)}</div></div>
- <nav class="ir-tabs" aria-label="Idea queues">${Object.entries(irTabs).map(([id,label])=>`<button ${act('ideasFilter',id)} aria-pressed="${ir.tab===id}" ${ir.busy||ir.loading?'disabled':''}>${label} <span>${ir.items?ir.items.filter(r=>irBucket(r)===id).length:'–'}</span></button>`).join('')}</nav>
+ <div class="ir-line"><div class="ir-meta ir-keys"><kbd>J</kbd><kbd>K</kbd> Navigate</div>${irBtn(ir.loading?'Refreshing…':'Refresh','ideasReload','','refresh','',ir.loading)}</div></div>
+ <nav class="ir-tabs" aria-label="Idea queues">${Object.entries(irTabs).map(([id,label])=>{const count=ir.items?ir.items.filter(r=>irBucket(r)===id).length:null;return `<button ${act('ideasFilter',id)} aria-pressed="${ir.tab===id}" ${ir.busy||ir.loading?'disabled':''}>${label} <span ${count===0?'data-empty':''}>${count??'–'}</span></button>`}).join('')}</nav>
  ${ir.err?`<div role="alert" class="ir-note ir-error">${esc(ir.err)} · Use Refresh to reload.</div>`:ir.note?`<div role="status" class="ir-note ir-line ir-between">${esc(ir.note)}${irBtn('Close','ideaNotice','','dismiss','flat')}</div>`:''}
  <div class="ir-grid ${ir.open?'open':''}"><aside class="ir-list"><label class="ir-find ir-line">${irIcon('search')}<input type="search" id="ir-search" aria-label="Search this queue" placeholder="Search this queue" value="${esc(ir.search)}" ${ir.busy||ir.loading?'disabled':''}></label>
  <div class="ir-stack">${rows.map(r=>`<button class="idea-row" ${act('ideaOpen',r.id)} aria-current="${ir.id===r.id}" ${ir.busy||ir.loading?'disabled':''}><span class="ir-meta ir-between">${irKind(r)}<time>${irDate(r.created_at)}</time></span><strong>${esc(r.title)}</strong><span class="ir-preview">${esc(r.value)}</span></button>`).join('')||`<div class="ir-empty">${ir.loading?'Loading ideas…':ir.err?'Queue unavailable':empty}</div>`}</div></aside>
