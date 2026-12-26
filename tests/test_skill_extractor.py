@@ -13,6 +13,7 @@ from secondbrain.skill_evidence import local_snapshot, sample
 
 NOW = datetime(2026, 1, 21, tzinfo=timezone.utc)
 CFG = {"mode": "auto", "prefixes": ["extractors/lab/"],
+       "topic_rules": {"check-depth": "Normalize readings to the same tide datum before comparison."},
        "topics": {"check-depth": "Check water depth when asked for a measurement."}}
 PLAN = {"name": "check-depth", "description": "Check the depth.", "operation": "create",
         "steps": ["scope", "compare", "fresh"], "ids": [0, 1, 2]}
@@ -34,14 +35,14 @@ def fake(p):
     if stage == "mine":
         return {"actions": [PLAN.copy()]}
     if stage == "verify":
-        return {"actions": [{"id": i, "success": i != 2} for i in range(3)]}
+        return {"actions": [{"id": i, "success": i != 2, "specific": True, "benefit": "correction"} for i in range(3)]}
     if stage == "cases":
         return {"actions": [{"question": f"Which reading {i}?", "correct": 0,
                              "options": ["Blue", "Green", "None"], "relevant": i < 6}
                             for i in range(10)]}
     assert "correct" not in str(p["questions"])
     active = "check-depth" in p["catalog"]
-    return {"actions": [{"id": i, "choice": int(i == 1 and not active),
+    return {"actions": [{"id": i, "choice": int(i in (1, 2) and not active),
                          "used": "check-depth" if active and i < 6 else ""} for i in range(10)],
             "_measured_tokens": 1}
 
@@ -57,6 +58,7 @@ def test_promotion_replay_withdrawal(tmp_path):
     assert r["token_saving"] is None
     f = tmp_path / "packages" / r["digest"] / "SKILL.md"
     assert "Depth confirmed" not in f.read_text()
+    assert CFG["topic_rules"]["check-depth"] in f.read_text() and r["improved_cases"] == 2
     assert run(tmp_path, model=None) == r
     second = run(tmp_path, data={}, catalog={"check-depth": f.read_text()}, now=NOW+timedelta(days=7))
     assert second["withdraw"] == ["check-depth"]
@@ -66,12 +68,12 @@ def test_observe_review_decide(tmp_path):
     assert run(tmp_path, cfg={"mode": "off"}) == {"status": "off"}
     assert run(tmp_path, cfg={**CFG, "mode": "observe"})["calls"] == 2
     assert not (tmp_path / "packages").exists()
-    r = run(tmp_path / "review", cfg={**CFG, "topics": {}})
+    r = run(tmp_path / "review", cfg={**CFG, "mode": "review"})
     assert r["status"] == "review"
     with pytest.raises(ValueError):
         worker.decide(tmp_path / "review", r["week"], "bad", True)
     assert worker.decide(tmp_path / "review", r["week"], r["digest"], False)["status"] == "rejected"
-    assert run(tmp_path / "review", cfg={**CFG, "topics": {}}, now=NOW+timedelta(days=7))["status"] == "unchanged"
+    assert run(tmp_path / "review", cfg={**CFG, "mode": "review"}, now=NOW+timedelta(days=7))["status"] == "unchanged"
 
 
 @pytest.mark.parametrize("stage", ["verify", "solve", "cases", "mine"])
@@ -139,13 +141,20 @@ def test_retirement_requires_two_checks(tmp_path):
             return {"actions": [{**PLAN, "operation": "retire", "steps": []}]}
         result = fake(p)
         if p["stage"] == "solve":
-            result["actions"][1]["choice"] = 0
+            for i in (1, 2):
+                result["actions"][i]["choice"] = 0
         return result
     current = {"check-depth": "Check water depth"}
     assert run(tmp_path, retire, catalog=current)["status"] == "recheck"
     row = run(tmp_path, retire, catalog=current, now=NOW+timedelta(days=7))
     assert row["status"] == "review"
     assert worker.decide(tmp_path, row["week"], row["digest"], True)["status"] == "approved"
+    replay = run(tmp_path, now=NOW+timedelta(days=14))
+    assert replay["status"] == "insufficient" and replay["calls"] == 1
+    fresh = pages()
+    for page in fresh.values():
+        page[0]["sources"][0]["fingerprint"] += "-new"
+    assert run(tmp_path, data=fresh, now=NOW+timedelta(days=21))["status"] == "ready"
 
 
 def test_repeated_key_and_scope(tmp_path):
@@ -153,3 +162,74 @@ def test_repeated_key_and_scope(tmp_path):
     with pytest.raises(ValueError):
         sample(pages(), [], NOW)
     assert sample(pages(), ["extractors/other/"], NOW)[0] == []
+
+
+def test_empty_is_a_valid_weekly_result(tmp_path):
+    def abstain(p):
+        assert p["stage"] == "mine" and not p["catalog"]
+        return {"actions": []}
+
+    assert worker.catalog_at(tmp_path / "missing") == {}
+    first = run(tmp_path, model=None, data={})
+    assert first["calls"] == 0 and not first.get("operation")
+    next_week = NOW + timedelta(days=7)
+    second = run(tmp_path, model=abstain, now=next_week)
+    assert second["status"] == "unchanged" and second["calls"] == 1 and not second.get("operation")
+    assert run(tmp_path, model=None, now=next_week) == second
+    assert not (tmp_path / "packages").exists()
+
+
+@pytest.mark.parametrize("change", [{"specific": False}, {"specific": "true"}, {"benefit": "none"},
+                                     {"benefit": "maybe"}, {"benefit": None}])
+def test_success_without_specific_observed_benefit_is_insufficient(tmp_path, change):
+    def weak(p):
+        result = fake(p)
+        if p["stage"] == "verify":
+            result["actions"][0].update(change)
+        return result
+
+    row = run(tmp_path, weak)
+    assert row["status"] == "insufficient" and row["calls"] == 2
+    assert not (tmp_path / "packages").exists()
+
+
+def test_no_automatic_generic_checklists(tmp_path):
+    row = run(tmp_path, cfg={**CFG, "topic_rules": {}})
+    assert row["status"] == "insufficient" and row["calls"] == 1
+
+    def custom(p):
+        result = fake(p)
+        if p["stage"] == "mine":
+            result["actions"][0]["steps"] = ["scope", "Adjust station readings to the same datum."]
+        return result
+    assert run(tmp_path / "custom", custom)["status"] == "review"
+
+
+@pytest.mark.parametrize("misses", [[set()]*3, [{1}]*3, [{6, 7}]*3, [{0, 1}, {2, 3}, {4, 5}]])
+def test_savings_or_unrepeatable_gains_do_not_justify_creation(misses):
+    trials = iter(misses)
+
+    def simulate(stage, **data):
+        result = fake(dict(stage=stage, mode="skill-extraction", **data))["actions"]
+        if stage == "solve":
+            simulate.usage = 40 if data["catalog"] else 100
+            if not data["catalog"]:
+                missed = next(trials)
+                for answer in result:
+                    answer["choice"] = int(answer["id"] in missed)
+        return result
+
+    result = worker.evaluate(simulate, "check-depth", "Measure depth", "skill", {}, [])
+    assert result["token_saving"] == .6 and result["improved_cases"] < 2
+    assert not result["passed"]
+
+
+def test_repeated_case_cannot_inflate_coverage(tmp_path):
+    def repeated(p):
+        result = fake(p)
+        if p["stage"] == "cases":
+            result["actions"][1]["question"] = " WHICH   reading 0? "
+        return result
+
+    with pytest.raises(ValueError, match="distinct"):
+        run(tmp_path, repeated)

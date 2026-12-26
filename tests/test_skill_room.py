@@ -15,6 +15,7 @@ def setup(tmp_path, monkeypatch):
     cfg = {**CFG, "mode": "review", "read_raw": False}
     root, plugin = tmp_path / "state", tmp_path / "fixture"
     plugin.mkdir()
+    worker.save(plugin/"plugin.json", {"name": "fictional", "version": "1.0.0"})
     worker.save(tmp_path/"config.json", cfg)
     for k, v in {"STATE": root, "PLUGIN": plugin, "CONFIG": tmp_path/"config.json", "DELIVERY": "1"}.items():
         monkeypatch.setenv("BRAIN_SKILL_" + k, str(v))
@@ -26,7 +27,9 @@ def setup(tmp_path, monkeypatch):
 def test_review_and_request(setup):
     state, plugin, approval = setup
     result = room.handle({"action":"read"})
+    assert result["catalog"] == [] and result["version"] == "1.0.0"
     data = result["runs"][0]
+    assert data["improved_cases"] == 2
     assert data["diff"] and len(data["evidence"]) == 3 and data["calls"] == 9
     assert data["tokens"]["candidate"] == [None]*3
     for private in ["Depth confirmed", "sources", "fingerprint", "Which reading", "extractors/"]:
