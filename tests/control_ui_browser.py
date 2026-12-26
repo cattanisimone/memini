@@ -393,6 +393,9 @@ def check_phone(browser, route_request, record_page_error):
         expect(page.locator(".dm")).to_be_visible()
         fits(".workspace-main, .dm-panel, .raw-heat")
     visit("Ideas")
+    # The initial detail fetch replaces the list even while the detail pane is hidden.
+    expect(page.locator(".ir-content h2")).to_be_attached()
+    expect(page.locator(".idea-row").first).to_be_visible()
     check_review_style(page.locator(".idea-page"))
     page.locator(".idea-row").first.tap()
     expect(page.locator(".ir-content h2")).to_be_visible()
