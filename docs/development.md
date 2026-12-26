@@ -29,6 +29,10 @@ python tests/control_ui_browser.py
 
 Optional tests can skip when dependencies or integration services are absent. Review skips with `pytest -rs`. These checks do not certify a production deployment.
 
+## Control room styling
+
+Ideas and Skills use the same title size, search fields, selected rows and square controls as the rest of the workspace. The Skills shadow tree inherits the theme, fonts and review layout variables from the host. Use the existing status colors and keep circular status markers distinct from controls. The Chromium suite checks computed styles in both themes and exercises the phone layout, review actions and settings dialog with synthetic data.
+
 ## Browser and install icons
 
 The [Cobalt Territori master](brand/memini-cobalt-glass.png) uses overlapping regions with softened corners. Use this PNG for install icons. The [original vector mark](brand/memini-cobalt-app-icon.svg) keeps its separate regions. Export the full opaque square at 180 px for the Apple touch icon and at 192 and 512 px for the web app manifest. Leave the corner mask to the operating system.

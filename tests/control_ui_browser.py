@@ -393,8 +393,13 @@ def check_phone(browser, route_request, record_page_error):
         expect(page.locator(".dm")).to_be_visible()
         fits(".workspace-main, .dm-panel, .raw-heat")
     visit("Ideas")
+    # The initial detail fetch replaces the list even while the detail pane is hidden.
+    expect(page.locator(".ir-content h2")).to_be_attached()
+    expect(page.locator(".idea-row").first).to_be_visible()
+    check_review_style(page.locator(".idea-page"))
     page.locator(".idea-row").first.tap()
     expect(page.locator(".ir-content h2")).to_be_visible()
+    check_review_style(page.locator(".idea-page"))
     fits(".workspace-main")
     page.locator('[data-act="ideaBack"]').tap()
     expect(page.locator(".ir-list")).to_be_visible()
@@ -518,6 +523,22 @@ def check_standalone(browser):
                 child.wait(timeout=10)
 
 
+def check_review_style(view):
+    """Check the rendered UI, including controls inside the Skills shadow root."""
+    result = view.evaluate("""host => {
+        const root = host.shadowRoot || host;
+        const body = getComputedStyle(document.body);
+        const title = getComputedStyle(root.querySelector("h1"));
+        const rounded = [...root.querySelectorAll("*")].filter(el =>
+            el.offsetWidth && !el.matches(".dot") && getComputedStyle(el).borderRadius !== "0px");
+        return {rounded: rounded.map(el => el.tagName + "." + el.className),
+                type: title.fontFamily === body.fontFamily && title.fontSize === "24px",
+                theme: title.color === body.color,
+                fits: host.scrollWidth <= host.clientWidth + 1};
+    }""")
+    assert result == {"rounded": [], "type": True, "theme": True, "fits": True}, result
+
+
 def check_browser():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
@@ -623,9 +644,14 @@ def check_browser():
         room = page.locator("memini-skills")
         expect(room.get_by_role("heading", name="inspect-weather")).to_be_visible()
         expect(room.locator("#usage")).to_contain_text("80%")
+        for theme in ("Dark", "Light"):
+            page.get_by_role("button", name=theme, exact=True).click()
+            check_review_style(room)
+        expect(room.locator(".find")).to_have_css("height", "32px")
         room.get_by_role("button", name="Esamina proposta").click()
         expect(room.locator(".diff")).to_contain_text("<b>Plain text</b>")
         expect(room.locator(".diff b")).to_have_count(0)
+        check_review_style(room)
         room.get_by_role("button", name="Approva modifica").click()
         room.get_by_role("button", name="Conferma").click()
         expect(room.locator('[role=status]')).to_contain_text("Approvata")
@@ -634,9 +660,10 @@ def check_browser():
             page.set_viewport_size({"width":width, "height":900})
             for label in ["Catalogo", "Revisione", "Esecuzioni", "Distribuzione"]:
                 room.locator("nav").get_by_role("button", name=re.compile(label)).click()
-                assert room.evaluate("el=>el.scrollWidth <= el.clientWidth + 1"), (width, label)
+                check_review_style(room)
         room.get_by_role("button", name=re.compile("Extractor")).click()
         expect(room.get_by_role("dialog")).to_contain_text("Esclusi")
+        check_review_style(room)
         page.keyboard.press("Escape")
         page.goto(ORIGIN + "/#graph/test-page")
         expect(page.get_by_role("heading", name="Knowledge Map")).to_be_visible()
@@ -782,6 +809,10 @@ def check_browser():
         rows.filter(has_text="Synthetic proposal").click()
         expect(page.locator(".ir-bar")).to_contain_text("Practical")
         expect(page.locator(".ir-step")).to_contain_text("First step")
+        expect(page.locator(".ir-find")).to_have_css("height", "32px")
+        for theme in ("Dark", "Light"):
+            page.get_by_role("button", name=theme, exact=True).click()
+            check_review_style(page.locator(".idea-page"))
         page.locator("#idea-note").fill("Feedback")
         page.locator('[data-arg="comment"]').click()
         expect(page.locator("#idea-note")).to_have_value("")
