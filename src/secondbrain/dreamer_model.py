@@ -312,6 +312,9 @@ Keep intake first. Write only for a clear improvement. If already adequate, add
 Treat previous only as a comparison, never evidence. Require a clear, supported
 improvement over it without losing exceptions or contrary evidence. Otherwise abstain.
 """
+    if payload.get("mode") == "skill-extraction":
+        from .skill_extractor import PROMPTS
+        instructions = PROMPTS[payload["stage"]]
     if payload.get("mode") == "entity-audit":
         instructions = AUDIT
     if payload.get("mode") == "entity-backfill":

@@ -2212,6 +2212,7 @@ const ARCH_LAYOUTS = {
         pairs: [748,650],
         ideator: [748,476],
         draft: [982,476],
+        skillWorker: [748,803], skillStore: [488,803],
         gates: [982,92],
       },
       edges: [
@@ -2222,6 +2223,8 @@ const ARCH_LAYOUTS = {
         ["api","raw","M394 92V71H830V92","Only if accepted",548,63,"major"],
         ["wiki","mirror","M580 354V476","Sync",591,419,"secondary"],
         ["db","pairs","M672 685H748","Vectors",688,672,"secondary"],
+        ["mirror","skillWorker","M510 546V579H451V766H830V803","Episodes",532,755,"secondary"],
+        ["skillWorker","skillStore","M748 850H672","Passed",680,837,"major"],
         ["mirror","ideator","M672 511H748","Excerpts",685,499,"secondary"],
         ["pairs","ideator","M830 650V546","Pairs",841,603,"major"],
         ["ideator","draft","M912 511H982","Draft",931,532,"major"],
@@ -2242,6 +2245,7 @@ const ARCH_LAYOUTS = {
         pairs: [790,504],
         ideator: [488,504],
         draft: [790,790],
+        skillWorker: [272,504], skillStore: [271,636],
         gates: [131,790],
       },
       edges: [
@@ -2249,10 +2253,12 @@ const ARCH_LAYOUTS = {
         ["review","bridge","M944 257H880","Review",891,245,"major"],
         ["bridge","api","M798 292V322H310V292","Owner only",512,313,"major"],
         ["api","ideas","M181 257H108V363","Save",120,317,"major"],
-        ["api","raw","M247 292V671H478","Only if accepted",303,658,"major"],
+        ["api","raw","M247 292V716H464V671H478","Only if accepted",284,734,"major"],
         ["wiki","mirror","M478 398H442","Sync",446,385,"secondary"],
         ["db","pairs","M872 433V504","Vectors",884,469,"secondary"],
-        ["mirror","ideator","M350 433V539H488","Excerpts",393,527,"secondary"],
+        ["mirror","skillWorker","M350 433V504","Episodes",280,482,"secondary"],
+        ["skillWorker","skillStore","M354 574V636","Passed",364,610,"major"],
+        ["mirror","ideator","M420 433V463H466V539H488","Excerpts",480,479,"secondary"],
         ["pairs","ideator","M790 539H652","Pairs",706,527,"major"],
         ["ideator","draft","M612 574V599H714V712H895V790","Draft",724,659,"major"],
         ["api","draft","M230 292V752H818V790","Prior titles",545,741,"secondary"],
@@ -2265,12 +2271,12 @@ const ARCH_LAYOUTS = {
   deployment: {
     title: 'Deployment',
     lr: {
-      width: 1194, height: 1256,
+      width: 1194, height: 1376,
       zones: [
-        [10,16,216,1216,"Agents and identity"],
-        [262,16,246,1216,"Mac worker"],
-        [574,16,244,1216,"Private GitHub"],
-        [878,16,248,1216,"Supabase"],
+        [10,16,216,1335,"Agents and identity"],
+        [262,16,246,1335,"Mac worker"],
+        [574,16,244,1335,"Private GitHub"],
+        [878,16,248,1335,"Supabase"],
       ],
       positions: {
         chatgpt: [30,100],
@@ -2296,11 +2302,14 @@ const ARCH_LAYOUTS = {
         review: [30,1144],
         bridge: [304,1144],
         mirror: [294,880],
+        skillWorker: [304,1260], skillStore: [606,1260],
         ideator: [304,1000],
         ideas: [606,1000],
         api: [914,1000],
       },
       edges: [
+        ["mirror","skillWorker","M294 915H230V1295H304","Episodes",155,1282,"secondary"],
+        ["skillWorker","skillStore","M468 1295H606","Approved",493,1284,"major"],
         ["ext","chatgpt","M304 135H194","Drive Chrome",206,122,"browser"],
         ["ext","raw","M468 135H698V190","Publish via ChatGPT GitHub plugin",479,124,"major"],
         ["observer","portfolio","M606 680H519V612M519 601V592M519 580V497M519 485V461M519 449V395H511M499 395H468","Inventory",525,670,"secondary"],
@@ -2333,7 +2342,7 @@ const ARCH_LAYOUTS = {
         ["mirror","ideator","M386 950V1000","Pages",396,978,"secondary"],
         ["ideator","api","M468 1056H519V1105H955V1070","Propose",735,1095,"major"],
         ["api","ideator","M942 1000V977H559V1042H468","Opt-in feedback",692,968,"secondary"],
-        ["review","bridge","M194 1179H304","Owner UI",224,1168,"major"],
+        ["review","bridge","M194 1179H304","Owner UI",239,1168,"major"],
         ["bridge","api","M468 1179H1028V1070","Review",735,1168,"major"],
         ["api","ideas","M914 1035H790","Ideas + reviews",800,1024,"major"],
         ["mcp","api","M1078 487H1113V838M1113 850V1020H1078","7 tools",1064,972,""],
@@ -2341,12 +2350,12 @@ const ARCH_LAYOUTS = {
       ],
     },
     tb: {
-      width: 1740, height: 1024,
+      width: 1974, height: 1024,
       zones: [
-        [12,12,1716,148,"Agents and identity"],
-        [12,206,1716,310,"Mac worker"],
-        [12,563,1716,155,"Private GitHub"],
-        [12,785,1716,174,"Supabase"],
+        [12,12,1950,148,"Agents and identity"],
+        [12,206,1950,310,"Mac worker"],
+        [12,563,1950,155,"Private GitHub"],
+        [12,785,1950,174,"Supabase"],
       ],
       positions: {
         chatgpt: [52,62],
@@ -2373,6 +2382,7 @@ const ARCH_LAYOUTS = {
         bridge: [1480,266],
         mirror: [1011,420],
         ideator: [1302,420],
+        skillWorker: [1740,420], skillStore: [1730,615],
         ideas: [1470,615],
         api: [1480,856],
       },
@@ -2405,6 +2415,8 @@ const ARCH_LAYOUTS = {
         ["mcp","auth","M1219 198V97",null,null,null,"branch"],
         ["wiki","mirror","M898 632H929M941 632H991V455H1011","Sync Wiki",1000,549,"secondary"],
         ["db","ideator","M898 874H914V768H1213M1225 768H1272V476H1302","Indexed pairs",1088,760,"secondary"],
+        ["mirror","skillWorker","M1093 420V391H1822V420","Episodes",1660,380,"secondary"],
+        ["skillWorker","skillStore","M1822 490V615","Approved",1830,552,"major"],
         ["mirror","ideator","M1195 455H1213M1225 455H1302","Pages",1243,445,"secondary"],
         ["ideator","api","M1384 490V815H1510V856","Propose",1395,553,"major"],
         ["api","ideator","M1480 906H1310V490","Opt-in feedback",1324,893,"secondary"],
@@ -2421,8 +2433,9 @@ const sharedMemoryNodes = ['chatgpt','claudeai','cli','codex','claudecode','mcp'
 for(const direction of ['lr','tb']){
   const memory=ARCH_LAYOUTS.components[direction], ideas=ARCH_LAYOUTS.ideas[direction];
   ideas.width=memory.width;
-  ideas.height=memory.height;
+  ideas.height=Math.max(memory.height,910);
   ideas.zones=memory.zones.map(([x,y,w,h],i)=>[x,y,w,h,ideas.layers[i]]);
+  if(direction==="lr")ideas.zones[2][3]=655;
   ideas.positions={...Object.fromEntries(sharedMemoryNodes.map(id=>[id,memory.positions[id]])),...ideas.positions};
   ideas.edges=[...memory.edges.filter(([,to])=>to==='mcp'),...ideas.edges];
 }
@@ -2435,6 +2448,10 @@ function archLayout(){
 // Direct relationships stay visible in the inspector even when the map bundles
 // multiple operations between the same two hosts into one arrow.
 const ARCH_LINKS = [
+  ['mirror','skillWorker','Read eligible episodes'], ['raw','skillWorker','Read cited spans only'],
+  ['skillWorker','skillStore','After tests and policy checks'], ['skillStore','skillWorker','Compare current version'],
+  ['skillStore','codex','Local installation'], ['skillStore','claudeai','Approved plugin'],
+  ['claudeai','claudecode','Account sync when enabled'],
   ['dream','projectReads','Select approved repository'], ['projectReads','dream','Verify Git revision'],
   ['projects','projectReads','Read Git objects'],
   ['dream','docChecks','Send approved lookup'], ['docChecks','dream','Return untrusted excerpt'],
@@ -2536,6 +2553,8 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
+  skillWorker:['Skill extractor','Optional worker','Read-only Wiki and optional Raw evidence. The subscription model gets bounded excerpts. The worker compares task outcomes with and without a skill. Reviews and receipts stay local.'],
+  skillStore:['Skill catalog','Approved text','The worker prepares a local package. An independent publisher can distribute approved versions to opted-in clients. Source excerpts and evaluation traces stay outside this catalog.'],
   projectReads: ['Project access', 'Mac worker · optional', 'The worker reads local Git HEAD under an approved folder or uses a GitHub App, GitHub CLI (gh) or GitHub MCP through Claude Code or an HTTP endpoint. Remote reads send repository and file identifiers. Selected excerpts can reach the configured model. Each repository uses one route. A denial never switches accounts. Only verified revisions can be cited.'],
   docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. A pinned connector limits each Claude session to one configured server. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],
   bridge:['Review bridge','Private UI route','The local UI checks the owner device and request origin before forwarding a decision to the Ideas API. Review and proposal credentials are separate.'],
@@ -2608,7 +2627,7 @@ const ARCH_NODE_ICONS = {
   mcp: '<path d="M5.5 2v3m5-3v3M4 5h8v2.5A3.5 3.5 0 0 1 8.5 11h-1A3.5 3.5 0 0 1 4 7.5V5zm4 6v3"/>',
   encoder: '<circle cx="4" cy="11.5" r="1.5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="12" cy="10" r="1.5"/><path d="m4.7 10.2 2.1-4.9m1.7-.2 2.6 3.7m-.6 1.5-5 .9"/>'
 };
-const ARCH_STORES = new Set(['raw', 'wiki', 'db', 'projects', 'observer', 'ideas', 'mirror', 'usage', 'reports']);
+const ARCH_STORES = new Set(['skillStore','raw', 'wiki', 'db', 'projects', 'observer', 'ideas', 'mirror', 'usage', 'reports']);
 // An isolated instance serves the same map with a smaller, observed topology.
 if (standalone) {
   const vector=standalone==='vector';
@@ -2910,7 +2929,7 @@ document.addEventListener('keydown',e=>{
 
 // The same type is used by the diagram, mobile list, inspector and legend.
 const apiIds=new Set(['docChecks','api','mcp','encoder','capture','bridge','management']);
-const workerIds=new Set(['dream','index','ext','mail','portfolio','imports','reader','consumer','hooks','ideator','pairs','draft','gates','benchmark','sampler','rank']);
+const workerIds=new Set(['skillWorker','dream','index','ext','mail','portfolio','imports','reader','consumer','hooks','ideator','pairs','draft','gates','benchmark','sampler','rank']);
 function nodeKind(id){
  return ARCH_STORES.has(id)?'storage':apiIds.has(id)?'api':workerIds.has(id)?'worker':'plain';
 }
