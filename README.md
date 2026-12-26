@@ -165,7 +165,8 @@ The Ideator reads related pages. The Ideas API records reviews in a private Git 
 
 An [optional weekly worker](docs/skill-extractor.md) can assess repeated procedures using
 approved Wiki citations and optional read-only evidence. It compares old, new and unassisted
-results. Personal catalogs and deployment remain under instance control.
+results. The optional **Skills** view in the control room shows proposals, the local catalog,
+comparisons and review settings. Personal catalogs and deployment remain under instance control.
 
 ## Architecture
 

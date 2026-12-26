@@ -73,6 +73,40 @@ receipt, source eligibility, base digest and package content. Only ship approved
 Keep the manifest, tests, proposals, source digests and receipts local. A withdraw decision
 requires removing the affected managed version from every client. Never overwrite drifted files.
 
+## Owner control room
+
+Open **Skills** next to Ideas or use `#skills`. The catalog shows the local copy of each
+skill. Review shows the proposed diff, paired evaluations and any reason a proposal is
+blocked. Runs shows up to 52 weekly receipts. Distribution reports only client observations
+provided by the installation. Missing usage or a missing client check means unknown.
+
+To enable the view, set these variables on the control room process.
+
+| Variable | Value |
+| --- | --- |
+| `BRAIN_SKILL_STATE` | Owner-only worker state directory (mode 0700) |
+| `BRAIN_SKILL_CONFIG` | Path to the worker's base settings |
+| `BRAIN_SKILL_PLUGIN` | Local directory with `plugin.json` and `skills/` |
+| `BRAIN_SKILL_ZONE` | Worker's IANA time zone for weekly decisions, UTC by default |
+| `BRAIN_SKILL_SCHEDULE` | Optional display label for the external scheduler |
+
+Use the local HTTP control room on loopback or the configured owner's device over the
+private network. The same-origin `POST /api/skills` endpoint reads local records and
+approved catalog text. It never needs a Raw token, Git credentials or a model. Settings
+write `preferences.json`. Both UI and worker apply the more restrictive mode and Raw policy.
+Changing preferences takes effect on the next job and does not change the scheduler.
+
+Approval applies only to the current week's exact package and catalog base. To support
+manual delivery, first install an independent publisher that watches
+`publish-requests/approved.json`, takes the worker's `deployment.lock`, checks authorization
+and revalidates the week, digest, receipt and source before publishing once. Then set
+`BRAIN_SKILL_DELIVERY=1` on the UI. A request does not imply publication or installation.
+Report publication in `delivery/<week>.json` and optional client checks in `clients.json`
+as a list under `clients` with name, result, version and observation time (`at`).
+Opening the page and requesting publication consume no model calls. No MCP grants change.
+
+## Client installation
+
 Use a private versioned catalog with one plugin and per-client manifests. See
 [Claude marketplaces](https://code.claude.com/docs/en/plugin-marketplaces) and
 [Codex packaging](https://developers.openai.com/plugins/build/plugins). Check active file

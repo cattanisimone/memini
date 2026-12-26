@@ -529,6 +529,18 @@ def check_browser():
         observed_endpoints = set()
         fixtures = {"/api/graph": GRAPH, "/api/status": STATUS, "/api/runs": {**RUNS, "monitor": {"runs":[{"job":"ChatGPT","state":"ok","end":time.time()-1,"duration":13,"id":"a"*32,"origin":"Grafana","usd":0.1234}], "read":"OK","export":"OK","at":time.time(), "googleAuthorized":False,"remote":1,"local":0}}}
 
+        skills_events = []
+        sample_skill = dict(name="inspect-weather", text="---\nname: inspect-weather\ndescription: Check readings\n---\n",
+                            usage={"example": {"first_pass": 4, "failed": 1}}, protected=False)
+        skill_run = dict(name=sample_skill["name"], status="review", operation="simplify",
+                         week="2026-W08", digest="b"*64, delivery={}, scores=dict(current=[8,9,8],
+                         without=[6,7,6], candidate=[9,9,9]), tokens={}, passed=True,
+                         violations=0, episodes=4, calls=12, raw_count=1, mode="review",
+                         evidence=[{"success": True, "detail": False}], diff=["+<b>Plain text</b>"],
+                         text="Candidate")
+        skill_data = dict(configured=True, week=skill_run["week"], mode="review", modes=["off","observe","review"],
+                          raw=False, allowRaw=False, config="c"*64, topics=[], version="1.0.0",
+                          catalog=[sample_skill], clients=[], runs=[skill_run])
         idea_events = []
         proposal = dict(id="a"*32, title="Synthetic proposal", created_at=STAMP, value="Test",
                         sources=["wiki/a.md","wiki/b.md"], revision=REVISION, events=[], status="pending",
@@ -540,6 +552,14 @@ def check_browser():
         ideas = [proposal, reflection, legacy]
         def route_request(route):
             url = urlsplit(route.request.url)
+            if route.request.url == ORIGIN + "/api/skills" and route.request.method == "POST":
+                data = route.request.post_data_json
+                assert route.request.headers.get("x-brain-review") == "1"
+                skills_events.append(data)
+                if data["action"] == "approve":
+                    skill_run["status"] = "approved"
+                route.fulfill(json=skill_data)
+                return
             if route.request.url == ORIGIN + "/api/ideas" and route.request.method == "POST":
                 data = route.request.post_data_json
                 if data["method"] == "idea_comment":
@@ -599,6 +619,25 @@ def check_browser():
             print(f"Chromium page error: {error}", file=sys.stderr, flush=True)
 
         page.on("pageerror", record_page_error)
+        page.goto(ORIGIN + "/#skills")
+        room = page.locator("memini-skills")
+        expect(room.get_by_role("heading", name="inspect-weather")).to_be_visible()
+        expect(room.locator("#usage")).to_contain_text("80%")
+        room.get_by_role("button", name="Esamina proposta").click()
+        expect(room.locator(".diff")).to_contain_text("<b>Plain text</b>")
+        expect(room.locator(".diff b")).to_have_count(0)
+        room.get_by_role("button", name="Approva modifica").click()
+        room.get_by_role("button", name="Conferma").click()
+        expect(room.locator('[role=status]')).to_contain_text("Approvata")
+        assert skills_events[-1] == {"week": "2026-W08", "digest": "b"*64, "action": "approve"}
+        for width in [390, 844, 1400]:
+            page.set_viewport_size({"width":width, "height":900})
+            for label in ["Catalogo", "Revisione", "Esecuzioni", "Distribuzione"]:
+                room.locator("nav").get_by_role("button", name=re.compile(label)).click()
+                assert room.evaluate("el=>el.scrollWidth <= el.clientWidth + 1"), (width, label)
+        room.get_by_role("button", name=re.compile("Extractor")).click()
+        expect(room.get_by_role("dialog")).to_contain_text("Esclusi")
+        page.keyboard.press("Escape")
         page.goto(ORIGIN + "/#graph/test-page")
         expect(page.get_by_role("heading", name="Knowledge Map")).to_be_visible()
         expect(page.get_by_role("heading", name=re.compile("^Synthetic decision"))).to_be_visible()
@@ -715,7 +754,7 @@ def check_browser():
         page.get_by_role("checkbox", name="Unlinked pages (1)").uncheck()
 
         navigation = page.get_by_role("navigation", name="Views")
-        expect(navigation.locator(".rail-label")).to_have_text(["Knowledge Map", "Ideas", "Architecture", "Monitoring"])
+        expect(navigation.locator(".rail-label")).to_have_text(["Knowledge Map", "Ideas", "Skills", "Architecture", "Monitoring"])
         rail = page.locator(".workspace-rail")
         before = rail.bounding_box()
         first_item = navigation.locator(".nav-i").first.bounding_box()
@@ -1304,8 +1343,10 @@ def check_architecture_map(page, views):
                         connected.update((a, b))
             assert connected == set(keys), (view, connected)
             if view in ("Ideas", "Deployment"):
+                assert ["bridge", "skillWorker"] in edges
                 assert ["mirror", "skillWorker"] in edges and ["skillWorker", "skillStore"] in edges
                 diagram.locator('.arch-node[data-arg="skillWorker"]').press("Enter")
+                expect(page.locator('#arch-inspector a[href="#skills"]')).to_be_visible()
                 expect(page.locator('#arch-inspector')).to_contain_text("Read cited spans only")
                 page.keyboard.press("Escape")
             if view == "Ideas":
