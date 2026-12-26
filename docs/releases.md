@@ -117,3 +117,11 @@ A pending publisher does not reserve the project name. After the first upload, c
 2. Run the workflow manually on the tag without the publish option first. Check the version, hashes, installed CLI, source build and test results. A pull request, push or tag alone cannot upload to PyPI.
 3. Only after release approval, run the same workflow on the same tag with the publish option. For example, to publish 0.6.1 use `gh workflow run release-check.yml --ref v0.6.1 -f publish=true`. The verification job builds and tests both files again. A separate job receives only the checked wheel and Python source archive and uses the environment's publishing identity.
 4. Verify the two filenames and SHA-256 digests on PyPI against the publishing run. In a clean environment run `uvx --from 'memini-workbench==0.6.1' memini demo`. Keep the old tag and installation available. Use a new version for any replacement.
+
+
+## Skill worker capability
+
+The optional [skill extractor](skill-extractor.md) uses the paired comparison described by
+[Agent Skills](https://agentskills.io/skill-creation/evaluating-skills) and the trigger tests
+described by [OpenAI](https://developers.openai.com/blog/eval-skills). This design adds no
+model calls until enabled. Keep the timer and any publishing credentials outside the package.

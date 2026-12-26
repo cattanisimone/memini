@@ -20,5 +20,6 @@
   "idea_profiles": 1,
   "capture_exclusions": 1,
   "local_components": 1,
+  "skill_extractor": 1,
   "worker_interpreter": 1
 }

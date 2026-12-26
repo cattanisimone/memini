@@ -161,6 +161,12 @@ The Ideator reads related pages. The Ideas API records reviews in a private Git 
 
 [Explore Ideas and configure the review workflow](docs/ideas.md)
 
+## Skill extraction
+
+An [optional weekly worker](docs/skill-extractor.md) can assess repeated procedures using
+approved Wiki citations and optional read-only evidence. It compares old, new and unassisted
+results. Personal catalogs and deployment remain under instance control.
+
 ## Architecture
 
 The Dreamer can turn separate, cited observations into one searchable
@@ -273,6 +279,10 @@ Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is r
 Memini is a personal project shared for technical review. See the [development notes](docs/development.md) for checks and limitations. The name comes from the Latin *meminī*, “I remember.”
 
 ## Design influences
+
+[Agent Skills evaluations](https://agentskills.io/skill-creation/evaluating-skills) and
+[OpenAI skill evaluation](https://developers.openai.com/blog/eval-skills) informed the
+offline comparisons and near-miss tests in the skill worker. Neither runs in the worker.
 
 The [GitHub MCP Server tool definitions](https://github.com/github/github-mcp-server/tree/abadc771cdadacb4de16dc59dd8faf748ee82ab6/pkg/github) informed the optional project adapter. Memini checks the repository, pins each tree and verifies returned bytes against the blob ID. Only the GitHub MCP route needs a compatible server.
 

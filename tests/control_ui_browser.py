@@ -373,7 +373,7 @@ def check_phone(browser, route_request, record_page_error):
     page.get_by_role("button", name="Close details").tap()
     page.get_by_role("group", name="Architecture view").get_by_role("button", name="Ideas").tap()
     expect(page.locator('.phone-group [data-arg="gates"]')).to_be_visible()
-    expect(page.locator('.phone-group').filter(has_text="Storage").locator('button')).to_have_count(5)
+    expect(page.locator('.phone-group').filter(has_text="Storage").locator('button')).to_have_count(6)
     page.get_by_role("button", name="Deployment", exact=True).tap()
     expect(page.locator('.phone-group [data-arg="mac"]')).to_be_visible()
     page.get_by_role("button", name="Diagram", exact=True).tap()
@@ -382,7 +382,7 @@ def check_phone(browser, route_request, record_page_error):
     page.get_by_role("button", name="List", exact=True).tap()
     nodes = page.locator(".phone-group [data-act=archInspect]").evaluate_all("ns=>ns.map(n=>n.dataset.arg)")
     assert len(set(nodes)) == len(nodes)
-    assert "cli" in nodes
+    assert {"cli", "skillWorker", "skillStore"} <= set(nodes)
     page.locator('.phone-group [data-arg="api"]').tap()
     expect(page.locator(".arch-inspector")).to_contain_text("Shared MCP gateway")
     page.get_by_role("button", name="Close details").tap()
@@ -835,8 +835,8 @@ def check_browser():
         portfolio = components.get_by_role("button", name=re.compile(r"^Portfolio ·"))
         mail = components.get_by_role("button", name=re.compile(r"^Mail ·"))
         for upstream in (observer, collectors, extractor, portfolio, mail):
-            bounds = upstream.bounding_box()
-            assert bounds["y"] > raw.bounding_box()["y"] + raw.bounding_box()["height"]
+            bounds = upstream.evaluate("el => el.getBoundingClientRect().toJSON()")
+            assert bounds["height"] > 0 and bounds["y"] > raw.evaluate("el => el.getBoundingClientRect().bottom")
         expect(components.get_by_text("Read backup", exact=True)).to_have_count(0)
         search = components.get_by_role("button", name="Search index · Unobserved")
         expect(search.locator(".arch-dot.off")).to_have_count(1)
@@ -1250,15 +1250,15 @@ def check_architecture_map(page, views):
     expect(page.locator(".arch-filters, [data-flow]")).to_have_count(0)
     hosts = {
         "Agents and identity": "chatgpt claudeai cli codex claudecode auth review",
-        "Mac worker": "ext mail imports portfolio dream index hooks bridge mirror ideator",
-        "Private GitHub": "raw wiki projects observer ideas",
+        "Mac worker": "ext mail imports portfolio dream index hooks bridge mirror ideator skillWorker",
+        "Private GitHub": "raw wiki projects observer ideas skillStore",
         "Supabase": "encoder mcp db api",
     }
     host_by_id = {key: host for host, keys in hosts.items() for key in keys.split()}
     shared = set("chatgpt claudeai cli codex claudecode mcp raw wiki db".split())
     expected = {
         "Memory": shared | set("mail imports portfolio ext capture hooks encoder projects observer index dream".split()),
-        "Ideas": shared | set("review bridge api ideas mirror pairs ideator draft gates".split()),
+        "Ideas": shared | set("review bridge api ideas mirror pairs ideator draft gates skillWorker skillStore".split()),
         "Deployment": set(host_by_id),
     }
     required = {
@@ -1303,6 +1303,11 @@ def check_architecture_map(page, views):
                     if a in connected or b in connected:
                         connected.update((a, b))
             assert connected == set(keys), (view, connected)
+            if view in ("Ideas", "Deployment"):
+                assert ["mirror", "skillWorker"] in edges and ["skillWorker", "skillStore"] in edges
+                diagram.locator('.arch-node[data-arg="skillWorker"]').press("Enter")
+                expect(page.locator('#arch-inspector')).to_contain_text("Read cited spans only")
+                page.keyboard.press("Escape")
             if view == "Ideas":
                 diagram.locator('.arch-node[data-arg="draft"]').press("Enter")
                 expect(page.locator("#arch-inspector")).to_contain_text("generation preferences")

@@ -32,6 +32,18 @@ def document_sources():
     return scope.get("sources") if scope else None
 
 
+def provider_tokens():
+    """Only trust completed CLI usage counters from the current call."""
+    scope = _RUN.get()
+    if scope:
+        for record in reversed(scope["receipt"]["spans"]):
+            if record["phase"] == "dreamer.provider":
+                attrs = record["attributes"]
+                values = [attrs.get("gen_ai.usage." + k) for k in ("input_tokens", "output_tokens")]
+                return sum(values) if all(type(v) is int for v in values) else None
+    return None
+
+
 def active():
     return _RUN.get() is not None
 
@@ -103,7 +115,7 @@ class _Span:
 @contextmanager
 def run(*, dry_run, kind="scheduled"):
     """Reuse the CLI's root across retries, or start one for a library invocation."""
-    if kind not in {"ideator", "scheduled", "entity-backfill", "graph-backfill", "classification-backfill", "external-profile"}:
+    if kind not in {"skills", "ideator", "scheduled", "entity-backfill", "graph-backfill", "classification-backfill", "external-profile"}:
         raise ValueError("Invalid Dreamer run kind")
     previous = _RUN.get()
     if previous is not None or not any(os.getenv(v) == "1" for v in ("BRAIN_DREAM_RUN_RECEIPTS", "BRAIN_OTEL_ENABLED")):
@@ -111,7 +123,7 @@ def run(*, dry_run, kind="scheduled"):
         return
     receipt = {"version": 1, "run_id": uuid.uuid4().hex, "started_at": _utc(),
                "dry_run": bool(dry_run), "kind": kind, "outcome": "error", "attempts": 0, "spans": []}
-    provider = _provider("brain-ideator") if kind=="ideator" else _provider()
+    provider = _provider("memini-skills") if kind=="skills" else _provider("brain-ideator") if kind=="ideator" else _provider()
     tracer = None if provider is None else provider.get_tracer("secondbrain.dreamer", "1")
     started = time.monotonic_ns()
     run_state = {"receipt": receipt, "tracer": tracer, "started": started}
