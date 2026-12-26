@@ -376,9 +376,19 @@ def check_phone(browser, route_request, record_page_error):
     expect(page.locator('.phone-group').filter(has_text="Storage").locator('button')).to_have_count(6)
     page.get_by_role("button", name="Deployment", exact=True).tap()
     expect(page.locator('.phone-group [data-arg="mac"]')).to_be_visible()
+    key = page.get_by_role("button", name="Legend", exact=True)
+    expect(key).to_have_count(0)
     page.get_by_role("button", name="Diagram", exact=True).tap()
     expect(page.locator(".arch-graph")).to_have_count(1)
     expect(page.get_by_role("group", name="Deployment diagram")).to_be_visible()
+    key.tap()
+    panel = page.get_by_role("dialog", name="Diagram legend")
+    expect(panel).to_be_visible()
+    fits(".arch-legend, .arch-actions")
+    assert panel.evaluate("""e=>{const r=e.getBoundingClientRect();
+        return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight}""")
+    panel.get_by_role("button", name="Close legend").tap()
+    expect(panel).to_be_hidden()
     page.get_by_role("button", name="List", exact=True).tap()
     nodes = page.locator(".phone-group [data-act=archInspect]").evaluate_all("ns=>ns.map(n=>n.dataset.arg)")
     assert len(set(nodes)) == len(nodes)
@@ -845,13 +855,17 @@ def check_browser():
         components = page.get_by_role("group", name="Memory diagram")
         check_architecture_map(page, views)
         expect(components.get_by_role("button", name=re.compile(r"^File imports$"))).to_have_count(1)
+        key = page.get_by_role("button", name="Legend", exact=True)
+        key.click()
         arrow_legend = page.get_by_role("group", name="Arrow legend")
         expect(arrow_legend.locator(".arch-legend-item")).to_have_text(
             ["Main flow", "Supporting flow", "Dependency", "Browser automation"]
         )
         for kind in ("major", "standard", "secondary", "browser"):
             expect(arrow_legend.locator(f".arch-edge.{kind}")).to_have_count(1)
-        expect(arrow_legend).to_have_attribute("title",re.compile("Arrowheads point"))
+        expect(page.locator("#arch-legend")).to_contain_text("Arrows show direction")
+        page.locator(".arch-page h1").click()
+        expect(arrow_legend).to_be_hidden()
         direction = page.get_by_role("group", name="Reading direction")
         expect(direction.get_by_role("button", name="Left → right")).to_have_attribute("aria-pressed","true")
         expect(direction.locator("button svg")).to_have_count(2)
@@ -998,7 +1012,10 @@ def check_browser():
         expect(page.locator("#arch-inspector")).to_contain_text("Bring your own collector")
         page.get_by_role("button", name="Close details").click()
         expect(deployment.get_by_role("button", name=re.compile(r"^File imports$"))).to_have_count(1)
+        key.click()
         expect(arrow_legend).to_be_visible()
+        key.click()
+        expect(arrow_legend).to_be_hidden()
         expect(deployment.locator(".arch-edge.browser")).to_have_count(1)
         expect(deployment.get_by_role("button", name="Codex", exact=True).locator(".arch-node-icon")).to_have_count(1)
         for environment in ("Agents and identity", "Mac worker", "Private GitHub", "Supabase"):
@@ -1350,7 +1367,16 @@ def check_architecture_map(page, views):
         "Ideas": "review:bridge bridge:api mcp:api api:ideas api:raw wiki:mirror db:pairs pairs:ideator ideator:draft api:draft draft:gates api:gates gates:api",
         "Deployment": "raw:dream dream:wiki index:db mcp:api mcp:raw bridge:api ideator:api api:ideator api:ideas api:raw",
     }
-    legend = page.get_by_role("group", name="Highlight component type")
+    toggle = page.get_by_role("button", name="Legend", exact=True)
+    panel = page.get_by_role("dialog", name="Diagram legend")
+    expect(panel).to_be_hidden()
+    before = page.locator(".arch-graph").bounding_box()
+    toggle.press("Enter")
+    expect(panel).to_be_visible()
+    assert page.locator(".arch-graph").bounding_box() == before
+    expect(panel.get_by_role("group", name="Status legend").locator(".arch-legend-item")).to_have_text(
+        ["Healthy", "Degraded", "Failed", "Unobserved"])
+    legend = panel.get_by_role("group", name="Highlight component type")
     expect(legend.locator("button")).to_have_text(["Storage", "API / MCP", "Worker"])
     for kind in ("worker", "storage", "api", "", "worker"):
         if kind != "worker" or legend.locator("button[aria-pressed=true]").count() == 0:
@@ -1362,6 +1388,12 @@ def check_architecture_map(page, views):
         if kind:
             assert list(colors.values()).count(colors[kind]) == 1
         expect(page.locator(".arch-graph .arch-node:visible")).to_have_count(len(expected["Memory"]))
+    page.evaluate("refresh()")
+    expect(legend.locator('[data-arg="worker"]')).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+    expect(toggle).to_be_focused()
+    assert page.locator(".arch-graph").bounding_box() == before
 
     for orientation in ("Top → bottom", "Left → right"):
         for view in ("Memory", "Ideas", "Deployment"):
@@ -1377,7 +1409,10 @@ def check_architecture_map(page, views):
             keys = diagram.locator(".arch-node").evaluate_all("ns=>ns.map(n=>n.dataset.arg)")
             assert len(keys) == len(set(keys)) and set(keys) == expected[view], keys
             expect(page.locator(".arch-page")).not_to_contain_text(re.compile("whatsapp", re.I))
+            toggle.click()
             expect(legend.locator('[data-arg="worker"]')).to_have_attribute("aria-pressed", "true")
+            panel.get_by_role("button", name="Close legend").click()
+            expect(panel).to_be_hidden()
             edges = diagram.locator(".arch-edge").evaluate_all(
                 "es=>es.map(e=>[e.dataset.from,e.dataset.to])")
             assert {"cli:mcp", *required[view].split()} <= {a + ":" + b for a, b in edges}

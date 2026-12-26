@@ -98,7 +98,7 @@ table{border-collapse:collapse}
 .live-table td:last-child { white-space:normal; max-width:32ch }
 /* Architecture */
 .arch-page,.arch-board { display:flex; flex-direction:column; min-width:0 }
-.arch-actions,.arch-alerts,.arch-legend,.arch-badge { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.arch-actions,.arch-alerts,.arch-badge { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .arch-alerts { margin:0 0 12px }
 .arch-alerts .btn { height:auto; min-height:28px; text-align:left }
 .arch-board { flex:1 0 auto }
@@ -116,11 +116,30 @@ table{border-collapse:collapse}
   width:clamp(var(--diagram-min),100cqh * var(--diagram-aspect),min(100%,var(--diagram-width)));
   height:auto; display:block; margin-inline:auto; font-family:var(--sans);
 }
-.arch-legend { gap:5px 16px; color:var(--muted); font-size:11px; padding:6px 0 }
-.arch-legend-group { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px }
-.arch-legend-group strong { color:var(--ink); font-weight:600 }
-.arch-legend-item { display:inline-flex; align-items:center; gap:6px }
-.arch-legend-item svg { width:24px; height:12px; flex:none }
+.arch-legend-toggle { anchor-name:--arch-key }
+.arch-legend-toggle:has(+ :popover-open) { background:var(--sel); border-color:var(--ink) }
+.arch-legend {
+  box-sizing:border-box; width:min(366px,100vw - 24px); max-height:calc(100dvh - 24px);
+  padding:0 16px; border:1px solid var(--edge-dim); border-radius:0;
+  background:var(--paper); color:var(--ink); font-size:12px; box-shadow:0 8px 26px #0002;
+  overflow:auto; overscroll-behavior:contain;
+}
+@supports (position-area:bottom span-left) {
+  @media(min-width:900px) and (min-height:580px) {
+    .arch-legend { position-anchor:--arch-key; position-area:bottom span-left;
+      inset:auto; margin:6px 0 0; justify-self:end; align-self:start; max-height:calc(100% - 18px) }
+  }
+}
+.arch-legend header { display:flex; justify-content:space-between; align-items:center; min-height:46px }
+.arch-legend h2 { margin:0; font-size:15px; font-weight:650; letter-spacing:-.02em }
+.arch-legend header button { display:grid; place-items:center; width:30px; height:30px; margin-right:-6px }
+.arch-legend section { padding:13px 0; border-top:1px solid var(--line) }
+.arch-legend h3 { margin:0 0 9px }
+.arch-legend-group { display:grid; grid-template-columns:1fr 1.15fr; gap:9px 12px }
+.arch-legend-item { display:flex; align-items:center; gap:8px }
+.arch-legend-item svg { width:28px; height:12px; flex:none }
+.arch-legend p { color:var(--muted); font-size:11.5px; margin:10px 0 0 }
+.arch-legend .arch-types { display:flex; flex-wrap:wrap; gap:3px; border:1px solid var(--line); padding:2px }
 
 .arch-zone { fill:var(--rail); stroke:var(--line) }
 .arch-zone-name { fill:var(--muted); font:600 11px var(--mono); letter-spacing:.09em; text-transform:uppercase }
@@ -150,8 +169,6 @@ table{border-collapse:collapse}
 .arch-kind-label.kind-api{color:var(--apiink)}
 .arch-kind-label.kind-worker{color:var(--workink)}
 .arch-kind-label .kind-symbol{width:15px;height:15px}
-.arch-legend{column-gap:18px;row-gap:8px;padding:8px 0}
-.arch-legend .arch-legend-group{gap:4px 10px}
 .arch-inspector-content>.arch-kind-label{margin:14px 0 0}
 .phone-group button>.kind-symbol{width:18px;height:18px;flex-shrink:0}
 .phone-group button>span.phone-name{flex:1}
@@ -181,13 +198,26 @@ table{border-collapse:collapse}
 }
 .arch-node .type-mark {fill:var(--active-mark,var(--mark))}
 .arch-node:not(.kind-plain) .arch-node-box{stroke:var(--active-frame,var(--frame));fill:var(--active-fill,var(--paper));stroke-width:var(--active-width,1.15)}
-.arch-legend .arch-types {gap:4px;flex-wrap:wrap}
-.arch-types>button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 9px;border:1px solid transparent;color:var(--ink);border-radius:0}
+.arch-types>button{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 9px;border:1px solid transparent;color:var(--ink);border-radius:0}
 .arch-types>button:hover {background:var(--soft)}
 .arch-types>button[aria-pressed=true]{background:var(--accent-paper);box-shadow:inset 0 -2px var(--arch-accent)}
 .arch-types>button[aria-pressed=true] .arch-kind-label{color:var(--arch-accent)}
 .arch-types>button:focus-visible{outline-offset:0}
-@media (max-width:760px){.arch-types>button{min-height:40px;padding-inline:8px}}
+@media (max-width:760px){
+ .arch-types>button{min-height:40px;padding-inline:3px}
+ .arch-legend header button{width:40px;height:40px}
+ .arch-legend{padding-inline:12px}
+ .arch-legend-group{column-gap:6px}
+}
+@media (max-width:520px){
+ .arch-actions:has(>.arch-legend-toggle){display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ .arch-actions:has(>.arch-legend-toggle)>.seg:first-child{grid-column:span 2}
+ .arch-actions:has(>.arch-legend-toggle)>.btn{justify-content:center}
+}
+@media (max-height:430px){
+ .arch-legend section{padding-block:8px}
+ .arch-legend h3{margin-bottom:5px}
+}
 @media(forced-colors:active){.arch-types>button[aria-pressed=true]{border:2px solid Highlight}.arch-node .arch-node-box{stroke:CanvasText}.arch-node .arch-node-icon{stroke:CanvasText}}
 
 .arch-node-title,.arch-node-subtitle,.arch-node-state{pointer-events:none}
@@ -700,7 +730,7 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .arch-page .title-row{margin:10px 0;gap:10px}
  .arch-actions{width:100%;gap:6px}
  .arch-actions .seg:first-child{margin-right:auto}
- .arch-actions [aria-label="Reading direction"]{order:3}
+ .arch-actions [aria-label="Reading direction"]{margin-right:auto}
  .arch-actions .btn{padding-inline:8px}
  .arch-page,.arch-board{display:block}
  .arch-canvas{container-type:normal;min-width:0;min-height:0;overflow:auto}
@@ -3150,10 +3180,26 @@ function archLegend() {
     '<path class="arch-edge ' + kind + '" d="M1 6H25"/><path class="arch-arrow ' + kind + '" d="M24 3L30 6L24 9Z"/>' +
     '</svg>' + label + '</span>'
   ).join('');
-  return '<div class="arch-legend">' + kindLegend() +
-    '<div class="arch-legend-group" role="group" aria-label="Status legend">' + statuses + '</div>' +
-    '<div class="arch-legend-group" role="group" aria-label="Arrow legend" title="Arrowheads point to the destination. Joined lines share a route.">' + arrows +
-    '</div></div>';
+  return `<button class="btn hov arch-legend-toggle" type="button" popovertarget="arch-legend"
+      aria-haspopup="dialog" title="Diagram symbols and highlighting">
+      <svg class="g" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="4" cy="5" r="1.5"/><path d="M2.5 10.5h3v3h-3zM2 19h4M10 5h12M10 12h12M10 19h12"/>
+      </svg>Legend</button>
+    <div id="arch-legend" class="arch-legend" popover="auto" role="dialog" aria-labelledby="arch-legend-title">
+      <header><h2 id="arch-legend-title">Diagram legend</h2>
+        <button class="hov" type="button" aria-label="Close legend" popovertarget="arch-legend" popovertargetaction="hide" autofocus>
+          <svg class="g" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </header>
+      <section><h3 class="cap">Highlight by type</h3>${kindLegend()}</section>
+      <section><h3 class="cap">Status</h3>
+        <div class="arch-legend-group" role="group" aria-label="Status legend">${statuses}</div>
+      </section>
+      <section><h3 class="cap">Connections</h3>
+        <div class="arch-legend-group" role="group" aria-label="Arrow legend">${arrows}</div>
+        <p>Arrows show direction. Joined lines share a path.</p>
+      </section>
+    </div>`;
 }
 
 function architectureView() {
@@ -3174,12 +3220,12 @@ function architectureView() {
     esc(s.label + ' · ' + s.state) + '</button>'
   ).join('');
   return '<div class="arch-page" data-layout="' + S.archLayout + '"><div class="title-row"><div><h1>Architecture</h1><p>' + observed() + '</p></div>' +
-    '<div class="arch-actions"><div class="seg" role="group" aria-label="Architecture view">' + views + '</div>'+mode+(list?'':'<div class="seg" role="group" aria-label="Reading direction">'+orientation+'</div>') +
+    '<div class="arch-actions"><div class="seg" role="group" aria-label="Architecture view">' + views + '</div>'+mode+(list?'':'<div class="seg" role="group" aria-label="Reading direction">'+orientation+'</div>'+archLegend()) +
     '<button class="hov btn" type="button" ' + act('refresh') + '>Refresh</button></div></div>' +
     (!health ? '<p role="status">' + (loading.has('status') ? 'Loading observations…' : 'Live observations are unavailable.') + '</p>' : '') +
     (alerts ? '<section class="arch-alerts" aria-label="Active alerts">' + alerts + '</section>' : '') +
     '<section class="arch-board" aria-label="'+layout.title+'">'+(list?phoneNodes(layout):
-      archLegend()+`<div class="arch-canvas" style="--diagram-width:${layout.width}px;--diagram-aspect:${layout.width/layout.height}"
+      `<div class="arch-canvas" style="--diagram-width:${layout.width}px;--diagram-aspect:${layout.width/layout.height}"
         role="region" aria-label="${layout.title} diagram viewport">${archDiagram(layout)}</div>`)+'</section></div>';
 }
 
@@ -3220,6 +3266,7 @@ function render() {
   const mainScroll=app.querySelector('.workspace-main')?.scrollTop||0;
   const archLeft=app.querySelector('.arch-page')?.closest('.workspace-main').scrollLeft||0;
   const canvasLeft=app.querySelector('.arch-canvas')?.scrollLeft||0;
+  const keepLegend=refreshing && app.querySelector('#arch-legend')?.matches(':popover-open');
   const drawerScroll=app.querySelector('.arch-inspector')?.scrollTop||0;
   const atlasDrawer=app.querySelector('.atlas-inspector');
   const atlasDrawerScroll=atlasDrawer?.dataset.nodeId===S.sel?atlasDrawer.scrollTop:0;
@@ -3237,6 +3284,12 @@ function render() {
     app.querySelector('.workspace-main').scrollLeft=archLeft;
     const canvas=app.querySelector('.arch-canvas');
     if(canvas)canvas.scrollLeft=canvasLeft;
+    if(keepLegend && canvas){
+      // Restore the invoker before reopening, so Escape returns focus after a refresh.
+      const trigger=app.querySelector('.arch-legend-toggle');
+      trigger.focus({preventScroll:true});
+      app.querySelector('#arch-legend').showPopover({source:trigger});
+    }
   }
   const drawer=app.querySelector('.arch-inspector');
   if(drawer)drawer.scrollTop=drawerScroll;
@@ -3484,6 +3537,7 @@ app.addEventListener('keydown', e => {
     return;
   }
   if (S.view === 'architecture' && S.archSelection && e.key === 'Escape') {
+    if(app.querySelector('#arch-legend')?.matches(':popover-open'))return;
     ACT.archClose();
     return;
   }

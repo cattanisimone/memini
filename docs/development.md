@@ -33,7 +33,9 @@ Optional tests can skip when dependencies or integration services are absent. Re
 
 Ideas and Skills use the shared Control room breadcrumb and revision indicators above the title. On phones the compact navigation replaces that header. The review panes use the same title size, search fields, selected rows and square controls as the rest of the workspace. The Skills shadow tree inherits the theme, fonts and review layout variables from the host. Use the existing status colors and keep circular status markers distinct from controls. The Chromium suite checks computed styles in both themes and exercises the phone layout, review actions and settings dialog with synthetic data.
 
-Architecture uses the space below the title, alerts and legend to size each diagram in either reading direction. The SVG stays between 85% and 100% of its native dimensions. The workspace scrolls when the diagram cannot fit at the minimum readable scale. Phones still open the list first and allow panning in Diagram mode.
+Architecture keeps the **Legend** button beside the reading direction controls. Open it to highlight component types, read status colors and compare connection styles. Choose the active type again to clear the highlight. Escape, the close control or a click outside dismisses the panel. On a phone, choose **Diagram** first.
+
+The diagram uses the space below the title and alerts in either reading direction. Opening the legend leaves the diagram in place. The SVG stays between 85% and 100% of its native dimensions. The workspace scrolls when the diagram cannot fit at the minimum readable scale. Phones still open the list first and allow panning in Diagram mode.
 
 ## Browser and install icons
 
