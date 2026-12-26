@@ -1602,7 +1602,10 @@ def check_production_scale(context, record_page_error):
     page = context.new_page()
     page.on("pageerror", record_page_error)
     delayed = []
-    page.route("**/api/graph", lambda route: delayed.append(route))
+    fixture = production_scale_graph()
+    # Hold only the first response. Slow runs also see the normal minute refresh.
+    page.route("**/api/graph", lambda route: route.fulfill(json=fixture))
+    page.route("**/api/graph", lambda route: delayed.append(route), times=1)
     failed_run = {**RUNS["runs"][0], "state": "Failed", "tone": "fail"}
     page.route("**/api/runs", lambda route: route.fulfill(json={**RUNS, "worker": "Running", "runs": [failed_run]}))
     page.goto(ORIGIN)
@@ -1610,7 +1613,6 @@ def check_production_scale(context, record_page_error):
     expect(page.get_by_text(RAW[:7], exact=True)).to_be_visible()
     expect(page.get_by_role("navigation").get_by_role("status", name="Running")).to_be_visible()
     assert len(delayed) == 1
-    fixture = production_scale_graph()
     relational_requests = []
     def relational_map(route):
         revision, mode, dims, depth, metric = relational_options(urlsplit(route.request.url).query)
