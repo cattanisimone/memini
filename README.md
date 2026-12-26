@@ -192,7 +192,7 @@ Each installation decides which document sources and operations it permits. [Che
 
 [![Memory view from the Memini control room showing agents, retrieval, Git stores, processing and ingestion](docs/screenshots/components.png)](docs/screenshots/components.png)
 
-Open **Architecture** in the control room. **Memory** traces evidence and search. Switch to [**Ideas**](docs/screenshots/architecture-ideas.png) to follow proposal generation and review. Shared components stay in place. **Deployment** groups services by host. Select Storage, API / MCP or Worker to highlight a type, or open a card to follow its connections. The screenshots use a sample installation with optional collectors and synthetic status data.
+Open **Architecture** in the control room. **Memory** traces evidence and search. Switch to [**Ideas**](docs/screenshots/architecture-ideas.png) to follow proposal generation and review. Shared components stay in place. **Deployment** groups services by host. Open **Legend** to highlight Storage, API / MCP or Worker and see what the dots and arrows mean. On a phone, choose **Diagram** first. Open a card to follow its connections. The screenshots use a sample installation with optional collectors and synthetic status data.
 
 [See where each component runs](docs/deployment.md#reference-topology) · [Track Cloud usage and retrieval quality](docs/monitoring.md#cloud-and-quality)
 
