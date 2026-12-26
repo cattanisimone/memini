@@ -13,11 +13,15 @@ The following example is fictional. Use a disposable instance for the first run.
   "prefixes": ["extractors/lab/"],
   "deny_terms": ["restricted station"],
   "protected": ["safety-check"],
+  "topic_rules": {"compare-depth": "Normalize readings to the same tide datum before comparison."},
   "topics": {"compare-depth": "Compare station depth measurements across dates. Exclude calibration requests."}
 }
 ```
 
 Save the settings outside the stores. Supply a separate directory for the installed skill sources.
+An empty catalog is normal, including a missing skills directory after the last removal.
+There is no minimum catalog size or weekly quota. Without a qualifying change the worker
+records a receipt and the publisher leaves the version untouched.
 The root contains wiki.git and, optionally, raw.git. With the installed worker interpreter, run
 
 ```sh
@@ -43,11 +47,15 @@ authorize a source on the strength of redaction alone. Set BRAIN_INSTANCE_FILE w
 an instance model policy. Keep credentials out of the state folder.
 
 The proposal and independent evidence check require three separate tasks with two observed
-successes. Observe stops there. Review and auto also simulate six relevant and four near-miss
+successes. For creation the independent check must confirm a specific, recurring decision
+in those tasks and an observed benefit in at least two successes (correction, prevented error
+or saved work). A new title on a generic checklist is insufficient. Observe stops there. Review and auto also simulate six relevant and four near-miss
 tasks on three independent passes with and without the candidate, including the current version
 for changes. Answer keys stay outside the tested prompts. The grader rejects lost successes,
-missed or false activations, and malformed output. Require a gain in two passes or a 15% median
-token saving with equal quality. Only measured CLI usage counts. Enable BRAIN_DREAM_RUN_RECEIPTS=1
+missed or false activations, and malformed output. A new skill must improve at least two
+distinct relevant cases over the baseline without it, each in at least two of three passes.
+Token savings alone cannot justify creation. Updates require gains in two passes or a 15%
+median token saving with equal quality. Only measured CLI usage counts. Enable BRAIN_DREAM_RUN_RECEIPTS=1
 for those counters. A new skill costs up to nine adapter calls, an update up to twelve, plus
 any provider quota fallback. These simulated choices are a preflight, not a live client test.
 
@@ -58,9 +66,11 @@ No client telemetry is collected implicitly. The model sees only the grouped cou
 
 ## Decisions and delivery
 
-Auto only releases procedures assembled from trusted topic descriptions and read-only rules.
+Auto requires a trusted trigger in `topics`, its specific decision in `topic_rules` and
+prewritten read-only steps. The model can only select and order those steps.
 Treat freely authored text, protected or hand-written skills and retirements as review items.
-Retire only after two equivalent reviews. Low usage alone is insufficient. New scripts or
+Retire only after two equivalent reviews. Low usage alone is insufficient. Evidence from
+an approved retirement is excluded when proposing another creation under the same name. New scripts or
 permissions require a separate engineering review. Inspect packages under the digest from the
 weekly receipt, then record the decision with the matching week and digest.
 
@@ -86,7 +96,7 @@ To enable the view, set these variables on the control room process.
 | --- | --- |
 | `BRAIN_SKILL_STATE` | Owner-only worker state directory (mode 0700) |
 | `BRAIN_SKILL_CONFIG` | Path to the worker's base settings |
-| `BRAIN_SKILL_PLUGIN` | Local directory with `plugin.json` and `skills/` |
+| `BRAIN_SKILL_PLUGIN` | Local directory with `plugin.json` and optional `skills/` |
 | `BRAIN_SKILL_ZONE` | Worker's IANA time zone for weekly decisions, UTC by default |
 | `BRAIN_SKILL_SCHEDULE` | Optional display label for the external scheduler |
 

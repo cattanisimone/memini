@@ -16,7 +16,7 @@ WEEK = re.compile(r"[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3])")
 HASH = re.compile("[a-f0-9]{64}")
 MODES = ("off", "observe", "review", "auto")
 PUBLIC = ("week", "name", "status", "operation", "episodes", "mode", "calls", "raw_count",
-          "scores", "tokens", "passed", "token_saving", "violations", "evidence", "withdraw", "at")
+          "scores", "tokens", "passed", "improved_cases", "token_saving", "violations", "evidence", "withdraw", "at")
 
 
 def read(path, default=None):

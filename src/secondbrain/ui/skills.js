@@ -463,6 +463,10 @@ pre{padding:12px;background:var(--rail)}
         const next = await res.json();
         const name = this.data?.catalog?.[this.idx]?.name;
         this.data = next;
+        if (!next.catalog?.length) {
+          this.open = false;
+          this.query = "";
+        }
         this.idx = Math.max(0, next.catalog?.findIndex((x) => x.name === name) ?? 0);
         this.run = 0;
         this.client = 0;
@@ -535,9 +539,13 @@ pre{padding:12px;background:var(--rail)}
     catalog() {
       const d = this.data,
         s = d.catalog[this.idx];
+      if (!d.catalog.length)
+        return `<section class="page"><h2>Nessuna skill in catalogo</h2>
+ <p class="subline">Il catalogo può restare vuoto. Una nuova skill deve migliorare i risultati su attività ricorrenti.</p>
+ <div class="mt">${this.pending ? btn("tab1", "Esamina proposta", "btn", "spark") : btn("tab2", "Vedi esecuzioni")}</div></section>`;
       return `<div class="board ${this.open ? "open" : ""}"><aside class="list"><label class="find">${ic("search")}<input type="search" id="query" placeholder="Cerca una skill" aria-label="Cerca una skill" autocomplete="off"><kbd>/</kbd></label><div class="between listcap"><span class="cap">Catalogo locale</span><span class="num dim">${version(d.version)}</span></div><div id="items">${this.items()}</div>
  <div class="cardline between hint">${btn("tab3", "Distribuzione", "link", "git")}<span><kbd>J</kbd> <kbd>K</kbd> Scorri</span></div></aside>
- <article class="detail">${btn("back", "Catalogo", "link back", "back")}${s ? this.detail(s) : '<p class="quiet">Il catalogo è vuoto.</p>'}</article></div>`;
+ <article class="detail">${btn("back", "Catalogo", "link back", "back")}${this.detail(s)}</article></div>`;
     }
     detail(s) {
       let proposal = this.review?.name === s.name ? this.review : null;
@@ -637,12 +645,16 @@ pre{padding:12px;background:var(--rail)}
         ],
         [
           "Valutazione",
-          r.passed === true
+          r.operation === "create" && Number.isInteger(r.improved_cases)
+            ? `${r.passed ? "Prove superate" : "Prove non superate"}. Miglioramento ripetuto in ${r.improved_cases} casi su 6. Minimo richiesto 2, senza regressioni o errori di attivazione.`
+            : r.passed === true
             ? "Prove superate. " + saving(r)
             : r.passed === false
               ? "Criteri di rilascio non soddisfatti."
               : r.status === "insufficient"
-                ? "Servono almeno 3 episodi distinti e 2 esiti positivi."
+                ? r.operation === "create"
+                  ? "Servono 3 attività distinte con la stessa decisione specifica e almeno 2 benefici osservati."
+                  : "Servono almeno 3 episodi distinti e 2 esiti positivi."
                 : "Nessun confronto registrato.",
         ],
         [
