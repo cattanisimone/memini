@@ -835,6 +835,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_POST(self):
+        if self.path == "/api/skills":
+            from .skill_room import bridge
+            return bridge(self)
         if self.path != "/api/ideas":
             return self.reply(405, {"error": "Read-only resource"})
         from .ideas_host import bridge
@@ -860,6 +863,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             self.reply(200, self.server.document, "text/html; charset=utf-8")
             return
+        if self.path == "/assets/skills.js":
+            return self.reply(200, files("secondbrain").joinpath("ui/skills.js").read_bytes(),
+                              "text/javascript; charset=utf-8")
         if self.path == "/assets/relational-atlas.js":
             self.reply(200, self.server.relational_script, "text/javascript; charset=utf-8")
             return

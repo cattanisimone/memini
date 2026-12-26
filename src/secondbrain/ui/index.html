@@ -770,6 +770,7 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 <div id="app"></div>
 <script src="/assets/wiki-atlas.js"></script>
 <script src="/assets/relational-atlas.js"></script>
+<script src="/assets/skills.js"></script>
 <script>
 'use strict';
 /* ------------------------------------------------------------------ helpers */
@@ -1062,12 +1063,13 @@ const defaultSpan = r => Math.max(0, r.spans.findIndex(p => p[3] === 'error'));
 
 /* ------------------------------------------------------------------ chrome */
 const ICON = {
+  skills:'<path d="M4 4h6v6H4zM4 14h6v6H4zM14 14h6v6h-6zM17 2v9M12.5 6.5h9"/>',
   ideas:'<path d="M9 17h6m-5 4h4M9 14C8 12 5 11 5 8a7 7 0 1 1 14 0c0 3-3 4-4 6"/>',
   graph:'<path d="M8 6.5 16 8M6.5 9 10 16M13 16 17 11"/><circle cx="5" cy="6" r="3"/><circle cx="19" cy="9" r="3"/><circle cx="11" cy="19" r="3"/>',
   architecture:'<path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
   runs:'<rect x="2" y="3" width="20" height="17" rx="3"/><path d="M2 12h5l2.7-5.2L14 16l2.5-4H22"/>'
 };
-const VIEW_TITLE = { monitoring:'Monitoring', raw:'Raw', ideas:'Ideas', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge Map', architecture: 'Architecture', runs: 'Monitoring' };
+const VIEW_TITLE = { monitoring:'Monitoring', raw:'Raw', ideas:'Ideas', skills:'Skills', costs:'Costs', health:'Health', cloud:'Cloud', quality:'Quality', graph: 'Knowledge Map', architecture: 'Architecture', runs: 'Monitoring' };
 
 function sidebar() {
   const alert=healthAlert();
@@ -1085,7 +1087,7 @@ function sidebar() {
   </div>
   <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">
     <div class="cap" style="padding:0 10px 6px">Workspace</div>
-    ${navItem('graph')}${standalone?'':navItem('ideas')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
+    ${navItem('graph')}${standalone?'':navItem('ideas')}${standalone?'':navItem('skills')}${navItem('architecture', statusMark)}${navItem('runs', workerMark)}
     <div class="dm-subnav">${monitoringViews().map(k=>{
       const warning=k==='health'&&alert.dot;
       return `<a class="nav-i" href="#monitoring/${k}" aria-label="${VIEW_TITLE[k]}" ${warning?alert.attributes:'title="'+VIEW_TITLE[k]+'"'} ${S.view===k?'aria-current="page"':''}><span>${VIEW_TITLE[k]}</span>${warning?alert.dot:''}</a>`;
@@ -1101,7 +1103,7 @@ function sidebar() {
 </aside>`;
 }
 function topbar() {
-  if(S.view==='ideas')return '';
+  if(S.view==='ideas'||S.view==='skills')return '';
   if(['raw','cloud','quality'].includes(S.view)){
     const cloud=S.view==='cloud',quality=S.view==='quality',source=quality?'Benchmark':cloud?'Supabase':'Git';
     const at=quality?health?.quality?.[0]?.at:cloud?Math.max(0,...(health?.supabase?.metrics||[]).map(m=>m.at)):health?.rawMonitor?.at;
@@ -2223,6 +2225,7 @@ const ARCH_LAYOUTS = {
         ["api","raw","M394 92V71H830V92","Only if accepted",548,63,"major"],
         ["wiki","mirror","M580 354V476","Sync",591,419,"secondary"],
         ["db","pairs","M672 685H748","Vectors",688,672,"secondary"],
+        ["bridge","skillWorker","M404 546V608H435V793H775V803","Skills",505,786,"secondary"],
         ["mirror","skillWorker","M510 546V579H451V766H830V803","Episodes",532,755,"secondary"],
         ["skillWorker","skillStore","M748 850H672","Passed",680,837,"major"],
         ["mirror","ideator","M672 511H748","Excerpts",685,499,"secondary"],
@@ -2256,6 +2259,7 @@ const ARCH_LAYOUTS = {
         ["api","raw","M247 292V716H464V671H478","Only if accepted",284,734,"major"],
         ["wiki","mirror","M478 398H442","Sync",446,385,"secondary"],
         ["db","pairs","M872 433V504","Vectors",884,469,"secondary"],
+        ["bridge","skillWorker","M751 292V345H460V366M460 407V518H436","Skills",367,491,"secondary"],
         ["mirror","skillWorker","M350 433V504","Episodes",280,482,"secondary"],
         ["skillWorker","skillStore","M354 574V636","Passed",364,610,"major"],
         ["mirror","ideator","M420 433V463H466V539H488","Excerpts",480,479,"secondary"],
@@ -2308,6 +2312,7 @@ const ARCH_LAYOUTS = {
         api: [914,1000],
       },
       edges: [
+        ["bridge","skillWorker","M386 1214V1260","Skills",396,1244,"secondary"],
         ["mirror","skillWorker","M294 915H230V1295H304","Episodes",155,1282,"secondary"],
         ["skillWorker","skillStore","M468 1295H606","Approved",493,1284,"major"],
         ["ext","chatgpt","M304 135H194","Drive Chrome",206,122,"browser"],
@@ -2415,6 +2420,7 @@ const ARCH_LAYOUTS = {
         ["mcp","auth","M1219 198V97",null,null,null,"branch"],
         ["wiki","mirror","M898 632H929M941 632H991V455H1011","Sync Wiki",1000,549,"secondary"],
         ["db","ideator","M898 874H914V768H1213M1225 768H1272V476H1302","Indexed pairs",1088,760,"secondary"],
+        ["bridge","skillWorker","M1644 301H1861V420","Skills",1747,290,"secondary"],
         ["mirror","skillWorker","M1093 420V391H1822V420","Episodes",1660,380,"secondary"],
         ["skillWorker","skillStore","M1822 490V615","Approved",1830,552,"major"],
         ["mirror","ideator","M1195 455H1213M1225 455H1302","Pages",1243,445,"secondary"],
@@ -2448,6 +2454,8 @@ function archLayout(){
 // Direct relationships stay visible in the inspector even when the map bundles
 // multiple operations between the same two hosts into one arrow.
 const ARCH_LINKS = [
+  ['bridge','skillWorker','Owner decisions and bounded preferences'], ['skillWorker','bridge','Receipts and usage counts'],
+  ['skillStore','bridge','Local catalog and client observations'],
   ['mirror','skillWorker','Read eligible episodes'], ['raw','skillWorker','Read cited spans only'],
   ['skillWorker','skillStore','After tests and policy checks'], ['skillStore','skillWorker','Compare current version'],
   ['skillStore','codex','Local installation'], ['skillStore','claudeai','Approved plugin'],
@@ -2553,7 +2561,7 @@ function archPeers(id){
 }
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
-  skillWorker:['Skill extractor','Optional worker','Read-only Wiki and optional Raw evidence. The subscription model gets bounded excerpts. The worker compares task outcomes with and without a skill. Reviews and receipts stay local.'],
+  skillWorker:['Skill extractor','Optional worker','Read-only Wiki and optional Raw evidence. The subscription model gets bounded excerpts. The worker compares task outcomes with and without a skill. Owners review version-bound changes in Skills. The worker rechecks releases. Receipts stay local.'],
   skillStore:['Skill catalog','Approved text','The worker prepares a local package. An independent publisher can distribute approved versions to opted-in clients. Source excerpts and evaluation traces stay outside this catalog.'],
   projectReads: ['Project access', 'Mac worker · optional', 'The worker reads local Git HEAD under an approved folder or uses a GitHub App, GitHub CLI (gh) or GitHub MCP through Claude Code or an HTTP endpoint. Remote reads send repository and file identifiers. Selected excerpts can reach the configured model. Each repository uses one route. A denial never switches accounts. Only verified revisions can be cited.'],
   docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. A pinned connector limits each Claude session to one configured server. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],
@@ -2564,7 +2572,7 @@ const ARCH_NODES = {
   mac:['Mac worker','LaunchAgents · current user','Live launchd snapshot including child processes.'],
   ideator:['Ideator','Weekly · optional','On the Mac worker, Ideator pairs eligible Wiki pages using the search index. On long pages, it prioritizes current cited decisions and preferences. Ambiguous predecessors stay visible but cannot support practical steps. Generation gets up to 1,400 characters per page. Review gets 3,500 and looks for evidence against the proposal. Independent checks assess the purpose without seeing the proposed label. Duplicate screening precedes publication. It proposes up to three ideas a week and pauses at ten waiting for review.'],
   mirror:['Wiki mirror','Local · filtered','Ideator reads a fresh local copy of the Wiki. It excludes forgotten, closed and archived pages before generating candidates.'],
-  review:['Control room','Owner review','The owner can read, comment, defer, dismiss or accept ideas. The local review bridge sends the decision to the Ideas API over the private owner route.'],
+  review:['Control room','Owner review','The owner can read, comment, defer, dismiss or accept ideas. Skills reads the local catalog and saves owner decisions on the worker host. For ideas the local bridge sends the decision to the Ideas API over the private owner route.'],
   api:['Ideas API','Shared MCP Edge','Part of the MCP gateway. Ideator publishes through the worker route. The Control room and seven MCP tools share the review history. Enabling BRAIN_IDEATOR_FEEDBACK=1 here permits a worker-only read of the latest dismissal reason for a visible dismissed idea, up to 480 characters. Acceptance writes an opportunity to Raw without starting implementation.'],
   ideas:['memini-ideas','GitHub · private','One versioned document per idea with its sources, checks and review history. Ideator can request dismissal reasons for model review if feedback is enabled. Only acceptance sends a capture to Raw.'],
   rank:['Hybrid ranking','PostgreSQL · SQL','PostgreSQL combines lexical matches, E5 similarity, titles and multilingual concepts. Exact person and project names prioritize matching pages in grouped search. Evidence and context filters still apply. An English or Italian question with no lexical hits can retry with word stems on up to 40 passages. A single concept in a longer query cannot override E5 on its own. Grouped results can show a second exact match on the same page in place of a link list. Matching dated claims can favor the current interval. Grouped search checks a single dated copy against its declared premise. Passage mode keeps the audit trail. Search can fall back to lexical ranking and reports why. Context follows one hop within the visible scope.'],
@@ -3083,6 +3091,8 @@ function archInspector() {
   const benchmark=['encoder','db','mcp','index','signal:search','rank','benchmark','reports','quality'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#monitoring/quality">Open Quality →</a><small>'+
     (score?.n?'Hybrid Hit@5 · '+dPct(score.five/score.n)+' · '+dTime(health.quality[0].at)+' '+esc(monitorZone()):'No eligible benchmark sample')+'</small></div>':'';
+  const skills=['bridge','skillWorker','skillStore','review'].includes(id)&&!standalone?
+    '<div class="dm dm-mini"><a class="dm-link" href="#skills">Open Skills</a></div>':'';
   const ideas=['ideator','api','review','ideas','mirror','pairs','draft','gates','bridge'].includes(id)?
     '<div class="dm dm-mini"><a class="dm-link" href="#ideas">Open Ideas →</a></div>':'';
   const usage=cloudDetail(id==='rank'?'db':id);
@@ -3097,7 +3107,7 @@ function archInspector() {
   return '<section id="arch-inspector" class="arch-inspector" aria-label="Component details">' +
     '<header><div><h2>' + esc(name) + '</h2><span>' + esc(subtitle) + '</span></div>' +
     '<button type="button" class="btn hov" ' + act('archClose') + '>Close details</button></header>' +
-    '<div class="arch-inspector-content">' + typeLabel(nodeKind(id),id) + usage + cloud + benchmark + ideas + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
+    '<div class="arch-inspector-content">' + typeLabel(nodeKind(id),id) + usage + cloud + benchmark + skills + ideas + dComponent(id) + (description ? '<p>' + esc(description) + '</p>' : '') +
     (revision ? '<p>Revision <code title="' + esc(revision) + '">' + short(revision) + '</code></p>' : '') +
     (node && !monitored(id) ? '' : rows || '<p>' + archDot('off') + ' No live observation for this component.</p>') +
     (id==='docChecks'?documentActivity(lastScheduled(),true):'') +
@@ -3153,7 +3163,7 @@ const app = document.getElementById('app');
 const VIEWS = {
   monitoring: () => empty('Monitoring', loading.has('status') || loading.has('runs')
     ? 'Loading monitoring settings…' : 'Monitoring settings unavailable. Try refreshing.'),
-  raw:rawView, ideas:ideasView, costs:costView, health:healthView, cloud:cloudView, quality:qualityView, graph: graphView, runs: runsView, architecture: architectureView };
+  raw:rawView, ideas:ideasView, skills:()=>'<div id="skills-host"></div>', costs:costView, health:healthView, cloud:cloudView, quality:qualityView, graph: graphView, runs: runsView, architecture: architectureView };
 // Keep only complete entries in the collapsed key, including for keyboard users.
 let legendResize;
 function fitLegend(){
@@ -3194,7 +3204,9 @@ function render() {
   const caret = a && a.id === 'q' ? a.selectionStart : null;
   document.title = phoneMedia.matches ? 'Memini' : VIEW_TITLE[S.view] + ' · Memini control room';
   const atlasView = S.view === 'graph' && S.mode === 'atlas' && atlasPages.length > 0;
+  const skillRoom=S.view==='skills'?(app.querySelector('memini-skills')||document.createElement('memini-skills')):null;
   app.innerHTML = `<div class="workspace-shell${atlasView ? ' atlas-shell' : ''}${atlasView && S.expanded ? ' expanded' : ''}${railCollapsed()?' rail-collapsed':''}${phoneMedia.matches&&phoneControls?' phone-settings':''}">${phoneMedia.matches?phoneHeader():sidebar()}<main class="workspace-main${atlasView ? ' atlas-main' : ''}">${topbar()}${VIEWS[S.view]()}</main>${S.view==='architecture'?archInspector():S.view==='graph'?atlasInspector():''}</div>`;
+  if(skillRoom)app.querySelector('#skills-host').append(skillRoom);
   app.querySelector('.workspace-main').scrollTop=mainScroll;
   if(S.view==='architecture'){
     app.querySelector('.workspace-main').scrollLeft=archLeft;
@@ -3232,6 +3244,7 @@ function route() {
     S.view='architecture';
     if(id) history.replaceState(null,'','#architecture');
   }
+  else if(v==='skills'&&!standalone)S.view='skills';
   else if(v==='ideas'&&!standalone){S.view='ideas';if(prev!=='ideas')loadIdeas()}
   else if (v === 'monitoring') {
     // Keep a bookmarked route intact until configuration is known.

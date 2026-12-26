@@ -99,6 +99,7 @@ def evaluate(ask, name, task, candidate, catalog, terms, retire=False):
         variants["candidate"] = candidate
     others = {k: v for k, v in catalog.items() if k != name}
     scores = {k: [] for k in variants}
+    tokens = {k: [] for k in variants}
     successes, violations, savings = 0, 0, []
     for trial in range(3):
         wins, costs = {}, {}
@@ -125,6 +126,7 @@ def evaluate(ask, name, task, candidate, catalog, terms, retire=False):
                     wins[key].add(i)
             scores[key].append(len(wins[key]))
             costs[key] = getattr(ask, "usage", None)
+            tokens[key].append(costs[key])
         target = "without" if retire else "candidate"
         controls = [key for key in variants if key != target]
         baseline = max(controls, key=lambda k: len(wins[k]))
@@ -135,7 +137,7 @@ def evaluate(ask, name, task, candidate, catalog, terms, retire=False):
             savings.append(1 - costs[target] / costs[baseline])
     saved = round(median(savings), 4) if len(savings) == 3 else None
     passed = not violations and (retire or successes >= 2 or (saved is not None and saved >= .15))
-    return {"passed": passed, "scores": scores, "violations": violations, "token_saving": saved,
+    return {"passed": passed, "scores": scores, "violations": violations, "token_saving": saved, "tokens": tokens,
             "tests": tests}
 
 
@@ -220,6 +222,8 @@ def run(state, config, snapshot, catalog, invoke, *, raw=None, now=None, feedbac
                           and r["content"] == digest(catalog[r["name"]]) and set(r["sources"]) - eligible})
         summary = {"week": week, "wiki": sha, "policy": policy, "episodes": len(rows),
                    "mode": mode, "withdraw": revoked, "status": "observe", "calls": 0}
+        summary["at"] = now.isoformat()
+        summary["raw_count"] = sum(bool(r.get("detail")) for r in rows)
         summary["outcomes"] = outcomes(feedback, catalog)
         ask = Model(invoke)
         if revoked:
@@ -259,6 +263,8 @@ def assess(plan, rows, refs, ask, catalog, config, summary, state, previous):
         summary["status"] = "insufficient"
         return
     summary["sources"] = [refs[i] for i in evidence]
+    summary["evidence"] = [{"success": passed, "detail": bool(rows[i].get("detail"))}
+                           for i, passed in evidence.items()]
     if config["mode"] == "observe":
         return
     task = config.get("topics", {}).get(name) or clean(plan["description"], config.get("deny_terms", []))
@@ -313,7 +319,8 @@ def main():
         parser.error("Provide --root, --config and --catalog")
     from .local_store import LocalStore
     from .dreamer_model import call_model
-    cfg = json.loads(args.config.read_text())
+    from .skill_room import settings
+    cfg = settings(args.state, json.loads(args.config.read_text()))
     if cfg.get("mode", "off") == "off":
         return
     wiki = LocalStore(args.root, "wiki")
