@@ -528,15 +528,29 @@ def check_review_style(view):
     result = view.evaluate("""host => {
         const root = host.shadowRoot || host;
         const body = getComputedStyle(document.body);
-        const title = getComputedStyle(root.querySelector("h1"));
+        const heading = root.querySelector("h1");
+        const title = getComputedStyle(heading);
+        const main = host.closest(".workspace-main");
+        const header = main.querySelector(":scope > header");
+        const phone = !!document.querySelector(".phone-top");
+        const footer = root.querySelector(".ir-foot");
+        const breadcrumb = phone ? !header?.offsetHeight :
+            header?.offsetHeight >= 52 &&
+            header.firstElementChild.textContent.trim() === "Control room / " + heading.textContent &&
+            header.querySelector('a[href="#architecture"]') !== null &&
+            header.getBoundingClientRect().bottom <= heading.getBoundingClientRect().top;
         const rounded = [...root.querySelectorAll("*")].filter(el =>
             el.offsetWidth && !el.matches(".dot") && getComputedStyle(el).borderRadius !== "0px");
         return {rounded: rounded.map(el => el.tagName + "." + el.className),
                 type: title.fontFamily === body.fontFamily && title.fontSize === "24px",
                 theme: title.color === body.color,
+                breadcrumb,
+                footer: phone || !footer?.offsetWidth ||
+                    footer.getBoundingClientRect().bottom <= main.getBoundingClientRect().bottom + 1,
                 fits: host.scrollWidth <= host.clientWidth + 1};
     }""")
-    assert result == {"rounded": [], "type": True, "theme": True, "fits": True}, result
+    assert result == {"rounded": [], "type": True, "theme": True, "breadcrumb": True,
+                      "footer": True, "fits": True}, result
 
 
 def check_browser():
@@ -1572,38 +1586,42 @@ ARCH_GEOMETRY = """svg=>{
 
 def check_architecture_scale(page, views):
     original=page.viewport_size
-    for name, maximum in (("Memory",1480),("Ideas",1480),("Deployment",1600)):
+    for name in ("Memory","Ideas","Deployment"):
         views.get_by_role("button", name=name).click()
-        page.get_by_role("button", name="Left → right").click()
         viewport=page.get_by_role("region",name=f"{name} diagram viewport")
-        for width,height in ((800,900),(1280,930),(1400,960),(2200,1250)):
-            page.set_viewport_size({"width":width,"height":height})
-            # Keep the production CSP unchanged: poll measured layout from Python.
-            for _ in range(30):
-                metrics=viewport.evaluate("""element=>{
-                    const svg=element.querySelector('svg'), main=element.closest('.workspace-main');
-                    const r=svg.getBoundingClientRect(),top=element.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop;
-                    return {width:r.width,availableWidth:element.clientWidth,availableHeight:main.clientHeight-top-24,
-                        scale:r.width/svg.viewBox.baseVal.width,mainWidth:main.clientWidth,
-                        hasScroll:element.scrollWidth>element.clientWidth+1};
-                }""")
-                expected=min(maximum,metrics["availableWidth"])
+        for direction in ("Top → bottom", "Left → right"):
+            page.get_by_role("button", name=direction).click()
+            for width,height in ((800,900),(1280,930),(1400,960),(1516,830),(2200,1250),(2200,1900)):
+                page.set_viewport_size({"width":width,"height":height})
                 # A resize can replace the diagram between locator resolution and measurement.
-                if metrics["mainWidth"]>0 and expected>0 and abs(metrics["width"]-expected)<3:
-                    break
-                time.sleep(.05)
-            assert abs(metrics["width"]-expected)<3,(name,width,height,metrics,expected)
-            assert metrics["scale"]>=.849,(name,metrics)
-            if width >= 1280:
-                assert page.locator(".arch-board").evaluate("""board=>
-                    board.scrollWidth <= board.clientWidth+1 &&
-                    [...board.querySelectorAll('svg.arch-graph')].every(svg =>
-                        svg.getBoundingClientRect().width <= board.clientWidth+1)""")
-            if width==1280 and name=="Memory":
-                print("Architecture at 1280",metrics)
-                assert metrics["width"]<=metrics["mainWidth"]
-            assert not metrics["hasScroll"],(name,metrics)
-            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                for _ in range(30):
+                    metrics=viewport.evaluate("""element=>{
+                        const svg=element.querySelector('svg'), main=element.closest('.workspace-main');
+                        const r=svg.getBoundingClientRect(), box=svg.viewBox.baseVal;
+                        const top=element.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop;
+                        return {width:r.width,height:r.height,sourceWidth:box.width,sourceHeight:box.height,
+                            availableWidth:element.parentElement.clientWidth,
+                            availableHeight:main.clientHeight-top-parseFloat(getComputedStyle(main).paddingBottom),
+                            mainWidth:main.clientWidth,hasScroll:element.scrollWidth>element.clientWidth+1};
+                    }""")
+                    scale=max(.85,min(1,metrics["availableWidth"]/metrics["sourceWidth"],
+                                      metrics["availableHeight"]/metrics["sourceHeight"]))
+                    if metrics["mainWidth"] and abs(metrics["width"]-scale*metrics["sourceWidth"])<2:
+                        break
+                    time.sleep(.05)
+                context=(name,direction,width,height,metrics,scale)
+                assert abs(metrics["width"]-scale*metrics["sourceWidth"])<2,context
+                assert abs(metrics["height"]-scale*metrics["sourceHeight"])<2,context
+                if metrics["availableWidth"] >= .85*metrics["sourceWidth"]:
+                    assert page.locator(".arch-board").evaluate("""board=>
+                        board.scrollWidth <= board.clientWidth+1 &&
+                        [...board.querySelectorAll('svg.arch-graph')].every(svg =>
+                            svg.getBoundingClientRect().width <= board.clientWidth+1)"""),context
+                if width==1516 and name=="Memory" and direction=="Left → right":
+                    print("Architecture at 1516",metrics)
+                    assert metrics["width"]<=metrics["mainWidth"]
+                assert not metrics["hasScroll"],context
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.set_viewport_size(original)
     views.get_by_role("button", name="Memory").click()
     rail=page.get_by_role("complementary",name="Workspace menu")
