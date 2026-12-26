@@ -97,19 +97,25 @@ table{border-collapse:collapse}
 .live-table th { font-weight:600 }
 .live-table td:last-child { white-space:normal; max-width:32ch }
 /* Architecture */
-.arch-page { --arch-max-width:1480px; width:100%; min-width:0 }
-.arch-page[data-layout=deployment] { --arch-max-width:1600px }
+.arch-page,.arch-board { display:flex; flex-direction:column; min-width:0 }
 .arch-actions,.arch-alerts,.arch-legend,.arch-badge { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .arch-alerts { margin:0 0 12px }
 .arch-alerts .btn { height:auto; min-height:28px; text-align:left }
-.arch-board { min-width:0 }
+.arch-board { flex:1 0 auto }
 .arch-page .title-row{align-items:center;margin:14px 0}
 .arch-actions [aria-label="Reading direction"] button{padding:0 7px}
 .arch-actions .seg button:hover{background:var(--soft)}
-/* Narrow screens pan with the page, never inside a second scroll container. */
-.arch-canvas{min-width:var(--diagram-min)}
-
-.arch-graph { width:min(100%,var(--arch-max-width)); height:auto; display:block; margin-inline:auto; font-family:var(--sans) }
+/* Fit the space remaining below the legend. Keep the SVG between 85% and
+   native size. When the minimum no longer fits, scroll the workspace. */
+.arch-canvas {
+  --diagram-min:calc(var(--diagram-width) * .85);
+  container-type:size; flex:1 0 auto;
+  min-width:var(--diagram-min); min-height:calc(var(--diagram-min) / var(--diagram-aspect));
+}
+.arch-graph {
+  width:clamp(var(--diagram-min),100cqh * var(--diagram-aspect),min(100%,var(--diagram-width)));
+  height:auto; display:block; margin-inline:auto; font-family:var(--sans);
+}
 .arch-legend { gap:5px 16px; color:var(--muted); font-size:11px; padding:6px 0 }
 .arch-legend-group { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px }
 .arch-legend-group strong { color:var(--ink); font-weight:600 }
@@ -521,15 +527,16 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 @media(max-width:700px){.graph-title h1{font-size:19px}.atlas-hint,.relational-status{bottom:48px}}
  .host-link,.host-link *{cursor:pointer;pointer-events:all}.host-link:hover .arch-zone-name{fill:var(--ink);text-decoration:underline}
 .idea-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin:12px 0;color:var(--muted)}
+/* Let the shared header take its actual height, even when its status chips wrap. */
+.workspace-main:has(>.idea-page,>#skills-host,>.arch-page){display:grid;grid-template:auto 1fr / minmax(0,1fr)}
 .workspace-main:has(.idea-page){padding-bottom:0;overflow:hidden}
 /* The Skills shadow tree inherits the same review layout and workspace theme. */
 .idea-page,#skills-host{
   --review-columns:clamp(290px,30%,440px) minmax(0,1fr);
   --review-header:18px 0 14px;--review-gap:20px;--review-control:32px;
   --review-selection:inset 2px 0 var(--atlas-focus);
-  max-width:1530px;margin:auto;overflow-wrap:anywhere;display:flex;flex-direction:column}
-#skills-host{min-height:100%}
-.idea-page{height:100%}
+  width:100%;max-width:1530px;margin:0 auto;overflow-wrap:anywhere;display:flex;flex-direction:column}
+.idea-page{min-height:0}
 .idea-page *{box-sizing:border-box}
 .idea-page :is(button,input,textarea){border-radius:0}
 .idea-page textarea:focus-visible{outline:2px solid var(--atlas-focus);outline-offset:2px}
@@ -695,8 +702,9 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .arch-actions .seg:first-child{margin-right:auto}
  .arch-actions [aria-label="Reading direction"]{order:3}
  .arch-actions .btn{padding-inline:8px}
- .arch-canvas{min-width:0;overflow:auto}
- .arch-graph{min-width:var(--diagram-min)}
+ .arch-page,.arch-board{display:block}
+ .arch-canvas{container-type:normal;min-width:0;min-height:0;overflow:auto}
+ .arch-graph{width:100%;min-width:var(--diagram-min)}
  .phone-group h2{margin:18px 0 4px;font-size:11px;font-weight:500}
  .phone-group button{display:flex;align-items:center;gap:8px;width:100%;padding:11px 2px;border-top:1px solid var(--line);text-align:left;color:var(--ink);font-size:14px}
  .phone-group button span:first-child{flex:1}
@@ -709,9 +717,8 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .dm .dm-kpi>div{padding-inline:9px;min-width:0}
  .dm-kpi strong{font-size:21px}
  .raw-queue{gap:4px;font-size:11px}
- .workspace-main:has(.idea-page){overflow:auto}
- .idea-page{height:auto;min-height:100%}
- .idea-page,#skills-host{--review-header:10px 0;--review-control:40px}
+ .workspace-main:has(>.idea-page,>#skills-host,>.arch-page){display:block;overflow:auto}
+ .idea-page,#skills-host{min-height:100%;--review-header:10px 0;--review-control:40px}
  .idea-page .title-row{gap:8px}
  .ir-tabs span[data-empty]{display:none}
  .ir-tabs{justify-content:space-between}
@@ -1122,7 +1129,6 @@ function sidebar() {
 </aside>`;
 }
 function topbar() {
-  if(S.view==='ideas'||S.view==='skills')return '';
   if(['raw','cloud','quality'].includes(S.view)){
     const cloud=S.view==='cloud',quality=S.view==='quality',source=quality?'Benchmark':cloud?'Supabase':'Git';
     const at=quality?health?.quality?.[0]?.at:cloud?Math.max(0,...(health?.supabase?.metrics||[]).map(m=>m.at)):health?.rawMonitor?.at;
@@ -2357,7 +2363,7 @@ const ARCH_LAYOUTS = {
         ["claudecode","mcp","M194 833H232",null,null,null,"branch"],
         ["codex","hooks","M30 724H15V684H226",null,null,null,"branch"],
         ["claudecode","hooks","M30 828H15V724",null,null,null,"branch"],
-        ["claudecode","hooks","M238 684H254V747H304","Local capture",89,675,"standard"],
+        ["claudecode","hooks","M238 684H254V747H304","Local capture",89,677,"standard"],
         ["hooks","mcp","M468 755H709V844","Hook capture",491,745,"branch"],
         ["hooks","mcp","M709 844H1148V459H1078","MCP over HTTPS",833,835,"major"],
         ["mcp","auth","M232 844H249V1041H194","Sign in via Auth0",256,967,"secondary"],
@@ -3173,7 +3179,7 @@ function architectureView() {
     (!health ? '<p role="status">' + (loading.has('status') ? 'Loading observations…' : 'Live observations are unavailable.') + '</p>' : '') +
     (alerts ? '<section class="arch-alerts" aria-label="Active alerts">' + alerts + '</section>' : '') +
     '<section class="arch-board" aria-label="'+layout.title+'">'+(list?phoneNodes(layout):
-      archLegend()+`<div class="arch-canvas" style="--diagram-min:${Math.ceil(layout.width*.85)}px"
+      archLegend()+`<div class="arch-canvas" style="--diagram-width:${layout.width}px;--diagram-aspect:${layout.width/layout.height}"
         role="region" aria-label="${layout.title} diagram viewport">${archDiagram(layout)}</div>`)+'</section></div>';
 }
 
