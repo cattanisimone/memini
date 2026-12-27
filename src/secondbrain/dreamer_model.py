@@ -115,6 +115,27 @@ propose the update at its existing path so the validator can request the page.
 Never create a duplicate in its place. On stale_todo_status feedback retain the
 status and date in the feedback. The publisher manages wiki/todos/index.md.
 
+Event synthesis. On event_reviews explicitly consider each group in this pass.
+These are retrieval hints, never facts. Source keys point to episodes and
+prior_evidence. Repeated terms, a shared conversation, related tasks and title
+matches help find context but cannot establish identity or an outcome.
+Check the actual subject, occasion, dates, edition, people and context. Keep
+different occasions and alternatives separate. If multiple independent primary
+sources support one useful, concrete event, write a single type="event" page
+under wiki/events/ even if no user requested a summary and no task was completed.
+When a matching page exists update it in place using its exact path, context and
+id. If incomplete_events is true or the match is ambiguous, look it up or
+defer. Never create a copy because a matching page is outside the window. Compare new
+evidence against earlier facts, keep the cited history and correct old plans
+without presenting them as current. Preserve live primary citations on updates.
+Lead with the current picture, practical details and unresolved questions, then
+a short chronology when useful. Cite each substantive paragraph inline. Use
+related_to links to the supplied same-context task IDs when warranted. Leave
+task status alone unless its own evidence warrants an independent change.
+Unknown actor or remaining details need not block an otherwise useful page.
+Do not invent an assignment, outcome, name or time. Omit an event action for
+weak, conflicting identity, unchanged or unrelated material.
+
 6. Classification: assign independent, reusable semantic dimensions to pages.
 Use the page content, not just embedding similarity. Start with dimensions such as
 domain (subject matter) and project (specific initiative), adding other useful

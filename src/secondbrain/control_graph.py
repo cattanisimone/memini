@@ -22,7 +22,7 @@ from .raw_layout import raw_path_aliases
 from .wiki_index import Forget, LEDGER_PATH, chunks, parse_page, visible_pages
 
 REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
-TYPES = {"concept", "project", "person", "decision", "playbook", "reference", "index", "todo"}
+TYPES = {"concept", "project", "person", "decision", "playbook", "reference", "index", "todo", "event"}
 
 
 def node_id(value):

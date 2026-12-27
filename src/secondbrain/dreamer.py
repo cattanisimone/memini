@@ -215,6 +215,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     lookup = {}
     if forget_pass:
         state.pop("daily_lookup", None)
+        state.pop("event_cursor", None)
+        state.pop("event_turn", None)
     if forget_pass:
         # Page withdrawals may also suppress repeated payloads under other IDs.
         # Reuse the pinned scan above. Drop uncheckable labels, retain offsets.
@@ -238,10 +240,10 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 target = None
                 if not rows and not validation_feedback and page_limit > 1:
                     target = review_target(pages, raw_files, state, date.today(), body_limit)
-                if rows:
-                    prior, lookup = recall(raw, raw_sha, raw_files, state, entries, rows, [])
-                else:
-                    prior = []
+                from . import dreamer_events
+                seed = [dict(pages[target][0], editable=True)] if target else []
+                prior, lookup = recall(raw, raw_sha, raw_files, state, entries, rows, seed, discover=True)
+                plans, event_paths = dreamer_events.prepare(pages, rows, prior)
                 candidate_lookup = None
                 if semantic is not None and pages:
                     forget_hash = hashlib.sha256(wiki.read(FORGET, wiki_sha) if FORGET in wiki_files else b"").hexdigest()
@@ -255,21 +257,22 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                 wiki_rows, editable, sources = context_pages(
                     pages, wiki_sha, wiki, state, rows + prior, page_limit, body_limit, blocked=bool(entries),
                     requested_paths=[item["path"] for item in validation_feedback
-                                     if item["rule"] in ("page_not_editable", "title_collision")] + ([target] if target else []),
+                                     if item["rule"] in ("page_not_editable", "title_collision", "event_collision")]
+                                    + ([target] if target else []) + event_paths,
                     candidate_lookup=candidate_lookup,
                     covered={page for batch in batches for page in batch["pages"]})
-                if not rows:
-                    ordered = sorted(wiki_rows, key=lambda x: x["path"] != target)
-                    prior, lookup = recall(raw, raw_sha, raw_files, state, entries, rows, ordered)
                 for page in wiki_rows:
-                    if page.get("type") == "todo":
+                    if page.get("type") in ("todo", "event"):
                         page["unavailable_sources"] = stale_keys(page, raw_files)
                 sources.update((row["source"]["id"], row["source"]) for row in rows + prior)
-        if rows or wiki_rows:
+        if rows or wiki_rows or (review_when_idle and plans):
             payload = {"raw_commit": raw_sha, "wiki_commit": wiki_sha,
                        "episodes": rows, "wiki_pages": wiki_rows,
                        "classification_catalog": classification_catalog(pages),
                        "mode": "ingest-and-review" if rows else "periodic-organization"}
+            if plans:
+                payload["event_reviews"] = list(dreamer_events.reviews(plans, wiki_rows))
+                lookup["event_checks"] = len(plans)
             if target:
                 payload["task_review"] = target
             if prior:
@@ -300,7 +303,10 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                     for obs in observations if isinstance(observations, list) else []:
                         if isinstance(obs, dict) and isinstance(obs.get("source"), str) and obs["source"] in invalid:
                             raise ProposalRejected("unavailable_source", "Use current evidence or defer")
+                dreamer_events.validate(result.get("actions", []), pages, sources, raw_files)
                 referenced = apply_actions(result, pages, editable, sources, entries, links["paths"])
+                lookup["events_proposed"] = sum(a.get("op") == "write" and a.get("type") == "event"
+                                                for a in result["actions"])
                 lookup["cited"] = sum(row["source"]["id"] in referenced for row in prior)
                 lookup["conflicts"] = sum(a.get("status") == "review" for a in result["actions"])
                 lookup["task_checks"] = int(bool(target))
@@ -340,7 +346,7 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                "changes": sorted(changes), "episodes_examined": len(rows), "last_batch_size": batch_size}
     if isinstance(projects, ProjectRouter):
         summary.update(projects.stats)
-    if lookup and (lookup["read"] or lookup["candidates"] or lookup["pending"] or lookup.get("task_checks")):
+    if any(lookup.get(k) for k in ("read", "candidates", "pending", "task_checks", "event_checks", "events_proposed")):
         summary["reconciliation"] = lookup
     if graph and graph.results:
         summary["wiki_lookups"] = len(graph.results)
@@ -355,6 +361,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
             summary["wiki_sha"] = wiki.commit(
                 wiki_sha, changes, f"Dreamer: {summary['mode']} from raw {raw_sha[:12]}")
     if "reconciliation" in summary:
+        lookup["events_published"] = sum(p in pages and pages[p][0].get("type") == "event"
+                                         for p in changes) if "wiki_sha" in summary else 0
         lookup["published"] = sum(p.startswith("wiki/todos/") and not p.endswith("/index.md")
                                   for p in changes) if "wiki_sha" in summary else 0
     if review_path and not dry_run and (note_key or forget_pass or rows):
