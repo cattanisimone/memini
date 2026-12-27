@@ -156,7 +156,7 @@ def _scope(source):
     return digest(source.get("context") or "extractor/" + source["author"])[:16]
 
 
-def recall(raw, sha, files, state, entries, rows, pages):
+def recall(raw, sha, files, state, entries, rows, pages, *, discover=False):
     """Index completed daily records only. Read selected blobs through the intake gate."""
     from .dreamer_inputs import collect_evidence, evidence_cursor
     cache = state.get("daily_lookup", {})
@@ -213,6 +213,20 @@ def recall(raw, sha, files, state, entries, rows, pages):
                 seeds = [index[p] for p in sorted(seed_paths)[:4]]
                 if seeds:
                     break
+    anchor = None
+    if discover and not rows:
+        # Alternate a cited task with a rotating source, including previously
+        # unreferenced evidence. The seed itself needs a real citation too.
+        candidates = sorted(p for p, rec in index.items() if rec.get("terms"))
+        if candidates and (not seeds or state.get("event_turn")):
+            cursor = state.get("event_cursor", "")
+            anchor = next((p for p in candidates if p > cursor), candidates[0])
+            state["event_cursor"] = anchor
+            seed_paths, seeds = {anchor}, [index[anchor]]
+            state.pop("event_turn", None)
+        elif seeds:
+            anchor = min(seed_paths)
+            state["event_turn"] = True
     freq = Counter(w for rec in index.values() for w in rec.get("terms", []))
     scores = {}
     groups = {}
@@ -258,7 +272,8 @@ def recall(raw, sha, files, state, entries, rows, pages):
                 candidates.insert(limit - 1, late)
         selected.extend(candidates[:limit])
     prior = []
-    for path in list(dict.fromkeys(selected + ranked))[:HITS]:
+    candidates = ([anchor] if anchor and ranked else []) + selected + ranked
+    for path in list(dict.fromkeys(candidates))[:HITS]:
         row = read(path)
         if row and _scope(row["source"]) == index[path]["scope"]:
             prior.append(row)

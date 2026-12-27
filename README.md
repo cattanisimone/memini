@@ -170,6 +170,11 @@ comparisons and review settings. Personal catalogs and deployment remain under i
 
 ## Architecture
 
+Dreamer can [assemble an event page](docs/dreamer-graph.md#event-pages)
+from separate daily notes. For example, a fair announcement and a venue
+confirmation can become one page. A later move updates that page with
+the new venue first and the earlier plan in its cited history.
+
 The Dreamer can turn separate, cited observations into one searchable
 question and a short answer with limits. It checks for contrary evidence,
 keeps the original pages, and withdraws untouched syntheses when their

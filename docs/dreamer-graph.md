@@ -75,6 +75,34 @@ The preview opens both Git stores read-only. Add `--publish` to run a fresh revi
 
 The aggregate report distinguishes proposed, confirmed and unique links. In a preview the result counts are projected and `written` is zero. When worker receipts are enabled, provider token counts include cached inputs. Missing counters are unknown. A second model judgment filters proposals. Actual precision still needs human review. Review a sample of the accepted links after publication. If needed, revert only the metadata commit after checking for intervening edits. Never reset the Raw checkpoint.
 
+## Event pages
+
+Normal ingestion compares daily notes with up to six earlier records. During
+idle review Dreamer alternates evidence from tasks with a rotating source from
+the same lookup. This gives older notes a chance even without an existing
+page. With idle review disabled only new batches trigger discovery. No extra
+model round is added to an active pass. An idle pass with no Wiki pages can
+now use one ordinary proposal when it finds a group.
+
+Up to two groups guide the existing proposal. Topic overlap, a conversation,
+years and citation matches help select candidates. Half of the Wiki window
+still rotates. A group can be missed or deferred. A change of subject, a new
+edition, a repeated export or a deadline alone cannot justify an outcome.
+Check the cited facts when the identity or details are uncertain.
+
+For a concrete occasion supported by independent sources Dreamer can write
+a single `event` page under `wiki/events/`. It can update that page in place,
+keep prior citations, preserve owner edits and link relevant tasks. A link
+does not close a task. Find the page under **Event** in the graph. The
+ordinary withdrawal, validation and Git publication rules still apply. The
+worker uses the configured model and the existing Raw and Wiki grants. No new
+connector, schedule, service, indexing step or database change is needed.
+
+In `reconciliation`, compare `event_checks` (groups offered),
+`events_proposed` (validated writes) and `events_published` (changed event
+pages in a successful commit). A dry run publishes zero. Inspect the Wiki
+revision to distinguish a new page from an update.
+
 ## Current task state
 
 Dreamer checks a bounded set of earlier daily notes alongside the new batch. The Git checkpoint holds a rebuildable lookup with hashed terms, origin and conversation hints, days and blob identities. Treat it as sensitive. The checkpoint remains in the same private store. No new grant, service or model round is required. Each pass indexes up to twelve older daily files and rechecks at most six prior matches through the ordinary suppression gate. Only completed, short, single-unit daily records participate. Within the six matches, one conversation slot can preserve a later note sharing a term with the original within sixty days. Repetition near the original should not crowd out a shorter follow-up. A later source still needs independent assessment. Explicit contexts must match. Unlabelled sources stay within their extractor. The model may receive up to six additional 2,400-character excerpts under its existing policy. A match, a completed cursor and a cited fact mean different things.
