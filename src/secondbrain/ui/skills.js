@@ -293,6 +293,11 @@ pre{padding:12px;background:var(--rail)}
     changed: "Pacchetto o versione cambiati",
     paused: "Rilascio sospeso",
     protected: "Skill protetta",
+    native: "Originale", imported: "Importata", adapted: "Adattata", composite: "Combinata",
+    engineering: "Richiede revisione tecnica", license: "Licenza non verificata", audit: "Verifica non superata",
+    size: "Limite di dimensione", conflict: "Conflitto di aggiornamento", drift: "Versione modificata",
+    dependency: "Dipendenza mancante", integrity: "Contenuto non verificato", missing: "Sorgente rimossa",
+    format: "Formato incompatibile", restricted: "Esclusa", pending: "Prima scansione in attesa",
   };
   const fmt = (x) =>
     labels[x] instanceof Function ? "—" : escape(Object.hasOwn(labels, x) ? labels[x] : x);
@@ -310,6 +315,26 @@ pre{padding:12px;background:var(--rail)}
     false_trigger: "Improprie",
     unknown: "Ignote",
   };
+  function provenance(row) {
+    if (!row?.kind) return "";
+    return `<div class="block"><h3>${fmt(row.kind)}${row.refresh ? " · Aggiornamento" : ""}</h3>
+      ${(row.origins || []).map(p => `<p class="hint mt" style="overflow-wrap:anywhere">${escape(p.repo)} · ${escape(p.license)} · ${escape(p.commit.slice(0, 10))}<br>${escape(p.path)}</p>`).join("")}</div>`;
+  }
+  function comparison(row) {
+    const blocked = row.blocked_sources || [], tested = row.comparison || [];
+    if (!tested.length && !blocked.length) return "";
+    return `<section class="block"><h3>Alternative valutate</h3>
+      ${tested.map(c => `<div class="cardline between wrap"><strong>${fmt(c.kind)} ${escape(c.origins.map(p => p.repo).join(" + "))}</strong>
+      <span class="hint">${c.passed ? "Idonea" : "Esclusa"} · ${escape(c.scores.join(" / "))} su 10 · ${Number(c.improved)} miglioramenti ripetuti</span></div>`).join("")}
+      ${blocked.length ? `<details class="mt"><summary>Da verificare · ${blocked.length}</summary>${blocked.map(b => `<p class="hint" style="overflow-wrap:anywhere">${escape(b.name || b.repo)} ${escape(b.path)} · ${fmt(b.reason)}</p>`).join("")}</details>` : ""}</section>`;
+  }
+  function sourceList(d) {
+    if (!d.registry?.length) return "";
+    return `<section class="block"><h3>Fonti del Curator</h3>
+      <p class="subline">Ricerca locale. Ogni proposta deve superare i controlli di licenza, sicurezza e utilità.</p>
+      ${d.registry.map(s => `<div class="cardline between wrap"><strong style="overflow-wrap:anywhere;min-width:0">${escape(s.repo)}</strong>
+      <span class="hint">${s.status === "ok" ? Number(s.count) + (s.repo === "skills.sh" ? " repository" : " skill rilevate") : fmt(s.status)} · ${s.automatic ? "Auto consentito" : "Revisione"}</span></div>`).join("")}</section>`;
+  }
   function outcome(r) {
     if (r.delivery?.published) return badge("Pubblicata", "green", "check");
     if (r.blocked) return badge(fmt(r.blocked), "dim", "lock");
@@ -472,6 +497,7 @@ pre{padding:12px;background:var(--rail)}
         this.client = 0;
         this.notice =
           {
+            outcome: "Esito registrato per questa versione.",
             approve: "Approvata. La pubblicazione è un passaggio separato.",
             reject: "Proposta rifiutata. Il catalogo resta invariato.",
             publish:
@@ -542,7 +568,7 @@ pre{padding:12px;background:var(--rail)}
       if (!d.catalog.length)
         return `<section class="page"><h2>Nessuna skill in catalogo</h2>
  <p class="subline">Il catalogo può restare vuoto. Una nuova skill deve migliorare i risultati su attività ricorrenti.</p>
- <div class="mt">${this.pending ? btn("tab1", "Esamina proposta", "btn", "spark") : btn("tab2", "Vedi esecuzioni")}</div></section>`;
+ <div class="mt">${this.pending ? btn("tab1", "Esamina proposta", "btn", "spark") : btn("tab2", "Vedi esecuzioni")} ${d.registry?.length ? btn("tab3", "Vedi fonti", "link") : ""}</div></section>`;
       return `<div class="board ${this.open ? "open" : ""}"><aside class="list"><label class="find">${ic("search")}<input type="search" id="query" placeholder="Cerca una skill" aria-label="Cerca una skill" autocomplete="off"><kbd>/</kbd></label><div class="between listcap"><span class="cap">Catalogo locale</span><span class="num dim">${version(d.version)}</span></div><div id="items">${this.items()}</div>
  <div class="cardline between hint">${btn("tab3", "Distribuzione", "link", "git")}<span><kbd>J</kbd> <kbd>K</kbd> Scorri</span></div></aside>
  <article class="detail">${btn("back", "Catalogo", "link back", "back")}${this.detail(s)}</article></div>`;
@@ -555,7 +581,10 @@ pre{padding:12px;background:var(--rail)}
       return `<div class="between gap wrap"><div class="flex gap"><div><div class="flex wrap"><h2>${escape(s.name)}</h2>${badge("In catalogo")}</div><div class="hint">${s.protected ? "Manuale · Protetta" : "SKILL.md · " + version(this.data.version)}</div></div></div>${btn("source", "SKILL.md", "btn", "code")}</div>
  <p class="summary">${escape(description(s))}</p>
  ${proposal ? `<div class="flex promo${this.pending ? "" : " done"}">${ic("spark")}<div class="grow"><h3>${fmt(proposal.operation)} · ${statusText(proposal)}</h3><p>${saving(proposal)}</p></div>${btn("tab1", this.pending ? "Esamina proposta" : "Vedi decisione", "btn primary")}</div>` : s.protected ? '<div class="quiet mt">Skill protetta. Gli aggiornamenti richiedono una modifica manuale al catalogo.</div>' : ""}
+ ${provenance(s)}
  <section id="usage" class="block">${this.usage()}</section>
+ ${Object.entries(s.impact || {}).map(([client, v]) => `<p class="hint">Al primo tentativo · ${escape(client)} · ${Number(v.current[0])}/${Number(v.current[1])} ora, ${Number(v.prior[0])}/${Number(v.prior[1])} nella versione precedente osservata.</p>`).join("")}
+ ${s.content ? btn("feedback", "Registra esito", "btn") : ""}
  <section class="block">${h("Test comparativi", tested ? btn("week" + this.data.runs.indexOf(tested), escape(tested.week), "link", "clock") : "")}${stats(tested)}</section>
  <div class="block">${h("Distribuzione del plugin", btn("tab3", "Dettagli", "link"))}<div class="legend mt">${this.data.clients.map((x) => `<span>${ic("pc")}${escape(x.name)} · ${version(x.version)} · ${fmt(x.result)}</span>`).join("") || "Nessuna verifica ricevuta."}</div></div>`;
     }
@@ -612,6 +641,8 @@ pre{padding:12px;background:var(--rail)}
       return `<article class="page"><header class="between wrap"><div class="flex wrap"><h2>${fmt(r.operation)} · ${escape(r.name)}</h2>${outcome(r)}</div>${btn("week" + this.data.runs.indexOf(r), "Esecuzione", "btn", "clock")}</header>
  <div class="split"><div>${h("Modifica proposta", r.text ? btn("candidate", "File completo", "link", "code") : "")}
  ${diff ? `<div class="diff mt"><div class="file">SKILL.md</div>${diff}</div>` : '<p class="quiet mt">Nessuna modifica in attesa disponibile.</p>'}
+ ${provenance(r)}${comparison(r)}
+ ${Object.entries(r.attachments || {}).map(([id, text]) => `<details class="mt"><summary>Riferimento · ${escape(id.slice(0, 10))}</summary><pre>${escape(text)}</pre></details>`).join("")}
  <div class="block">${h("Test comparativi")}${stats(r)}</div></div>
  <aside>${h("Decisione", '<span class="mono hint">' + escape(r.week) + "</span>")}<div class="cardline"><h3 class="green flex">${ic("ok")}Test superati</h3><p class="subline">${saving(r)} ${r.operation === "retire" ? "Il ritiro richiede due valutazioni equivalenti consecutive." : ""}</p></div>
  <div class="actions">${action}</div><p class="hint mt">${done ? "Pubblicazione registrata. Controlla la distribuzione per client." : r.blocked ? "Operazione non disponibile. " + fmt(r.blocked) : r.status === "approved" ? "Approvazione registrata. Pubblicazione non ancora confermata." : r.status === "rejected" ? "La stessa proposta non sarà ripresentata." : "L’approvazione salva la decisione per questo contenuto. La pubblicazione resta separata."}</p>
@@ -622,7 +653,7 @@ pre{padding:12px;background:var(--rail)}
     history() {
       const { runs, schedule, week } = this.data,
         r = runs[this.run];
-      let title = `<header class="between wrap"><div><h2>Skill Extractor</h2><p class="subline">${escape(schedule || "Calendario gestito dall’host")} · ${escape(week)}</p></div>${btn("settings", "Impostazioni", "btn", "settings")}</header>`;
+      let title = `<header class="between wrap"><div><h2>Skill Curator</h2><p class="subline">${escape(schedule || "Calendario gestito dall’host")} · ${escape(week)}</p></div>${btn("settings", "Impostazioni", "btn", "settings")}</header>`;
       if (!r)
         return `<section class="page">${title}<div class="quiet">Nessuna esecuzione registrata. Il controllo di installazione non genera una valutazione.</div></section>`;
       const same = this.data.catalog.findIndex((s) => s.name === r.name);
@@ -653,7 +684,7 @@ pre{padding:12px;background:var(--rail)}
               ? "Criteri di rilascio non soddisfatti."
               : r.status === "insufficient"
                 ? r.operation === "create"
-                  ? "Servono 3 attività distinte con la stessa decisione specifica e almeno 2 benefici osservati."
+                  ? "Servono 3 attività distinte con la stessa decisione specifica e almeno 2 benefici o difficoltà documentate."
                   : "Servono almeno 3 episodi distinti e 2 esiti positivi."
                 : "Nessun confronto registrato.",
         ],
@@ -669,6 +700,7 @@ pre{padding:12px;background:var(--rail)}
       ];
       return `<article class="page">${title}<div class="scaffold"><div class="runlist">${runs.map((v, i) => `<button class="runrow" data-a="run${i}" ${this.run === i ? 'aria-current="true"' : ""}><div class="grow"><div class="between"><strong>${escape(v.week)}</strong>${outcome(v)}</div><span class="meta">${escape(v.name || "Skill Extractor")}</span></div></button>`).join("")}</div>
  <div>${h(stamp(r.at), outcome(r))}<div class="flow">${steps.map(([t, desc], i) => `<div class="step">${ic(["trace", "workflow", "compare", "git"][i])}<strong>${t}</strong><p>${desc}</p></div>`).join("")}</div>
+ ${provenance(r)}${comparison(r)}
  <div class="actions">${this.review === r ? btn("tab1", "Vedi revisione", "btn primary") : ""}${same >= 0 ? btn("skill" + same, "Apri skill", "btn") : ""}${r.delivery.published ? btn("tab3", "Distribuzione", "link") : ""}</div>${r.scores ? stats(r) : ""}</div></div></article>`;
     }
     delivery() {
@@ -677,6 +709,7 @@ pre{padding:12px;background:var(--rail)}
  <div class="between cardline wrap"><div class="flex gap">${ic("git")}<h3>Catalogo locale</h3></div><span class="mono small">${version(d.version)} · ${d.catalog.length} skill</span></div>
  <div class="target head"><span>Client</span><span>Versione</span><span>Riscontro</span><span>Ultima osservazione</span></div>
  ${d.clients.map((c) => `<div class="target"><div class="strong flex">${ic("pc")}${escape(c.name)}</div><span class="version mono small">${version(c.version)}</span>${badge(fmt(c.result), c.version && d.version !== c.version ? "amber" : c.result === "verified" ? "green" : "dim")}<p>${stamp(c.at)}${c.version && d.version !== c.version ? " · Versione diversa dal catalogo" : ""}</p></div>`).join("") || '<p class="quiet mt">Nessuna verifica ricevuta dai client.</p>'}
+ ${sourceList(d)}
  <details class="mt"><summary>Come leggere i riscontri</summary><p>File verificati indica un confronto con il pacchetto al momento dell’installazione. Abilitato indica la presenza nell’elenco del client in quel momento. Una versione sconosciuta richiede una verifica separata.</p></details></article>`;
     }
     show(title, html) {
@@ -687,7 +720,7 @@ pre{padding:12px;background:var(--rail)}
     settings() {
       const d = this.data;
       this.show(
-        "Impostazioni di Skill Extractor",
+        "Impostazioni di Skill Curator",
         `<div class="between cardline wrap"><strong>Modalità</strong>${drop("mode", d.modes.map(fmt), d.modes.indexOf(d.mode), "Modalità di rilascio")}</div><p class="small dim mt" id="explain">${modeText[d.mode]}</p><div class="between cardline wrap"><strong>Frequenza</strong><span class="meta">${escape(d.schedule || "Gestita dall’host")}</span></div><div class="cardline between wrap"><strong>Wiki</strong><span class="meta">Sola lettura · ultimi 30 giorni</span></div><div class="cardline between wrap"><strong>Dettagli Raw</strong>${d.allowRaw ? drop("raw", ["Esclusi", "Sola lettura"], Number(d.raw), "Accesso a Raw") : "Esclusi"}</div>
  <p class="hint mt">Solo fonti configurate sull’host. I dettagli selezionati possono essere inviati al modello. Le preferenze si applicano dal prossimo ciclo.</p>
  <details class="mt"><summary>Procedure preapprovate</summary><div class="copy">${d.topics.map(escape).join(" · ") || "Nessuna"}</div></details><div class="actions">${btn("save", "Salva impostazioni", "btn primary") + btn("close", "Annulla")}</div>`,
@@ -700,6 +733,19 @@ pre{padding:12px;background:var(--rail)}
       if (a === "settings") return this.settings();
       const d = this.data,
         r = this.review;
+      if (a === "feedback") {
+        this.task = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
+        return this.show("Registra esito", `<p class="hint">Una sola segnalazione per attività e versione. Nessun testo della conversazione viene salvato.</p>
+          <div class="cardline between wrap">Client ${drop("observed-client", ["Codex", "Claude Code", "Claude.ai", "Altro"], 0, "Client osservato")}</div>
+          <div class="cardline between wrap">Esito ${drop("observed-result", Object.values(kpi), 0, "Esito osservato")}</div>
+          <div class="actions">${btn("submit-outcome", "Registra", "btn primary")}</div>`);
+      }
+      if (a === "submit-outcome") {
+        const s = d.catalog[this.idx];
+        return this.request({action: "outcome", name: s.name, content: s.content, task: this.task,
+          client: ["codex", "claude-code", "claude-web", "other"][this.$("[data-kind=observed-client]").selectedIndex],
+          result: Object.keys(kpi)[this.$("[data-kind=observed-result]").selectedIndex]});
+      }
       if (a === "save")
         return this.request({
           action: "settings",

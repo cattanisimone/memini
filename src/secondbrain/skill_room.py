@@ -9,14 +9,14 @@ import re
 import time
 from zoneinfo import ZoneInfo
 
-from . import skill_extractor as worker
+from . import skill_extractor as worker, skill_curator, skill_sources
 from .skill_evidence import digest
 
 WEEK = re.compile(r"[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3])")
 HASH = re.compile("[a-f0-9]{64}")
 MODES = ("off", "observe", "review", "auto")
 PUBLIC = ("week", "name", "status", "operation", "episodes", "mode", "calls", "raw_count",
-          "scores", "tokens", "passed", "improved_cases", "token_saving", "violations", "evidence", "withdraw", "at")
+          "kind", "origins", "comparison", "blocked_sources", "refresh", "friction", "scores", "tokens", "passed", "improved_cases", "token_saving", "violations", "evidence", "withdraw", "at")
 
 
 def read(path, default=None):
@@ -62,7 +62,8 @@ def package(state, row, catalog):
             or (op == "retire" and body != old)):
         raise ValueError("Stale proposal")
     new = "" if op == "retire" else body
-    return {"text": new, "diff": list(difflib.unified_diff(old.splitlines(), new.splitlines(),
+    attachments = {} if op == "retire" else skill_sources.assets(body, folder)
+    return {"text": new, "attachments": attachments, "diff": list(difflib.unified_diff(old.splitlines(), new.splitlines(),
                                                           lineterm="", n=3))[2:]}
 
 
@@ -71,19 +72,33 @@ def inspect(state, plugin, base):
     key = digest(json.dumps([base, cfg], sort_keys=True))
     catalog = worker.catalog_at(plugin / "skills")
     version = read(plugin / "plugin.json", {}).get("version")
-    observations = worker.outcomes(read(state / "observations.json", []), catalog)
+    events = read(state / "observations.json", [])
+    observations = worker.outcomes(events, catalog)
+    impact = worker.impact(events, catalog)
+    enabled = cfg.get("curation", {}).get("enabled") is True
+    repos, trusted = skill_sources.policy(cfg) if enabled else ([], [])
+    registry = {}
+    lineage = {}
     checks = read(state / "clients.json", {})
     clients = [{k: c.get(k) for k in ("name", "version", "result", "at")}
                for c in checks.get("clients", [])[:20]]
     week = current_week()
     dispatch = os.environ.get("BRAIN_SKILL_DELIVERY") == "1"
     rows = []
-    for path in sorted((state / "weeks").glob("*.json"), reverse=True)[:52]:
+    for path in sorted((state / "weeks").glob("*.json"), reverse=True):
         if not WEEK.fullmatch(path.stem):
             continue
         row = read(path)
         if row["week"] != path.stem:
             raise ValueError("Receipt mismatch")
+        name = row.get("name")
+        if (name in catalog and row.get("content") == digest(catalog[name])
+                and row["status"] in ("ready", "approved") and row["operation"] != "retire"):
+            lineage.setdefault(name, {k: row[k] for k in ("kind","origins","week") if k in row})
+        if len(rows) >= 52:
+            continue
+        if enabled and not registry and row.get("registry"):
+            registry = {r["repo"]: r for r in row["registry"]}
         item = {k: row[k] for k in PUBLIC if k in row}
         sent = read(state / "delivery" / path.name, {})
         item["delivery"] = {k: sent[k] for k in ("published", "revision", "checked_at") if k in sent}
@@ -95,7 +110,10 @@ def inspect(state, plugin, base):
                 item["blocked"] = "expired"
             else:
                 try:
-                    item.update(package(state, row, catalog))
+                    preview = package(state, row, catalog)
+                    if row.get("origins"):
+                        skill_curator.package_files(state / "packages" / row["digest"], preview["text"], row, cfg)
+                    item.update(preview)
                 except (ValueError, KeyError, OSError):
                     item["blocked"] = "changed"
                 else:
@@ -105,12 +123,17 @@ def inspect(state, plugin, base):
                     elif cfg["mode"] not in ("auto", "review"):
                         item["blocked"] = "paused"
         rows.append(item)
-    return dict(week=week, schedule=os.getenv("BRAIN_SKILL_SCHEDULE"), version=version,
+    if enabled and not registry:
+        registry = {r["repo"]: r for r in read(state / "registry.json", [])}
+    initial = (["skills.sh"] if enabled and cfg["curation"].get("directory") else []) + repos
+    sources = [dict(registry.get(repo, {"repo": repo, "status": "pending"}), automatic=repo in trusted)
+               for repo in dict.fromkeys(initial + list(registry))]
+    return dict(week=week, registry=sources, schedule=os.getenv("BRAIN_SKILL_SCHEDULE"), version=version,
                 mode=cfg["mode"], modes=MODES[:MODES.index(base["mode"])+1], raw=cfg["read_raw"],
                 allowRaw=base.get("read_raw") is True, topics=sorted(cfg.get("topics", {})),
                 config=key, dispatch=dispatch, clients=clients, runs=rows,
                 catalog=[dict(name=n, text=t, protected=n in cfg.get("protected", []),
-                              usage=observations.get(n, {})) for n, t in catalog.items()])
+                              content=digest(t), usage=observations.get(n, {}), impact=impact.get(n, {}), **lineage.get(n, {})) for n, t in catalog.items()])
 
 
 def handle(data):
@@ -132,7 +155,19 @@ def handle(data):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         current = snapshot()
         action = data.get("action")
-        if action == "settings" and set(data) == {"action", "config", "mode", "raw"}:
+        if action == "outcome" and set(data) == {"action", "name", "content", "task", "client", "result"}:
+            if (not any(item["name"] == data["name"] and item["content"] == data["content"]
+                        for item in current["catalog"]) or data["client"] not in ("codex", "claude-code", "claude-web", "other")
+                    or data["result"] not in ("first_pass", "corrected", "failed", "false_trigger", "missed", "unknown")
+                    or not isinstance(data["task"], str) or not re.fullmatch("[a-f0-9]{32}", data["task"])):
+                raise ValueError("Invalid skill observation")
+            target = state / "observations.json"
+            events = read(target, [])
+            if not any(e["task"] == data["task"] and e["client"] == data["client"]
+                       and e["name"] == data["name"] for e in events):
+                events.append({k: v for k, v in data.items() if k != "action"})
+                worker.save(target, events[-10000:])
+        elif action == "settings" and set(data) == {"action", "config", "mode", "raw"}:
             if (data["config"] != current["config"] or data["mode"] not in current["modes"]
                     or type(data["raw"]) is not bool or data["raw"] and not current["allowRaw"]):
                 raise ValueError("Invalid settings")

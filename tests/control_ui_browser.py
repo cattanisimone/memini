@@ -585,7 +585,12 @@ def check_browser():
                          text="Candidate")
         skill_data = dict(configured=True, week=skill_run["week"], mode="review", modes=["off","observe","review"],
                           raw=False, allowRaw=False, config="c"*64, topics=[], version="1.0.0",
-                          catalog=[sample_skill], clients=[], runs=[skill_run])
+                          catalog=[sample_skill], clients=[], runs=[skill_run],
+                          registry=[dict(repo="example/lab", count=3, status="ok", automatic=False)])
+        sample_skill.update(content="e"*64, kind="imported", origins=[
+            dict(repo="example/lab", path="test/SKILL.md", license="MIT", commit="a"*40)])
+        skill_run.update(comparison=[dict(kind="native", origins=[], passed=True,
+                                          scores=[9,9,9], improved=2, violations=0)])
         idea_events = []
         proposal = dict(id="a"*32, title="Synthetic proposal", created_at=STAMP, value="Test",
                         sources=["wiki/a.md","wiki/b.md"], revision=REVISION, events=[], status="pending",
@@ -672,7 +677,13 @@ def check_browser():
             page.get_by_role("button", name=theme, exact=True).click()
             check_review_style(room)
         expect(room.locator(".find")).to_have_css("height", "32px")
+        expect(room.get_by_text("Importata", exact=True)).to_be_visible()
+        room.get_by_role("button", name="Registra esito").click()
+        room.get_by_role("button", name="Registra", exact=True).click()
+        expect(room.locator('[role=status]')).to_contain_text("Esito registrato")
+        assert skills_events[-1]["action"] == "outcome"
         room.get_by_role("button", name="Esamina proposta").click()
+        expect(room.get_by_text("Alternative valutate")).to_be_visible()
         expect(room.locator(".diff")).to_contain_text("<b>Plain text</b>")
         expect(room.locator(".diff b")).to_have_count(0)
         check_review_style(room)
@@ -699,6 +710,10 @@ def check_browser():
         page.set_viewport_size({"width":390, "height":900})
         expect(page.locator(".phone-top")).to_be_visible()
         check_review_style(room)
+        room.get_by_role("button", name="Vedi fonti").click()
+        expect(room.get_by_text("Fonti del Curator")).to_be_visible()
+        check_review_style(room)
+        room.locator("nav").get_by_role("button", name=re.compile("Catalogo")).click()
         room.get_by_role("button", name="Vedi esecuzioni").click()
         expect(room.get_by_text(re.compile("Nessuna esecuzione registrata"))).to_be_visible()
         skill_data.update(runs=[dict(skill_run, status="review", operation="create")])
@@ -1375,6 +1390,7 @@ def check_architecture_map(page, views):
     hosts = {
         "Agents and identity": "chatgpt claudeai cli codex claudecode auth review",
         "Mac worker": "ext mail imports portfolio dream index hooks bridge mirror ideator skillWorker",
+        "Public registries": "skillSources",
         "Private GitHub": "raw wiki projects observer ideas skillStore",
         "Supabase": "encoder mcp db api",
     }
@@ -1382,7 +1398,7 @@ def check_architecture_map(page, views):
     shared = set("chatgpt claudeai cli codex claudecode mcp raw wiki db".split())
     expected = {
         "Memory": shared | set("mail imports portfolio ext capture hooks encoder projects observer index dream".split()),
-        "Ideas": shared | set("review bridge api ideas mirror pairs ideator draft gates skillWorker skillStore".split()),
+        "Ideas": shared | set("review bridge api ideas mirror pairs ideator draft gates skillWorker skillStore skillSources".split()),
         "Deployment": set(host_by_id),
     }
     required = {
@@ -1446,11 +1462,13 @@ def check_architecture_map(page, views):
                         connected.update((a, b))
             assert connected == set(keys), (view, connected)
             if view in ("Ideas", "Deployment"):
+                assert ["skillSources", "skillWorker"] in edges
                 assert ["bridge", "skillWorker"] in edges
                 assert ["mirror", "skillWorker"] in edges and ["skillWorker", "skillStore"] in edges
                 diagram.locator('.arch-node[data-arg="skillWorker"]').press("Enter")
                 expect(page.locator('#arch-inspector a[href="#skills"]')).to_be_visible()
                 expect(page.locator('#arch-inspector')).to_contain_text("Read cited spans only")
+                expect(page.locator('#arch-inspector')).to_contain_text("Read public indexes")
                 page.keyboard.press("Escape")
             if view == "Ideas":
                 diagram.locator('.arch-node[data-arg="draft"]').press("Enter")

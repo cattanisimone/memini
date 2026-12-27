@@ -161,11 +161,12 @@ The Ideator reads related pages. The Ideas API records reviews in a private Git 
 
 [Explore Ideas and configure the review workflow](docs/ideas.md)
 
-## Skill extraction
+## Skill Curator
 
-An [optional weekly worker](docs/skill-extractor.md) can assess repeated procedures using
-approved Wiki citations and optional read-only evidence. It compares old, new and unassisted
-results. The optional **Skills** view in the control room shows proposals, the local catalog,
+An [optional weekly worker](docs/skill-extractor.md) evaluates recurring decisions
+and failures. Enable public discovery to compare existing skills, imports, local
+adaptations and combinations against the same unaided baseline. It tracks pinned
+sources and retains the current release when an update conflicts or fails its tests. The optional **Skills** view in the control room shows proposals, the local catalog,
 comparisons and review settings. Personal catalogs and deployment remain under instance control.
 
 ## Architecture
@@ -285,6 +286,11 @@ Supabase and Grafana Cloud both offer free tiers with usage limits. Neither is r
 Memini is a personal project shared for technical review. See the [development notes](docs/development.md) for checks and limitations. The name comes from the Latin *meminī*, “I remember.”
 
 ## Design influences
+
+The [Agent Skills specification](https://agentskills.io/specification) informed the
+Curator's portable text and reference layout. The [Anthropic catalog](https://github.com/anthropics/skills)
+and [OpenAI plugins](https://github.com/openai/plugins) informed repository discovery.
+Only opted-in instances contact external sources. No vendor plugin is bundled here.
 
 [Purver et al.](https://www.sri.com/publication/speech-natural-language-pubs/detecting-and-summarizing-action-items-in-multi-party-dialogue/) informed the distinction between suggesting and accepting work. [Zep](https://arxiv.org/abs/2501.13956) informed the separation of observation and effective dates. [Hindsight](https://hindsight.ai/oss/developer/observations) informed revisiting a conclusion when its evidence changes. The tests separate lookup from use of evidence following [LongMemEval](https://arxiv.org/abs/2410.10813), [StateMemBench](https://arxiv.org/abs/2608.19652) and [the obsolete facts study](https://arxiv.org/abs/2610.36308). These are design and evaluation references only.
 

@@ -96,3 +96,17 @@ def test_bridge(setup):
         headers.replace_header("Origin", "http://outside.test")
         room.bridge(handler)
         assert handler.reply.call_args.args[0] == 403
+
+
+def test_outcome_is_versioned_owner_feedback(setup):
+    state, plugin, _ = setup
+    worker.atomic(plugin/"skills/check-depth/SKILL.md", "manual")
+    item = room.handle({"action":"read"})["catalog"][0]
+    event = dict(action="outcome", name=item["name"], content=item["content"], client="codex",
+                 task="a"*32, result="corrected")
+    room.handle(event)
+    assert room.handle(event)["catalog"][0]["usage"]["codex"]["corrected"] == 1
+    worker.atomic(plugin/"skills/check-depth/SKILL.md", "new")
+    with pytest.raises(ValueError):
+        room.handle(event)
+    assert not room.handle({"action":"read"})["catalog"][0]["usage"]
