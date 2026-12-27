@@ -216,6 +216,7 @@ def recall(raw, sha, files, state, entries, rows, pages):
     freq = Counter(w for rec in index.values() for w in rec.get("terms", []))
     scores = {}
     groups = {}
+    followups = set()
     for seed in seeds:
         if not seed.get("terms"):
             continue
@@ -233,6 +234,8 @@ def recall(raw, sha, files, state, entries, rows, pages):
             if not (exact or len(common) >= 2 or (same and delta is not None and abs(delta) <= 60)
                     or any(freq[w] <= 3 for w in common)):
                 continue
+            if same and common and delta is not None and 0 < delta <= 60:
+                followups.add(path)
             score = sum(math.log1p(len(index)/freq[w]) for w in sorted(common))
             if delta is not None:
                 score += 4/(1+abs(delta)/14) + (2 if delta > 0 else 0)
@@ -245,7 +248,15 @@ def recall(raw, sha, files, state, entries, rows, pages):
     # corroboration outside the channel. A shared label is only a ranking hint.
     selected = []
     for group, limit in (("origin", 2), ("thread", 3), ("related", 2)):
-        selected.extend([p for p in ranked if groups[p] == group][:limit])
+        candidates = [p for p in ranked if groups[p] == group]
+        if group == "thread":
+            # Keep one later topical turn even when closer repetitions score higher.
+            # Date orders recall only. It never establishes the outcome.
+            late = max((p for p in candidates if p in followups),
+                       key=lambda p: index[p]["day"], default=None)
+            if late and late not in candidates[:limit]:
+                candidates.insert(limit - 1, late)
+        selected.extend(candidates[:limit])
     prior = []
     for path in list(dict.fromkeys(selected + ranked))[:HITS]:
         row = read(path)

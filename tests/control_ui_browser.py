@@ -1346,6 +1346,7 @@ def check_architecture_map(page, views):
     expect(page.locator(".arch-inspector")).to_contain_text("Current state review")
     expect(page.locator('.arch-inspector .arch-peers [data-arg="raw"]')).to_contain_text("prior matches")
     expect(page.locator(".arch-inspector")).to_contain_text("Daily topic review")
+    expect(page.locator(".arch-inspector")).to_contain_text("a later turn on the same topic")
     expect(page.locator(".arch-inspector")).to_contain_text("follow two hops")
     expect(page.locator(".arch-inspector")).to_contain_text("Manual link review")
     expect(page.locator('.arch-inspector .arch-peers [data-arg="db"]').filter(
