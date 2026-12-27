@@ -155,3 +155,20 @@ def test_legacy_observation_and_acquisition_are_distinct():
     raw = MemoryGit({p:json.dumps(json.loads(d) | {"created_at":"2025-01-02T00:00:00Z"}).encode()})
     s = evidence_units(raw, raw.head(), raw.files(raw.head()), p)[1][0][2]
     assert s["observed_at"].startswith("2020") and s["acquired_at"].startswith("2025")
+
+
+def test_late_thread_turn_survives_dense_repetition():
+    from secondbrain.dreamer_state import recall
+    # The short later turn must compete with many near-identical earlier notes.
+    records = [daily(i, "«Studio» · Delta posters printer ink sample") for i in range(1, 8)]
+    late = daily(8, "«Studio» · Delta is ready for collection.")
+    noise = daily(9, "«Studio» · Unrelated lunch tomorrow.")
+    raw = MemoryGit(dict(records + [late, noise]), "raw")
+    sha = raw.head()
+    files = raw.files(sha)
+    state = {"processed": {p: {"version": b + ":", "offset": -1} for p,b in files.items()}}
+    page = {"type":"todo", "editable":True, "sources":[{"path":records[0][0]}]}
+    prior, counts = recall(raw, sha, files, state, [], [], [page])
+    assert counts["selected"] <= 6
+    assert late[0] in {row["source"]["path"] for row in prior}
+    assert noise[0] not in {row["source"]["path"] for row in prior}
