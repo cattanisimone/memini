@@ -1,5 +1,9 @@
 # Installable releases
 
+The source build adds [current task review](dreamer-graph.md#current-task-state) with bounded recall, cited assessments and inactive reminder labels. Read the rollback notes before switching writers.
+
+[Purver et al.](https://www.sri.com/publication/speech-natural-language-pubs/detecting-and-summarizing-action-items-in-multi-party-dialogue/) informed the distinction between suggesting and accepting work. [Zep](https://arxiv.org/abs/2501.13956) informed the separation of observation and effective dates. [Hindsight](https://hindsight.ai/oss/developer/observations) informed revisiting a conclusion when its evidence changes. The tests separate lookup from use of evidence following [LongMemEval](https://arxiv.org/abs/2410.10813), [StateMemBench](https://arxiv.org/abs/2608.19652) and [the obsolete facts study](https://arxiv.org/abs/2610.36308). These are design and evaluation references only.
+
 ## Upgrade or roll back with uv
 
 The source build includes [Dreamer project access](project-sources.md) (`dreamer_project_providers=1`). Existing App settings continue to work. A private providers file can map selected repositories to local Git, GitHub CLI, an App or GitHub MCP. The optional MCP route follows the [GitHub MCP Server read contracts](https://github.com/github/github-mcp-server/tree/abadc771cdadacb4de16dc59dd8faf748ee82ab6/pkg/github) and checks returned blobs against a pinned Git tree. No store migration is required.

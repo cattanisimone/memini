@@ -22,7 +22,7 @@ from .raw_layout import raw_path_aliases
 from .wiki_index import Forget, LEDGER_PATH, chunks, parse_page, visible_pages
 
 REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
-TYPES = {"concept", "project", "person", "decision", "playbook", "reference", "index"}
+TYPES = {"concept", "project", "person", "decision", "playbook", "reference", "index", "todo"}
 
 
 def node_id(value):
@@ -188,6 +188,10 @@ def build_graph(repo, raw_repo, revision, files, read, changes=None, *, layout_h
                       "author": author, "classification": classification}
         if names := aliases(meta, body):
             nodes[key]["aliases"] = names
+        if kind == "todo" and isinstance(meta.get("status"), str):
+            assessment = meta.get("assessment")
+            nodes[key].update(status=meta["status"], status_date=str(meta.get("status_date") or ""),
+                              strength=assessment.get("strength") if isinstance(assessment, dict) else None)
         flags = set()
         if page["context"] and kind != "index" and not path.endswith("/index.md"):
             for target, relation in page["relations"].items():

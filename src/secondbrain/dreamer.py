@@ -212,6 +212,9 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
     # Erasure is a separate, deterministic and autonomous publication. It takes
     # precedence even when a model provider is offline or returns malformed JSON.
     forget_pass = forget != forget_before or bool(removed)
+    lookup = {}
+    if forget_pass:
+        state.pop("daily_lookup", None)
     if forget_pass:
         # Page withdrawals may also suppress repeated payloads under other IDs.
         # Reuse the pinned scan above. Drop uncheckable labels, retain offsets.
@@ -230,6 +233,15 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
             rows = collect_evidence(raw, raw_sha, raw_files, state, entries, batch_size, chunk_chars)
             wiki_rows = []
             if rows or review_when_idle:
+                from datetime import date
+                from .dreamer_state import recall, review_target, stale_keys
+                target = None
+                if not rows and not validation_feedback and page_limit > 1:
+                    target = review_target(pages, raw_files, state, date.today(), body_limit)
+                if rows:
+                    prior, lookup = recall(raw, raw_sha, raw_files, state, entries, rows, [])
+                else:
+                    prior = []
                 candidate_lookup = None
                 if semantic is not None and pages:
                     forget_hash = hashlib.sha256(wiki.read(FORGET, wiki_sha) if FORGET in wiki_files else b"").hexdigest()
@@ -241,17 +253,29 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                         note_key = hashlib.sha256((note_key + guidance + fingerprint).encode()).hexdigest()
                     batches = dreamer_notes.read(review_path, note_key)
                 wiki_rows, editable, sources = context_pages(
-                    pages, wiki_sha, wiki, state, rows, page_limit, body_limit, blocked=bool(entries),
+                    pages, wiki_sha, wiki, state, rows + prior, page_limit, body_limit, blocked=bool(entries),
                     requested_paths=[item["path"] for item in validation_feedback
-                                     if item["rule"] in ("page_not_editable", "title_collision")],
+                                     if item["rule"] in ("page_not_editable", "title_collision")] + ([target] if target else []),
                     candidate_lookup=candidate_lookup,
                     covered={page for batch in batches for page in batch["pages"]})
-                sources.update((row["source"]["id"], row["source"]) for row in rows)
+                if not rows:
+                    ordered = sorted(wiki_rows, key=lambda x: x["path"] != target)
+                    prior, lookup = recall(raw, raw_sha, raw_files, state, entries, rows, ordered)
+                for page in wiki_rows:
+                    if page.get("type") == "todo":
+                        page["unavailable_sources"] = stale_keys(page, raw_files)
+                sources.update((row["source"]["id"], row["source"]) for row in rows + prior)
         if rows or wiki_rows:
             payload = {"raw_commit": raw_sha, "wiki_commit": wiki_sha,
                        "episodes": rows, "wiki_pages": wiki_rows,
                        "classification_catalog": classification_catalog(pages),
                        "mode": "ingest-and-review" if rows else "periodic-organization"}
+            if target:
+                payload["task_review"] = target
+            if prior:
+                payload["prior_evidence"] = prior
+            if lookup.get("pending"):
+                payload["incomplete_recall"] = True
             feedback = [item for item in validation_feedback
                         if item["rule"] != "page_not_editable" or item["path"] in pages.keys() - editable]
             if feedback:
@@ -268,7 +292,20 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                     editable.update(row["path"] for row in graph.rows)
                     sources.update(graph.sources)
             with telemetry.span("dreamer.validate"):
+                for action in result.get("actions", []):
+                    if not isinstance(action, dict) or action.get("type") != "todo":
+                        continue
+                    invalid = set(stale_keys({"sources": list(sources.values())}, raw_files))
+                    observations = action.get("observations")
+                    for obs in observations if isinstance(observations, list) else []:
+                        if isinstance(obs, dict) and isinstance(obs.get("source"), str) and obs["source"] in invalid:
+                            raise ProposalRejected("unavailable_source", "Use current evidence or defer")
                 referenced = apply_actions(result, pages, editable, sources, entries, links["paths"])
+                lookup["cited"] = sum(row["source"]["id"] in referenced for row in prior)
+                lookup["conflicts"] = sum(a.get("status") == "review" for a in result["actions"])
+                lookup["task_checks"] = int(bool(target))
+                lookup["retained"] = int(bool(target) and result.get("task_verdict") == "retain")
+                lookup["proposed"] = sum(a.get("type") == "todo" for a in result["actions"])
                 review_profiles(model, payload, result["actions"])
                 record_page_reviews(result, payload, originals, pages, wiki_files, state)
                 record_handling(rows, state_before, state, referenced)
@@ -303,6 +340,8 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
                "changes": sorted(changes), "episodes_examined": len(rows), "last_batch_size": batch_size}
     if isinstance(projects, ProjectRouter):
         summary.update(projects.stats)
+    if lookup and (lookup["read"] or lookup["candidates"] or lookup["pending"] or lookup.get("task_checks")):
+        summary["reconciliation"] = lookup
     if graph and graph.results:
         summary["wiki_lookups"] = len(graph.results)
         summary["wiki_fetched"] = len(graph.rows)
@@ -315,6 +354,9 @@ def _pass(raw, wiki, *, model, projects, dry_run, writers, batch_size, chunk_cha
             pin_inputs(raw, raw_sha, raw_files, writers)
             summary["wiki_sha"] = wiki.commit(
                 wiki_sha, changes, f"Dreamer: {summary['mode']} from raw {raw_sha[:12]}")
+    if "reconciliation" in summary:
+        lookup["published"] = sum(p.startswith("wiki/todos/") and not p.endswith("/index.md")
+                                  for p in changes) if "wiki_sha" in summary else 0
     if review_path and not dry_run and (note_key or forget_pass or rows):
         dreamer_notes.save(review_path, note_key, batches, reviewed)
     return summary
@@ -362,6 +404,10 @@ def run_pending(raw, wiki, *, dry_run=False, batch_size=4, retries=2,
                 for key in ("wiki_lookups", "wiki_fetched", "project_lookups", "project_fetched", "project_unavailable"):
                     if key in result:
                         summary[key] = summary.get(key, 0) + result[key]
+            if passes > 1 and "reconciliation" in result:
+                counts = summary.setdefault("reconciliation", {})
+                for key, value in result["reconciliation"].items():
+                    counts[key] = value if key in {"policy", "pending"} else counts.get(key, 0) + value
             if "reflection" in result:
                 previous = summary.get("reflection", {}) if passes > 1 else {}
                 latest = result["reflection"]

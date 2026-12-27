@@ -136,7 +136,10 @@ def todo_navigation(pages):
         if path.startswith(TODO_PREFIX) and task.get("type") == "todo" and status in TODO_STATES:
             groups[status].append(navigation_item(path, task, TODO_INDEX))
     items = []
-    for status, title in zip(TODO_STATES, ("Da fare", "Completati", "Annullati")):
+    for status, title in zip(TODO_STATES, ("Da fare", "Completati", "Annullati", "Obiettivo raggiunto",
+                                          "Ritirati", "Storico", "In conflitto")):
+        if status not in TODO_STATES[:3] and not groups[status]:
+            continue
         items.extend([f"## {title}", "", *(groups[status] or ["Nessuna voce."]), ""])
     return meta, navigation_block(text, items)
 
@@ -154,7 +157,7 @@ def todo_fields(action, meta):
     previous_status = meta.get("status", "open")
     status = action.get("status", previous_status)
     if status not in TODO_STATES:
-        raise ProposalRejected("invalid_todo_status", "todo status must be open, done or cancelled")
+        raise ProposalRejected("invalid_todo_status", "unknown todo status")
     previous_date = meta.get("status_date")
     status_date = action.get("status_date")
     if status_date is not None:
@@ -428,8 +431,6 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
             raise ProposalRejected("invalid_person_path", "Retain the canonical person path and ID")
         if pid == TODO_INDEX_ID:
             raise ProposalRejected("invalid_page_id", "reserved todo index id")
-        if kind == "todo":
-            meta.update(todo_fields(action, meta))
         body = action["body"]
         if not isinstance(body, str) or not 2 <= len(body.strip()) <= 24000 or body.lstrip().startswith("---"):
             raise ProposalRejected("invalid_page_body", "invalid page body")
@@ -443,6 +444,42 @@ def apply_actions(response, pages, editable, sources, entries, redirects, max_ac
         for line in body.splitlines():
             dated_fact(line, strict=True)
         evidence = [sources[k] for k in keys]
+        if kind == "todo":
+            previous = meta.get("status")
+            fields = todo_fields(action, meta)
+            if ("observations" in action or "assessment" in meta or fields["status"] not in TODO_STATES[:3]
+                    or any("/daily/" in s.get("path", "") for s in evidence)):
+                from .dreamer_state import reconcile
+                try:
+                    observations = action["observations"]
+                    if not isinstance(observations, list) or not 1 <= len(observations) <= 32:
+                        raise ValueError
+                    if any(row["object"] != action["object"] for row in observations):
+                        raise ValueError
+                    if any(s.get("context") and s["context"] != action.get("context", meta.get("context", "general"))
+                           for s in evidence):
+                        raise ValueError
+                    assessment = reconcile(observations, action["object"], today=date.today(),
+                                           sources={s["id"]: s for s in evidence})
+                except (KeyError, TypeError, ValueError):
+                    raise ProposalRejected("invalid_observations", "Cite classified observations for one object") from None
+                if (fields["status"] != assessment["status"] or (old not in initial and
+                        (fields["status"] != "open" or not assessment["assigned"]))):
+                    raise ProposalRejected("unsupported_status", "Review assignment and outcome or omit this todo",
+                                           expected=assessment["status"])
+                if previous and previous != "open" and fields["status"] == "open":
+                    before = str(meta.get("status_date") or "")
+                    if not any(o["kind"] == "assignment" and o.get("effective", "") > before
+                               and o.get("effective") == fields.get("status_date") for o in observations):
+                        raise ProposalRejected("stale_todo_status", "Reopening requires a newer dated assignment")
+                if previous == "open" and fields["status"] == "withdrawn" and meta.get("assessment"):
+                    prior = meta["assessment"]
+                    if not isinstance(prior, dict) or (prior.get("assigned") and not any(
+                            o["kind"] == "correction" and o["source"] not in prior.get("support", [])
+                            for o in observations)):
+                        raise ProposalRejected("unsupported_withdrawal", "Cite a correction to an accepted assignment")
+                meta["assessment"] = assessment
+            meta.update(fields)
         suggested = set(string_list(action.get("depends_on", []), "depends_on"))
         required = set()
         for item in evidence:

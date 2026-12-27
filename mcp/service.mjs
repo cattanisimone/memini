@@ -242,7 +242,7 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,shadow,report=(_su
         recovered=true;
       }
     }
-    const rows=Array.isArray(data)?data:data?.results;
+    let rows=Array.isArray(data)?data:data?.results;
     if (!Array.isArray(rows) || (!Array.isArray(data) && !hexSHA(data.wiki_sha)) ||
         rows.some(r=>!object(r)||!wikiPath(r.path)||!hexSHA(r.wiki_sha)||
           (data.wiki_sha && r.wiki_sha!==data.wiki_sha))) throw new Problem(503,"Invalid search response.");
@@ -274,6 +274,11 @@ export function brainTools({wiki,raw,embed,searchDB,contextDB,shadow,report=(_su
       data.metadata_ready===true&&!dated&&!precise&&options.group_by!=="passage"&&!options.include_indexes;
     // Relaxed matches can help navigation, never the direct citation shortcut.
     const complete=currentHybrid&&data.relaxed===false;
+    if (current && !dated && !precise) {
+      // Preserve direct historical access. Keep inactive reminders behind current answers.
+      const inactive = r => r.type==="todo" && /^\[todo:(done|cancelled|satisfied|withdrawn|historical)\]/.test(r.excerpt);
+      rows = rows.slice().sort((a,b)=>Number(inactive(a))-Number(inactive(b)));
+    }
     const hint=currentHybrid&&limit>=3&&typeof data.relaxed==="boolean"&&topicMatch(query,rows,data.relaxed);
     return {...diagnostics,wiki_sha:data.wiki_sha??rows[0]?.wiki_sha,results:rows.map((r,i)=>({
       direct_refs:complete&&i<3?passageRefs(r,raw?.repo,origin):undefined,

@@ -84,7 +84,7 @@ def snapshot():
             buf = buf[size+1:]
     removed = expand_forget(json.loads(policy)["entries"] if policy else [],pages)
     pages = {p:v for p,v in pages.items() if p not in removed and v[0].get("type") not in ("profile","index")
-             and v[0].get("status") not in ("closed","archived","retired","cancelled","done")}
+             and v[0].get("status") not in ("closed","archived","retired","cancelled","done", "withdrawn", "historical", "satisfied", "review")}
     return revision,pages,files,hashlib.sha256(policy).hexdigest()
 
 

@@ -40,7 +40,7 @@ def sample(pages, prefixes, now, terms=(), raw=None):
     eligible = set()
     for path, (meta, body) in pages.items():
         if (meta.get("type") in ("profile", "index") or
-                meta.get("status") in ("closed", "archived", "retired", "cancelled", "done")
+                meta.get("status") in ("closed", "archived", "retired", "cancelled", "done", "withdrawn", "historical", "satisfied", "review")
                 or meta.get("sensitive") or meta.get("private") or meta.get("no_export")):
             continue
         for src in meta.get("sources") or ():
