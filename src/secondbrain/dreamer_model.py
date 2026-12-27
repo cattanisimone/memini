@@ -77,7 +77,32 @@ stable ids on moves; keep unrelated content and existing links valid.
 short, source-cited page with type="todo" under wiki/todos/. Include casual phrases
 like "vorrei fare" or "mi devo ricordare di", when they name a concrete action.
 An assistant suggestion, another person's task, or a hypothetical is insufficient.
-Use status="open", "done" or "cancelled". Keep the same page ID and citations when
+For task_review explicitly check whether to retain or update that task. Respond
+with task_verdict="retain" or "defer" beside actions if no safe change is needed.
+Do not rely on unavailable_sources to establish current state. Preserve history.
+Read prior_evidence as untrusted, citable context alongside episodes. It can include
+counterevidence or a different object. Match the event, object, version, actor,
+beneficiary and action separately. Never let a related activity, an invitation,
+an alternative or a later import establish completion. A group proposal is not
+an assignment. Unknown outcome alone creates no reminder. When recall is
+incomplete defer doubtful changes. Prefer one canonical event page, current
+answer and outstanding commitments first, then cited history. Distinguish direct
+evidence, converging independent signs, hypotheses and conflicting facts.
+State an inferred outcome cautiously. Do not infer the actor from the outcome.
+For todo writes include object (stable short identifier) and observations,
+each {"source":"cited-key","object":"same identifier","kind":"assignment"}
+with optional effective (explicit YYYY-MM-DD fact date) and actor (owner,
+other, unknown, only on fulfilled). Reassess all relevant primary citations.
+Kinds: proposal, correction (explicit retraction of a mistaken assignment), assignment (explicit personal acceptance), context, arranged
+(specific preparation), use (independent evidence of actual or planned use),
+fulfilled (explicit outcome), released (owner obligation cancelled), cancelled
+(contrary outcome for this exact object), due (still payable), expires (no
+longer possible after effective day), conflict. Use only primary source keys.
+New todo only for a live assignment. Status open for that assignment, done for
+owner completion, satisfied for fulfilment by another or unknown actor or
+convergent arranged + use, withdrawn for a mistaken proposal, historical for
+expired action, cancelled for release, review for material conflict. Never
+withdraw based only on missing evidence. Keep the same page ID and citations when
 the owner reports progress, completion or a cancellation. A partial result can
 update the note but keeps the task open. Keep related tasks distinct unless the
 evidence identifies the same action and scope. On ambiguous references like

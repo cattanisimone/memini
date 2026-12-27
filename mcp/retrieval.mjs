@@ -97,7 +97,7 @@ export function projectPage(text,meta,{view="full",section},base) {
     return {text,view:"full",fallback_reason:"preserve_provenance",sources_omitted:false};
   }
   const compact=view==="compact";
-  const metadata=Object.fromEntries(["id","page_id","title","type","context","classification","status","date"]
+  const metadata=Object.fromEntries(["id","page_id","title","type","context","classification","status","status_date","assessment","date"]
     .filter(k=>Object.hasOwn(meta,k)).map(k=>[k,meta[k]]));
   const prefix=compact && header?"---\n"+JSON.stringify(metadata)+"\n---\n":header;
   const remove=compact && section!==undefined

@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from .source_urls import SOURCE_URL_PATTERN
-from .dreamer_policy import load_metadata, page_classification, page_relations
+from .dreamer_policy import TODO_STATES, load_metadata, page_classification, page_relations
 from .dreamer_publish import dated_fact, FOOTNOTE, MANAGED_END, MANAGED_START, NAV_END, NAV_START
 
 
@@ -289,6 +289,10 @@ def parse_page(path: str, raw: bytes, *, native: bool = False) -> dict:
         if (not facts and not path.endswith("/index.md") and meta.get("type") in ("project", "concept", "person", "event", "entity", "note")
                 and meta.get("status", "active") in ("active", "current")):
             pins = passage_pins(body, source_items, ordered, parts)
+        if meta.get("type") == "todo" and meta.get("status") in TODO_STATES:
+            # Even a match in the historical section must carry today's disposition.
+            for part in parts:
+                part["text"] = f"[todo:{meta['status']}] " + part["text"]
         return {"id": page_id, "title": title, "context": context, "sources": ordered,
                 **({"answer_pins": pins} if pins else {}),
                 "type": meta.get("type") if isinstance(meta.get("type"), str) else None,

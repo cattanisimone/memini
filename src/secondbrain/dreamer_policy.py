@@ -20,7 +20,7 @@ NAV = "wiki/index.md"
 TODO_PREFIX = "wiki/todos/"
 TODO_INDEX = TODO_PREFIX + "index.md"
 TODO_INDEX_ID = "brain-todo-index"
-TODO_STATES = ("open", "done", "cancelled")
+TODO_STATES = ("open", "done", "cancelled", "satisfied", "withdrawn", "historical", "review")
 KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/#@+-]{0,299}\Z")
 FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL)
 

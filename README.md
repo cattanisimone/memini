@@ -281,6 +281,8 @@ Memini is a personal project shared for technical review. See the [development n
 
 ## Design influences
 
+[Purver et al.](https://www.sri.com/publication/speech-natural-language-pubs/detecting-and-summarizing-action-items-in-multi-party-dialogue/) informed the distinction between suggesting and accepting work. [Zep](https://arxiv.org/abs/2501.13956) informed the separation of observation and effective dates. [Hindsight](https://hindsight.ai/oss/developer/observations) informed revisiting a conclusion when its evidence changes. The tests separate lookup from use of evidence following [LongMemEval](https://arxiv.org/abs/2410.10813), [StateMemBench](https://arxiv.org/abs/2608.19652) and [the obsolete facts study](https://arxiv.org/abs/2610.36308). These are design and evaluation references only.
+
 [Agent Skills evaluations](https://agentskills.io/skill-creation/evaluating-skills) and
 [OpenAI skill evaluation](https://developers.openai.com/blog/eval-skills) informed the
 offline comparisons and near-miss tests in the skill worker. Neither runs in the worker.

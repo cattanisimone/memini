@@ -60,6 +60,8 @@ def conversation_sources(content, export_id):
 
 def evidence_units(raw, raw_sha, files, path):
     """Expose typed episodes as units while preserving offsets into the original file."""
+    from .dreamer_state import daily_metadata, origins as daily_origins
+    daily = {}
     data = raw.read(path, raw_sha)
     if path.startswith("mcp/"):
         obj = json.loads(data)
@@ -69,6 +71,17 @@ def evidence_units(raw, raw_sha, files, path):
         event_id = obj["evidence_id"]
         parts = [(0, len(text), event_id, [event_id], None)]
         who, when = obj.get("writer"), obj.get("created_at")
+        if isinstance(obj["payload"], dict):
+            if when:
+                daily["acquired_at"] = when
+            from datetime import datetime
+            stamp = obj["payload"].get("observed_at")
+            if isinstance(stamp, str):
+                try:
+                    if datetime.fromisoformat(stamp).utcoffset() is not None:
+                        when = stamp
+                except ValueError:
+                    pass
     else:
         text = data.decode("utf-8-sig")
         manifest_path = str(PurePosixPath(path).with_name("manifest.json"))
@@ -90,6 +103,11 @@ def evidence_units(raw, raw_sha, files, path):
             when = meta.get("extracted_at")
         if not isinstance(when, str) or not when.strip():
             when = None
+        if not meta:
+            daily = daily_metadata(path, text)
+            when = daily.pop("observed_at", None)
+        elif when:
+            daily = {"acquired_at": when}
         marks = list(EPISODE.finditer(text)) if export_id else []
         if not marks:
             parts = [(0, len(text), event_id, [event_id, *doc.get("evidence_ids", [])], None)]
@@ -125,7 +143,10 @@ def evidence_units(raw, raw_sha, files, path):
         fp = "content-" + digest(" ".join(fingerprint_text.split()))
         thread_ids = set(CHAT_LINK.findall(content)) if local_id else set()
         origins = ["chat-" + digest(next(iter(thread_ids)).lower())] if len(thread_ids) == 1 else []
-        record = {"evidence_id": eid, "evidence_ids": sorted(set(ids)),
+        if "source_id" in daily:
+            origins = daily_origins(daily, who)
+            daily["blob"] = files[path]
+        record = {**daily, "evidence_id": eid, "evidence_ids": sorted(set(ids)),
                   "path": path, "sha": raw_sha, "author": who, "observed_at": when,
                   "origin_ids": origins, "fingerprint": fp}
         result.append((start, end, record))
@@ -490,5 +511,7 @@ def page_rows(selected, pages, sha, wiki, body_limit, *, blocked, history=True,
             row["review_with"] = {"path": peer, "reason": reason}
         if meta.get("type") == "todo":
             row.update(status=meta.get("status"), status_date=meta.get("status_date"))
+            if "assessment" in meta:
+                row["assessment"] = meta["assessment"]
         rows.append(row)
     return rows, editable, sources
