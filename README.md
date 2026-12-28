@@ -4,6 +4,8 @@
   <img alt="Memini — Open-source memory for your AI assistants" src="docs/brand/memini-cobalt-3d.png" width="100%">
 </picture>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/cattanisimone-memini-gxsyqs?v=90b80d740bebfb139b8297dfd4622e2d)](https://m8ven.ai/mcp/cattanisimone-memini-gxsyqs?s=readme)
+
 Memini gives your AI assistants a shared, private Markdown wiki. Save a note in one assistant and ask about it in another. Every cited answer takes you back to a Git revision and the evidence behind it.
 
 [Get started](#get-started) · [CLI](docs/cli.md) · [Architecture](#architecture) · [Retrieval](#retrieval) · [Ideas](#ideas) · [Run a first test](#try-a-single-pipeline-test) · [Deployment](docs/deployment.md) · [Release builds](docs/releases.md) · [MCP](mcp/README.md) · [Security](SECURITY.md)
