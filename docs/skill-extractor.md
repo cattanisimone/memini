@@ -1,4 +1,4 @@
-# Optional weekly skill extraction
+# Weekly Skill Curator
 
 Use a separate worker when several independent, verified episodes show how to do a task.
 Keep facts in the Wiki and fixed operations in tested code. Default mode is off.
@@ -46,8 +46,9 @@ days, at most 36 distinct episodes and 12 bounded Raw lookups plus their manifes
 authorize a source on the strength of redaction alone. Set BRAIN_INSTANCE_FILE when using
 an instance model policy. Keep credentials out of the state folder.
 
-The proposal and independent evidence check require three separate tasks with two observed
-successes. For creation the independent check must confirm a specific, recurring decision
+The basic extractor requires three separate tasks with two observed successes.
+In curation mode a verified recurring problem in at least two of those tasks also qualifies
+for investigation. The same quality tests apply before publishing. For creation the independent check must confirm a specific, recurring decision
 in those tasks and an observed benefit in at least two successes (correction, prevented error
 or saved work). A new title on a generic checklist is insufficient. Observe stops there. Review and auto also simulate six relevant and four near-miss
 tasks on three independent passes with and without the candidate, including the current version
@@ -56,7 +57,7 @@ missed or false activations, and malformed output. A new skill must improve at l
 distinct relevant cases over the baseline without it, each in at least two of three passes.
 Token savings alone cannot justify creation. Updates require gains in two passes or a 15%
 median token saving with equal quality. Only measured CLI usage counts. Enable BRAIN_DREAM_RUN_RECEIPTS=1
-for those counters. A new skill costs up to nine adapter calls, an update up to twelve, plus
+for those counters. Without external curation a new skill costs up to nine adapter calls, an update up to twelve, plus
 any provider quota fallback. These simulated choices are a preflight, not a live client test.
 
 The optional state/observations.json array accepts name, client (a slug), task (an opaque
@@ -64,9 +65,88 @@ deduplication key), content (SHA-256 of installed SKILL.md) and result. Allowed 
 first_pass, corrected, failed, missed, false_trigger and unknown. Report coverage separately.
 No client telemetry is collected implicitly. The model sees only the grouped counters.
 
+## Public sources and local comparison
+
+Curation is opt-in. Add this object to the existing settings. Start in observe mode to inspect
+the sources and evidence without releasing anything.
+
+```json
+{
+  "curation": {
+    "enabled": true,
+    "directory": true,
+    "repositories": [
+      "anthropics/skills", "anthropics/claude-plugins-official", "openai/plugins",
+      "microsoft/skills", "google-gemini/gemini-skills",
+      "vercel-labs/agent-skills", "github/awesome-copilot"
+    ],
+    "automatic": []
+  }
+}
+```
+
+Omit `repositories` to use these defaults. Configure up to 16 public GitHub repositories
+with owner and repository names. The optional [skills.sh directory](https://skills.sh)
+supplies up to four additional repositories using fixed public terms. Tracked sources can
+also be revisited. [Claude's directory](https://claude.ai/plugins) is a reference for
+operators. Its public GitHub sources cover a subset of the directory. No browser login,
+external marketplace installation, or additional MCP grants are needed.
+
+The worker makes credential-free HTTPS reads to the GitHub API and the raw file host.
+It fetches a commit and tree per repository. The optional directory adds four reads.
+Search uses names and task keywords locally. Only public repository and file identifiers
+are sent to these services. There is no remote task search. Unavailable or incomplete
+trees stay out of this cycle. No outage is a signal to remove an existing skill.
+
+The worker checks up to six matching paths and compares up to two eligible external
+procedures, one local solution, one adaptation and one combination. Each competes on
+the same ten fictional cases in three trials. The controls are reused. The maximum is
+25 model calls per weekly decision before provider fallback. The separate tool-free audit
+receives public instructions and a bounded task description, never the original citations.
+Prefer direct reuse on equal results. Rejection, a lack of usable evidence, or no improvement
+can all leave the catalog unchanged. A need with no native solution can use an empty
+steps array. This never generates a placeholder.
+
+### Trust and delivery
+
+The `automatic` list names repositories allowed to contribute audited text to automatic
+release under auto mode. Keep it empty to require review of every import. Directory
+suggestions, custom prose, changes of supplier and ambiguous instructions require review.
+A trusted repository alone is insufficient. Retain the duty to inspect publishers,
+updates and the license of each component. The checks recognize the standard MIT
+and Apache-2.0 grants conservatively. They retain license text and notices, and reject
+unrecognized or incompatible terms. They do not prove safety or legal compatibility.
+
+Only plain Markdown instructions and a bounded set of local text references can be
+packaged. Dependencies on scripts, links, tools, services or executable assets require
+a separate engineering review. Never use an in-app approval to bypass these restrictions.
+An opaque receipt identifies each exact proposal and base. Each Markdown companion is
+addressed by its SHA-256 digest under `references/`. Verify those bytes in both the
+publisher and the installer, remove obsolete managed references on replacement or
+retirement and restore the complete previous bundle on rollback. Upstream metadata,
+tests and evidence remain in local state. Back that directory up privately.
+
+A changed managed source gets a three-way merge using the previous upstream text,
+the installed adaptation and the new upstream text. Preserve local changes and require
+the same safety checks, zero regressions against the installed version and repeated
+gains over no skill. Conflicting edits leave the current version active. Resolve those
+edits offline and submit them for fresh evaluation. A changed commit with identical
+content and notices does not cause a release. One eligible refresh can take the weekly
+slot before new discovery. A missing or retired source never triggers automatic deletion.
+
+### Observations
+
+In Skills, use the distribution view to inspect source coverage, the run to compare
+alternatives and exclusions, and review to inspect the diff and reference text. The
+catalog shows source revisions, version-bound outcomes and first-pass counts for
+clients with observations on two versions. Record one outcome per actual task in the
+catalog, or provide attributed observations via the existing JSON adapter. No transcript
+is required. Replayed identifiers are deduplicated. Different task mixes can change
+the counts, so the comparison alone cannot establish cause.
+
 ## Decisions and delivery
 
-Auto requires a trusted trigger in `topics`, its specific decision in `topic_rules` and
+Native automatic creation requires a trusted trigger in `topics`, its specific decision in `topic_rules` and
 prewritten read-only steps. The model can only select and order those steps.
 Treat freely authored text, protected or hand-written skills and retirements as review items.
 Retire only after two equivalent reviews. Low usage alone is insufficient. Evidence from
@@ -79,7 +159,7 @@ python -m secondbrain.skill_extractor --state receipts --decision approve --week
 ```
 
 Use reject to suppress the identical proposal. A separate publisher must recheck the weekly
-receipt, source eligibility, base digest and package content. Only ship approved SKILL.md text.
+receipt, source eligibility, base digest and package content. Only ship approved SKILL.md text and the verified Markdown files it references.
 Keep the manifest, tests, proposals, source digests and receipts local. A withdraw decision
 requires removing the affected managed version from every client. Never overwrite drifted files.
 
