@@ -289,22 +289,17 @@ Memini is a personal project shared for technical review. See the [development n
 
 ## Design influences
 
-The [Agent Skills specification](https://agentskills.io/specification) informed the
-Curator's portable text and reference layout. The [Anthropic catalog](https://github.com/anthropics/skills)
-and [OpenAI plugins](https://github.com/openai/plugins) informed repository discovery.
-Only opted-in instances contact external sources. No vendor plugin is bundled here.
+Memini draws on the following references for its memory architecture, retrieval behavior, reasoning, source handling and skill curation. Each reference is tied to a specific implementation or evaluation choice.
 
-[Purver et al.](https://www.sri.com/publication/speech-natural-language-pubs/detecting-and-summarizing-action-items-in-multi-party-dialogue/) informed the distinction between suggesting and accepting work. [Zep](https://arxiv.org/abs/2501.13956) informed the separation of observation and effective dates. [Hindsight](https://hindsight.ai/oss/developer/observations) informed revisiting a conclusion when its evidence changes. The tests separate lookup from use of evidence following [LongMemEval](https://arxiv.org/abs/2410.10813), [StateMemBench](https://arxiv.org/abs/2608.19652) and [the obsolete facts study](https://arxiv.org/abs/2610.36308). These are design and evaluation references only.
+### Memory structure, provenance and lifecycle
 
-[Agent Skills evaluations](https://agentskills.io/skill-creation/evaluating-skills) and
-[OpenAI skill evaluation](https://developers.openai.com/blog/eval-skills) informed the
-offline comparisons and near-miss tests in the skill worker. Neither runs in the worker.
+[Honcho](https://github.com/plastic-labs/honcho) by Plastic Labs inspired several features. We implemented them independently on top of Git and Markdown.
 
-The [GitHub MCP Server tool definitions](https://github.com/github/github-mcp-server/tree/abadc771cdadacb4de16dc59dd8faf748ee82ab6/pkg/github) informed the optional project adapter. Memini checks the repository, pins each tree and verifies returned bytes against the blob ID. Only the GitHub MCP route needs a compatible server.
-
-The [GitHub Projects schema](https://docs.github.com/en/graphql/reference/projects) informs the optional issue-card reader. [MCP tool discovery](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and the [Work IQ entity model](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) inform checks on tool schemas and resource paths. The direct board reader and the GitHub CLI project route require `gh`. Agent clients remain under instance control.
-
-[Microsoft's query rewriting guidance](https://learn.microsoft.com/en-us/azure/search/semantic-how-to-query-rewrite) informed the decision to preserve the original question and keep identifiers intact. [Bruch, Gai and Ingber](https://arxiv.org/abs/2210.11934) motivated comparing rank fusion with fixed-position insertion. The [MCP comparison](mcp/README.md#shadow-evaluation) runs with the existing search service. It adds no translation provider or external search dependency.
+- **Provenance.** Honcho distinguishes [messages cited as evidence](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/models.py#L1208-L1222) from [prior conclusions used as premises](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/models.py#L1160-L1177). The Inspector and MCP `explain` make that distinction on a pinned Wiki page. Raw stays outside the Wiki graph.
+- **Attribution.** Honcho’s [message attribution rules](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/deriver/prompts.py#L74-L86) informed how we check who made a commitment and which messages provide context.
+- **Context.** Honcho’s [selection of observations](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/crud/representation.py#L361-L429) inspired the way Ideator reserves space for current decisions in short excerpts.
+- **Review.** We adapted Honcho’s [working notes](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/dreamer/working_memory.py#L461-L471) into expiring page hashes that help the Dreamer vary idle reviews.
+- **Processing history.** Honcho’s [write receipts](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/crud/write_receipt.py#L1-L25) inspired the capture outcomes the Dreamer records alongside its Git checkpoint.
 
 [Hindsight observations](https://hindsight.ai/oss/1.1/developer/observations)
 inspired retaining the premises of a synthesis. [Supermemory](https://supermemory.ai/research/longmembench/)
@@ -315,41 +310,52 @@ informed the split between synthesis, updates and abstention. We use our own
 fixtures, Git revisions and citation checks. These are design references, with
 no imported code, benchmark scores or runtime dependencies.
 
-The optional document reader uses Anthropic’s [Claude Agent SDK control protocol](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) to request a permission-checked tool call without a model turn. Memini selects eligible arguments from Raw. This option requires Claude Code at runtime and adds no SDK dependency.
-
-[People and project review](docs/people-and-projects.md) adapts selective contact creation from [Attio](https://attio.com/help/reference/email-calendar/email-and-calendar-syncing), conservative identity resolution from [Zep](https://help.getzep.com/v4/how-graph-creation-works), connected memory pages from [Jurnie](https://jurnie.ai/help/memory-pages) and dated project updates from [Linear](https://linear.app/docs/initiative-and-project-updates). Dreamer uses cited Markdown, independent episodes and same-context links. These are design references with no shared code or runtime dependency.
-
-The control room pairs the monochrome Territori symbol with the [Fraunces Bold](https://github.com/undercasetype/Fraunces) wordmark. The navigation stays fixed across views. Color distinguishes data and status while the Knowledge Map uses a plain background.
-
-The Territori mark turns the neighboring regions of the Knowledge Map into a letter M. [Koto’s AWS identity](https://koto.com/projects/aws) inspired the use of one recurring visual unit. Memini uses its own cartographic shapes and artwork.
-
-The [Cobalt Home Screen icon](docs/brand/memini-cobalt-glass.png) adapts the layering in [Apple’s Liquid Glass icons](https://developer.apple.com/icon-composer/). Five translucent regions overlap to form the M. The web app serves static PNGs.
+[Purver et al.](https://www.sri.com/publication/speech-natural-language-pubs/detecting-and-summarizing-action-items-in-multi-party-dialogue/) informed the distinction between suggesting and accepting work. [Zep](https://arxiv.org/abs/2501.13956) informed the separation of observation and effective dates. [Hindsight](https://hindsight.ai/oss/developer/observations) informed revisiting a conclusion when its evidence changes. The tests separate lookup from use of evidence following [LongMemEval](https://arxiv.org/abs/2410.10813), [StateMemBench](https://arxiv.org/abs/2608.19652) and [the obsolete facts study](https://arxiv.org/abs/2610.36308). These are design and evaluation references only.
 
 [Hindsight mental models](https://hindsight.ai/oss/developer/mental-models) inspired standing questions with explicit scope and freshness checks. We adapted the [refresh logic](https://github.com/hindsightai/hindsight/blob/39803fb540f41e2ce3d6dde674acdf6329b504eb/hindsight-api-slim/hindsight_api/engine/mental_model_refresh.py) to assemble cited lines from one current Wiki revision on demand. No Hindsight code, service or model is required. See [setup](docs/setup.md#configure-a-mental-model) and [evaluation](benchmarks/README.md#mental-model-checks).
 
 Hindsight's [retraction checks](https://github.com/hindsightai/hindsight/blob/39803fb540f41e2ce3d6dde674acdf6329b504eb/hindsight-api-slim/hindsight_api/engine/reflect/retractions.py) inspired a check for dated copies whose declared premise disappeared or was explicitly replaced. Its [ranking traces](https://github.com/hindsightai/hindsight/blob/39803fb540f41e2ce3d6dde674acdf6329b504eb/hindsight-api-slim/hindsight_api/engine/search/trace.py) inspired a test-only explanation of winning passages. We implemented both independently using the existing SQL ranker. No Hindsight code, service or model is required. See the [paired checks](benchmarks/README.md#derived-claims-and-ranking-traces).
 
-[Supermemory](https://github.com/supermemoryai/supermemory) inspired three [evidence selection checks](benchmarks/README.md#evidence-selection). Its [search modes](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/recall/search.mdx#search-modes) distinguish facts from passages. We keep page ranking intact and prefer a matching passage over a list of links. Its [context selection](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/packages/tools/src/tools-shared.ts#L295-L320) inspired trimming source definitions only after selecting the visible text. Its [update and extension semantics](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/concepts/graph-memory.mdx#memory-relationships) informed how Ideator checks an explicit replacement. These are independent implementations using our existing Wiki and index. No Supermemory code, service or model is required.
+### Retrieval and evidence selection
 
 [Basic Memory](https://github.com/basicmachines-co/basic-memory) inspired the way Memini [reads individual sections](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/src/basic_memory/mcp/tools/read.py), [follows links for context](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/src/basic_memory/mcp/tools/context.py) and [revisits changes](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/src/basic_memory/mcp/tools/changes.py). Its [semantic quality tests](https://github.com/basicmachines-co/basic-memory/blob/8c349bcd1e7b69a2da5b16d35abeab82e0357eee/test-int/semantic/test_semantic_quality.py) also informed the retrieval benchmark. Memini implements these ideas against Git revisions, a forgetting ledger and a PostgreSQL index. Basic Memory is not required to run Memini.
 
-[Honcho](https://github.com/plastic-labs/honcho) by Plastic Labs inspired several features. We implemented them independently on top of Git and Markdown.
+[Supermemory](https://github.com/supermemoryai/supermemory) inspired three [evidence selection checks](benchmarks/README.md#evidence-selection). Its [search modes](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/recall/search.mdx#search-modes) distinguish facts from passages. We keep page ranking intact and prefer a matching passage over a list of links. Its [context selection](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/packages/tools/src/tools-shared.ts#L295-L320) inspired trimming source definitions only after selecting the visible text. Its [update and extension semantics](https://github.com/supermemoryai/supermemory/blob/573060dcb5f0d3683bf46cb21cb1b9f469ba6773/apps/docs/concepts/graph-memory.mdx#memory-relationships) informed how Ideator checks an explicit replacement. These are independent implementations using our existing Wiki and index. No Supermemory code, service or model is required.
 
-- **Provenance.** Honcho distinguishes [messages cited as evidence](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/models.py#L1208-L1222) from [prior conclusions used as premises](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/models.py#L1160-L1177). The Inspector and MCP `explain` make that distinction on a pinned Wiki page. Raw stays outside the Wiki graph.
-- **Attribution.** Honcho’s [message attribution rules](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/deriver/prompts.py#L74-L86) informed how we check who made a commitment and which messages provide context.
-- **Context.** Honcho’s [selection of observations](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/crud/representation.py#L361-L429) inspired the way Ideator reserves space for current decisions in short excerpts.
-- **Review.** We adapted Honcho’s [working notes](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/dreamer/working_memory.py#L461-L471) into expiring page hashes that help the Dreamer vary idle reviews.
-- **Processing history.** Honcho’s [write receipts](https://github.com/plastic-labs/honcho/blob/2d852e4734a475977b9fb6eac975f6bff3455b91/src/crud/write_receipt.py#L1-L25) inspired the capture outcomes the Dreamer records alongside its Git checkpoint.
-
-[vault-engine](https://github.com/svdepasquale/vault-engine) by [@svdepasquale](https://github.com/svdepasquale) takes a similar approach to [Ideas](#ideas). Its [dream script](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/maintenance/dream.py) pairs related Markdown pages that don’t link to each other and asks a model to propose ideas supported by both. Its [retrieval tests](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/eval/run-eval.py) check whether an updated fact ranks above the one it replaced.
+[Microsoft's query rewriting guidance](https://learn.microsoft.com/en-us/azure/search/semantic-how-to-query-rewrite) informed the decision to preserve the original question and keep identifiers intact. [Bruch, Gai and Ingber](https://arxiv.org/abs/2210.11934) motivated comparing rank fusion with fixed-position insertion. The [MCP comparison](mcp/README.md#shadow-evaluation) runs with the existing search service. It adds no translation provider or external search dependency.
 
 [@svdepasquale](https://github.com/svdepasquale)'s [lexical reproduction](https://github.com/cattanisimone/memini/issues/1) and [retrieval experiments](https://github.com/cattanisimone/memini/issues/2) prompted our [same-language questions, negative controls and changed-answer checks](benchmarks/README.md#question-recovery). We implemented these independently using PostgreSQL's built-in dictionaries and the existing index. They require no vault-engine installation.
 
 [Silvio De Pasquale](https://github.com/cattanisimone/memini/issues/67) suggested testing semantic evidence for topic hints. [Cohen et al.](https://arxiv.org/abs/2105.04651) motivated checking the reliability of scores separately from ranking. [Kamath, Jia and Liang](https://aclanthology.org/2020.acl-main.503/) inspired measuring precision alongside how often the system abstains. The [E5 model card](https://huggingface.co/intfloat/multilingual-e5-small#faq) explains the narrow cosine range. Our [evaluation](benchmarks/README.md#topic-hints) uses a local rule for this encoder. It adds no trained calibrator, external service or borrowed code.
 
+Silvio De Pasquale’s [first two observations about vault-engine](https://github.com/cattanisimone/memini/issues/2) motivated the [passage benchmark](benchmarks/README.md#passage-coverage). It compares conversational questions with short searches and checks whether one excerpt contains the expected evidence. Our [search contract](mcp/README.md#cited-passages) lets clients answer simple questions from a complete cited passage. Both use the existing index and require no vault-engine code or service.
+
+### Ideas, people and projects
+
+[vault-engine](https://github.com/svdepasquale/vault-engine) by [@svdepasquale](https://github.com/svdepasquale) takes a similar approach to [Ideas](#ideas). Its [dream script](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/maintenance/dream.py) pairs related Markdown pages that don’t link to each other and asks a model to propose ideas supported by both. Its [retrieval tests](https://github.com/svdepasquale/vault-engine/blob/8605a0c946ee31941b1c0a40b057d7274e11ce8d/eval/run-eval.py) check whether an updated fact ranks above the one it replaced.
+
 [svdepasquale’s notes on vault-engine](https://github.com/cattanisimone/memini/issues/2) prompted two checks. [Idea review](docs/ideas.md#review-by-purpose) now distinguishes an invitation to reflect from a practical recommendation. A [topic hint](mcp/README.md#retrieval-contract) can reuse an existing search. Neither feature runs vault-engine or adds a model call.
 
-Silvio De Pasquale’s [first two observations about vault-engine](https://github.com/cattanisimone/memini/issues/2) motivated the [passage benchmark](benchmarks/README.md#passage-coverage). It compares conversational questions with short searches and checks whether one excerpt contains the expected evidence. Our [search contract](mcp/README.md#cited-passages) lets clients answer simple questions from a complete cited passage. Both use the existing index and require no vault-engine code or service.
+[People and project review](docs/people-and-projects.md) adapts selective contact creation from [Attio](https://attio.com/help/reference/email-calendar/email-and-calendar-syncing), conservative identity resolution from [Zep](https://help.getzep.com/v4/how-graph-creation-works), connected memory pages from [Jurnie](https://jurnie.ai/help/memory-pages) and dated project updates from [Linear](https://linear.app/docs/initiative-and-project-updates). Dreamer uses cited Markdown, independent episodes and same-context links. These are design references with no shared code or runtime dependency.
+
+### Source ingestion and tool interfaces
+
+The [GitHub MCP Server tool definitions](https://github.com/github/github-mcp-server/tree/abadc771cdadacb4de16dc59dd8faf748ee82ab6/pkg/github) informed the optional project adapter. Memini checks the repository, pins each tree and verifies returned bytes against the blob ID. Only the GitHub MCP route needs a compatible server.
+
+The [GitHub Projects schema](https://docs.github.com/en/graphql/reference/projects) informs the optional issue-card reader. [MCP tool discovery](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and the [Work IQ entity model](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model) inform checks on tool schemas and resource paths. The direct board reader and the GitHub CLI project route require `gh`. Agent clients remain under instance control.
+
+The optional document reader uses Anthropic’s [Claude Agent SDK control protocol](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) to request a permission-checked tool call without a model turn. Memini selects eligible arguments from Raw. This option requires Claude Code at runtime and adds no SDK dependency.
+
+### Personal skill curation
+
+The [Agent Skills specification](https://agentskills.io/specification) informed the
+Curator's portable text and reference layout. The [Anthropic catalog](https://github.com/anthropics/skills)
+and [OpenAI plugins](https://github.com/openai/plugins) informed repository discovery.
+Only opted-in instances contact external sources. No vendor plugin is bundled here.
+
+[Agent Skills evaluations](https://agentskills.io/skill-creation/evaluating-skills) and
+[OpenAI skill evaluation](https://developers.openai.com/blog/eval-skills) informed the
+offline comparisons and near-miss tests in the skill worker. Neither runs in the worker.
 
 ## License
 
