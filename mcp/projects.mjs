@@ -12,7 +12,7 @@ const secretContent = /-----BEGIN [^-\r\n]*PRIVATE KEY-----|\b(?:github_pat_[A-Z
 const string = {type:"string"};
 const integer = {type:"integer", minimum:1};
 const schema = (properties, required) => ({type:"object",properties,required,additionalProperties:false});
-const annotations = {readOnlyHint:true,openWorldHint:true};
+const annotations = {readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true};
 export const projectToolSpecs = [
   {name:"project_list", description:"List read-accessible GitHub projects, 50 repositories per page.",
     inputSchema:schema({page:integer},[]),annotations},

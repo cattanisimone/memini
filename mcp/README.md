@@ -47,7 +47,34 @@ idea. Other statuses return empty feedback. The worker cannot retrieve the
 event stream. The UI role cannot call this method. No new MCP tool or
 public scope is registered. Leave it unset to keep the existing boundary.
 
+## Tool effects and grants
+
+With both integrations enabled, HTTP discovery lists 17 tools. The six base tools work without Projects or Ideas. The four flags below are explicit booleans in `tools/list`. The [MCP schema](https://modelcontextprotocol.io/specification/2026-07-28/schema#toolannotations) treats them as advisory. The gateway checks the token and grant again on every call.
+
+| Tools | HTTP scope | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
+| --- | --- | --- | --- | --- | --- |
+| `search`, `fetch`, `context`, `changes`, `explain` | `brain:read` | true | false | true | false |
+| `project_list`, `project_tree`, `project_history`, `project_fetch` | `brain:read` | true | false | true | true |
+| `capture` | `brain:capture` | false | false | true | false |
+| `ideas_list`, `idea_fetch` | `brain:ideas` | true | false | true | false |
+| `idea_comment` | `brain:ideas` | false | false | true | false |
+| `idea_accept`, `idea_dismiss`, `idea_defer`, `idea_mark_notified` | `brain:ideas` | false | true | true | false |
+
+MCP interprets the destructive and idempotent flags only for writes. For reads, the explicit values describe the absence of user-data changes. Repeating a read can return newer data and consume quota. Wiki, Raw and Ideas operate in a bounded workspace. Project reads can reach public GitHub content within the configured owner and installation. Treat retrieved content as untrusted.
+
+- Capture adds one record per writer and key. A trusted writer can enqueue a withdrawal. The Dreamer applies it later. Reusing the key with different content fails.
+- A comment appends feedback and advances the event version. Other review actions can replace status, a deferral deadline or the notification timestamp. Acceptance also delivers a note to Raw under the Ideas grant. Retrying the same event can finish an interrupted delivery. Keep its original version, arguments and key.
+- Stdio applies the startup permissions described above and omits the HTTP OAuth metadata. Local capture writes only plain notes. The local lexical fallback omits `context` and the date and kind filters.
+
+### Storage and credential boundaries
+
+Configure separate private repositories for Wiki, Raw and optional Ideas. The gateway checks GitHub repository metadata before every Raw capture, including retries and accepted ideas. This costs one additional GitHub request per capture invocation. A failed check blocks the operation. Ideas commits use the same check. Keep repositories private throughout their lifetime. The check and the write are separate GitHub requests.
+
+Keep signing keys, service tokens and database URLs with credentials on the server. Clients use their own access token. The local embedding server reads `BRAIN_EMBEDDING_TOKEN` and the gateway uses `BRAIN_EMBED_TOKEN` for the configured encoder. Hybrid search may send query text to that encoder and fall back to lexical retrieval when unavailable. The index receives search parameters. Raw stores capture payloads, and Ideas stores feedback. Do not include credentials in those inputs.
+
 ## Check discovery
+
+Run `python scripts/check_mcp.py https://gateway.example.test/mcp` against your deployment to check the public inventory, hint types, grants and challenges without writing data. Set `BRAIN_EXPECT_IDEAS=1` when Ideas is required.
 
 From a [configured CLI profile](../docs/cli.md#connect-a-gateway), run `memini doctor` for discovery and authenticated listing. Add `--query "tidal buoy"` to test search separately.
 

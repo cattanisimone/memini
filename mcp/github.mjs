@@ -63,8 +63,15 @@ export function gitReader({repo, branch, issueToken, request = fetch, write = fa
     return null;
   }
 
+  async function requirePrivate() {
+    const response = await api("");
+    if (!response.ok || (await response.json())?.private !== true) {
+      throw new Problem(503, "Private repository required.");
+    }
+  }
   async function capture(writer, kind, key, payload) {
     if (!write) throw new Problem(403, "Repository is read-only.");
+    await requirePrivate();
     const id = await digest(key);
     const evidence = "mcp/" + writer + "/" + id;
     const path = evidence + "/capture.json";
@@ -107,8 +114,7 @@ export function gitReader({repo, branch, issueToken, request = fetch, write = fa
       if(!r.ok)throw new Problem([409,422].includes(r.status)?409:503,"Idea write failed. Retry with same key.");
       return r.json();
     }
-    const base=await api("");
-    if(!base.ok||!(await base.json()).private)throw new Problem(503,"Private repository required.");
+    await requirePrivate();
     const tree=Object.entries(documents).map(([path,content])=>({path,content,mode:"100644",type:"blob"}));
     const root=await api("/git/commits/"+parent);
     if(!root.ok)throw new Problem(503,"Cannot resolve base.");
