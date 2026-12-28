@@ -74,12 +74,14 @@ async function dispatch(message) {
   const reply = await response.json();
   if (message.method === "tools/list") {
     for (const tool of reply.result?.tools ?? []) {
+      // The local process grants access at startup. There is no OAuth provider on stdio.
+      delete tool.securitySchemes;
+      delete tool._meta.securitySchemes;
       if (tool.name === "capture") {
         tool.description = "Save a plain note to local Raw. Reuse its key on retry. Run Dreamer to publish it.";
         tool.inputSchema.properties.kind = {type: "string", const: "note"};
         tool.inputSchema.properties.payload = {type: "object", properties: {text: {type: "string"}},
           required: ["text"], additionalProperties: false};
-        tool.annotations.openWorldHint = false;
       }
       if (!vector && tool.name === "search") {
         tool.description = "Search local Wiki passages by words. Date and fact filters require local index.";

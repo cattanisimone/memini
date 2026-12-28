@@ -213,9 +213,10 @@ Ask **“Perché la boa campiona all’alba?”** The relevant field note is in 
 | Which page explains the schedule? | `search` | Best passage per page, effective date filters and the ranking mode used |
 | What does the source say? | `fetch` | Read the matching section and its evidence or the full revision from Git |
 | What else is linked? | `context` | Follow one hop to related pages at the indexed revision |
+| Which dated claim applies? | `explain` | Follow the evidence and optional replacement on a pinned Wiki page |
 | What changed since last time? | `changes` | Inspect net file changes since a known commit and restart if the cursor is invalid |
 
-Try the [100-question benchmark](benchmarks/README.md) in English, Italian, Spanish and Portuguese. See [MCP examples and permissions](mcp/README.md#retrieval-contract) for the read tools, capture and optional integrations.
+Try the [100-question benchmark](benchmarks/README.md) in English, Italian, Spanish and Portuguese. See [MCP examples and permissions](mcp/README.md#retrieval-contract) for the read tools, capture and optional integrations. The [tool inventory](mcp/README.md#tool-effects-and-grants) maps all 17 hosted tools to their grants, effects and retry behavior.
 
 A [topic hint](mcp/README.md#retrieval-contract) can point back to the first page when a question closely matches a passage. Search still returns its usual results when the hint is absent. Check the linked evidence before relying on a detail.
 

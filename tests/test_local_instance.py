@@ -177,7 +177,13 @@ def test_stdio_only_grants_capture_on_request(tmp_path):
     descriptor, = [t for t in tools["result"]["tools"] if t["name"] == "capture"]
     schema = descriptor["inputSchema"]["properties"]
     assert schema["kind"]["const"] == "note" and schema["payload"]["required"] == ["text"]
-    assert descriptor["annotations"]["openWorldHint"] is False
+    for tool in tools["result"]["tools"]:
+        assert tool["annotations"] == {
+            "readOnlyHint": tool["name"] != "capture", "destructiveHint": False,
+            "idempotentHint": True, "openWorldHint": False,
+        }
+        assert "securitySchemes" not in tool
+        assert "securitySchemes" not in tool.get("_meta", {})
     assert json.loads(saved["result"]["content"][0]["text"])["created"]
     assert not local(root, "remember", "Blue buoy", "--key", "bravo")["created"]
     local(root, "dream")

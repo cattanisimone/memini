@@ -39,6 +39,31 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
+def check_tools(listing):
+    tools = {item["name"]: item for item in listing}
+    check(len(tools) == len(listing), "Duplicate tool name.")
+    hints = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+    scopes = dict.fromkeys(("search", "fetch", "context", "changes", "explain"), "brain:read")
+    scopes["capture"] = "brain:capture"
+    projects = ("project_list", "project_tree", "project_history", "project_fetch")
+    ideas = ("ideas_list", "idea_fetch", "idea_accept", "idea_comment", "idea_defer",
+             "idea_dismiss", "idea_mark_notified")
+    if tools.keys() & set(projects):
+        scopes.update(dict.fromkeys(projects, "brain:read"))
+    if tools.keys() & set(ideas) or os.getenv("BRAIN_EXPECT_IDEAS") == "1":
+        scopes.update(dict.fromkeys(ideas, "brain:ideas"))
+    check(tools.keys() == scopes.keys(), "Unexpected or incomplete tool inventory.")
+    for name, scope in scopes.items():
+        tool = tools[name]
+        expected = [{"type": "oauth2", "scopes": [scope]}]
+        check(tool.get("securitySchemes") == expected and tool.get("_meta", {}).get("securitySchemes") == expected,
+              f"{name} must advertise its OAuth scope.")
+        annotations = tool.get("annotations")
+        check(isinstance(annotations, dict) and all(type(annotations.get(k)) is bool for k in hints),
+              f"{name} must advertise four boolean hints.")
+    return scopes
+
+
 def verify(url, token=None):
     probe = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "memini-smoke", "version": "1"}
@@ -50,17 +75,7 @@ def verify(url, token=None):
     initialization_challenge = headers.get("WWW-Authenticate", "")
     status, _, data = request(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     check(status == 200, f"Public tool listing returned {status}.")
-    tools = {item["name"]: item for item in json.loads(data)["result"]["tools"]}
-    required_scopes = {"search": "brain:read", "fetch": "brain:read", "context": "brain:read", "changes": "brain:read", "explain": "brain:read", "capture": "brain:capture"}
-    if "ideas_list" in tools or os.getenv("BRAIN_EXPECT_IDEAS") == "1":
-        required_scopes.update({name: "brain:ideas" for name in (
-            "ideas_list", "idea_fetch", "idea_accept", "idea_comment", "idea_defer",
-            "idea_dismiss", "idea_mark_notified")})
-    for name, scope in required_scopes.items():
-        tool = tools.get(name, {})
-        expected = [{"type": "oauth2", "scopes": [scope]}]
-        check(tool.get("securitySchemes") == expected and tool.get("_meta", {}).get("securitySchemes") == expected,
-              f"{name} must advertise its OAuth scope.")
+    required_scopes = check_tools(json.loads(data)["result"]["tools"])
     status, headers, data = request(url, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
         "name": "fetch", "arguments": {"id": "public-check"}
     }})

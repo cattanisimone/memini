@@ -85,6 +85,9 @@ export function createHandler(getenv: Env, native?:QueryEncoder) {
     return await r.json();
   }
   const ideasRepo=getenv("BRAIN_IDEAS_REPO");
+  if (ideasRepo && [raw.repo,wiki.repo].some(repo=>repo.toLowerCase()===ideasRepo.toLowerCase())) {
+    throw new Error("Configure distinct Ideas, Raw and Wiki repositories.");
+  }
   let projects;
   const projectSettings=["BRAIN_PROJECT_GITHUB_APP_ID","BRAIN_PROJECT_GITHUB_INSTALLATION_ID",
     "BRAIN_PROJECT_GITHUB_PRIVATE_KEY"];

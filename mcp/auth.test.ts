@@ -16,6 +16,9 @@ Deno.test("deployed handler verifies token signatures, expiry, issuer, audience 
       BRAIN_RAW_REPO: "owner/raw", BRAIN_WIKI_REPO: "owner/wiki",
       BRAIN_POSTGREST_URL: "http://127.0.0.1:1", BRAIN_POSTGREST_TOKEN: "fixture",
     };
+    for (const repo of ["OWNER/RAW", "owner/Wiki"]) {
+      assert.throws(()=>createHandler(key=>key==="BRAIN_IDEAS_REPO"?repo:env[key]), /distinct/);
+    }
     const handler = createHandler((key: string) => env[key]);
     const now = Math.floor(Date.now()/1000);
     const token = (iss: string, aud: string, end: number) =>

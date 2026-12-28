@@ -190,12 +190,27 @@ test("capture path follows verified identity; a forgetting instruction requires 
   await assert.rejects(service().capture({...args,payload:{attachments:[{data:"binary"}]}},principal),/metadata/);
 });
 
+test("Raw and Ideas require confirmed private storage before sending content",async()=>{
+  for (const metadata of [{private:false}, {}, {private:"true"}, null]) {
+    const requests=[];
+    const git=gitReader({repo:"owner/archive",branch:"main",write:true,issueToken:async()=>"fixture",
+      request:async(url,options)=>{
+        requests.push([url,options.method??"GET",options.body,options.redirect]);
+        return Response.json(metadata,{status:metadata===null?503:200});
+      }});
+    await assert.rejects(git.capture("writer","note","one",{text:"example"}),/Private repository required/);
+    await assert.rejects(git.commit(head,{"catalog.json":"[]"},"one"),/Private repository required/);
+    assert.deepEqual(requests,Array(2).fill(["https://api.github.com/repos/owner/archive","GET",undefined,"error"]));
+  }
+});
+
 test("Git capture retries a contested create, converges on identical content and rejects key reuse",async()=>{
   const objects=new Map();
   let current=old, conflict=true;
   const response=(data,code=200)=>new Response(JSON.stringify(data),{status:code});
   const request=async (url,options)=>{
     const u=new URL(url), p=u.pathname.replace("/repos/owner/raw","");
+    if (p==="") return response({private:true});
     if (p==="/git/ref/heads/main") return response({object:{sha:current}});
     if (p==="/commits") return response([{sha:head}]);
     if (p.startsWith("/git/commits/")) return response({tree:{sha:"1".repeat(40)}});
@@ -304,7 +319,12 @@ test("Ideas isolate generation, deduplicate, require current versions, and repai
   const hash=await digest("Bearer worker");
   const machine=withIdeas(()=>null,api,()=>hash);
   assert.equal((await machine(new Request(base,{method:"POST",headers:{"x-brain-ideas":"worker",authorization:"Bearer worker"},body:JSON.stringify({method:"idea_accept",args:event})}))).status,403);
-  await api.tools.idea_comment(event,principal);
+  const first=await api.tools.idea_comment(event,principal);
+  assert.deepEqual(await api.tools.idea_comment(event,principal),first);
+  await assert.rejects(api.tools.idea_comment({...event,feedback:"different"},principal),/Conflicting/);
+  const commented=await api.tools.idea_fetch({id});
+  assert.equal(commented.status,"pending");
+  assert.equal(commented.events.length,1);
   await assert.rejects(api.tools.idea_accept({...event,key:"two"},principal));
   assert.equal(sent.size,0);
   const accept={id,key:"two",version:1};
@@ -313,6 +333,26 @@ test("Ideas isolate generation, deduplicate, require current versions, and repai
   await api.tools.idea_accept(accept,principal);
   assert.equal(sent.size,1);
   assert.equal((await api.tools.idea_fetch({id})).events.length,2);
+  const second=await api.publish({...data,title:"Another idea"});
+  const review={id:second.id,version:0};
+  for (const [action,extra,status] of [
+    ["defer",{until:"2099-01-01T00:00:00Z"},"deferred"],
+    ["mark_notified",{},"deferred"],
+    ["dismiss",{},"dismissed"],
+  ]) {
+    const args={...review,key:action,...extra};
+    const decide=api.tools["idea_"+action];
+    const result=await decide(args,principal);
+    const writes=rev;
+    assert.deepEqual(await decide(args,principal),result);
+    assert.equal(rev,writes);
+    const item=await api.tools.idea_fetch({id:review.id});
+    assert.equal(item.events.length,++review.version);
+    assert.equal(item.status,status);
+    if(action==="defer")assert.equal(item.until,new Date(extra.until).toISOString());
+    if(action==="mark_notified")assert.ok(item.notified_at);
+  }
+  assert.equal(sent.size,1);
   forget=enc("changed");
   assert.equal((await api.tools.ideas_list({status:"all"})).total,0);
 });
