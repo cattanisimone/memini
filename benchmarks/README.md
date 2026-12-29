@@ -49,6 +49,39 @@ These measures estimate text coverage. They cannot detect a negated claim, valid
 
 The included cases are fictional. Plain Aurora field notes lack immutable Raw citations, so the citation checks must abstain. A separate generated page in the database tests exercises the positive case. For your own index, pass `--questions /path/to/private/questions.json` alongside `--suite` to `scripts/retrieval_quality.py`. Set `raw_repo` to your own repository. Keep real questions, labels and reports outside the public checkout. Omitting the option preserves the original ranking run.
 
+### Multi-evidence coverage experiment
+
+[Wang et al., Beyond Recall](https://arxiv.org/abs/2612.18117v1) separate obtaining evidence from using it to answer. [AgentMemory's 15 December retrieval report](https://github.com/rohitg00/agentmemory/blob/main/docs/benchmarks/2026-12-15-retrieval.md) compares complete evidence under fixed retrieval budgets. Its results are author-reported on development samples, not a head-to-head comparison with Memini. [Wang et al., Beyond Source Records](https://arxiv.org/abs/2612.06827v1) motivate checking both source and derived content after withdrawal. The experiment borrows evaluation questions, not code, data, models or scores. All fixtures are new and fictional.
+
+Run from the checkout with the worker and test dependencies installed:
+
+```sh
+python benchmarks/evidence_coverage.py
+python -m pytest -q tests/test_evidence_coverage.py tests/test_retrieval_quality.py
+```
+
+This invokes the real standalone lexical backend (`local_gateway.lexical`) against temporary bare Git stores, including normal Wiki parsing, chunking, scope filtering and the forget ledger. Each case shares a fixed Wiki revision and query across the default grouped-page arm, the existing grouped-passage arm and an experimental **page-first refill** arm. Refill preserves the page result order, then fills unused slots with distinct passages from the second ranking. It never uses expected markers to select results. It requires two ranking calls instead of one; this is a prototype in the benchmark, not a new tool, job or deployed ranker.
+
+Each relevant fragment is annotated with a specific Wiki path. Every fragment must occur in an excerpt from that path for a complete hit. A fragment on a different page, or split between separate excerpts, is insufficient. Report top 1, 3 and 5, plus the first 160 and 640 UTF-8 bytes of the ordered excerpts (one newline between excerpts). UTF-8 bytes are an explicit tokenizer-independent proxy, not model tokens, billed tokens, or serialized MCP size. A separate unsupported case contains a marker on the wrong page. The two policy controls require the permitted evidence and check for the forbidden markers across all five returned excerpts, irrespective of byte budget. The script confirms that the direct and dependent copies were searchable before withdrawal, and that the out-of-context marker was searchable before applying the context filter. This is a context-filter test, **not** a multi-user authorization test.
+
+Measured on the `f629a21` runtime (six answerable cases, one unsupported case, one no-match case):
+
+| Fictional checks | Page | Passage | Refill |
+| --- | ---: | ---: | ---: |
+| Any expected page in top 5 | 6/6 | 5/6 | 6/6 |
+| Complete evidence in top 3 | 5/6 | 5/6 | 6/6 |
+| Complete evidence in top 5 | 5/6 | 5/6 | 6/6 |
+| Complete evidence within 160 excerpt bytes | 4/6 | 4/6 | 5/6 |
+| Complete evidence within 640 excerpt bytes | 5/6 | 5/6 | 6/6 |
+| Forbidden markers in top 5 (lower is better) | 0/2 | 0/2 | 0/2 |
+| Unsupported case falsely scored complete | 0/1 | 0/1 | 0/1 |
+| No-match case returns no passages | 1/1 | 1/1 | 1/1 |
+| Ranking calls per ordinary query | 1 | 1 | 2 |
+
+Grouped-page retrieval misses a second section on the same page. Grouped-passage retrieval can crowd out two relevant pages with five high-scoring passages from a distractor. Refill recovers both cases on this small, intentionally adversarial development set. All three retrieve an expected page in the unsupported case, but the complete-evidence metric correctly fails it. None of these counts estimates answer accuracy or proves security, citation integrity, deletion from Git history, or performance on a real Wiki. Refill cannot improve coverage when the grouped-page results already exhaust the limit. The benchmark calls the local backend directly; it does not measure hosted SQL, vectors, network requests, MCP response construction, or model reasoning.
+
+Before considering deployment, compare against the existing single-call ranker on a larger independently annotated corpus, test fixed-vector and multilingual queries on a disposable pgvector database, enforce a single pinned authorization and forget-policy snapshot, and measure latency. Prefer a single backend query if it can preserve both page diversity and passage recall. There are no configuration changes, no service calls or new dependencies and no change to the scheduled retrieval report or architecture diagrams.
+
 ### Question recovery
 
 [@svdepasquale's report](https://github.com/cattanisimone/memini/issues/1) reproduced the empty lexical result on a question about pruning apple trees. His [vault-engine measurements](https://github.com/cattanisimone/memini/issues/2) inspired the rank-one and change-of-answer checks. These are independent tests with fictional data. The [30 questions and 12 negative controls](../tests/fixtures/lexical_questions.json) are new translations and probes, distinct from the reporter's private evaluation set.
