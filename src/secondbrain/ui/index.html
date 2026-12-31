@@ -349,7 +349,12 @@ table{border-collapse:collapse}
 :root:not(.dark) .relational-feature.relational-region{fill:color-mix(in srgb,var(--land-color) 24%,var(--map-land))}
 :root:not(.dark) .relational-feature.relational-page{fill:color-mix(in srgb,var(--land-color) 19%,var(--map-land))}
 .relational-feature:hover{stroke-opacity:.95}
-.relational-feature.selected{stroke:var(--atlas-focus);stroke-width:3;stroke-opacity:1;fill:color-mix(in srgb,var(--atlas-focus) 24%,var(--map-land))}
+/* The overlay follows the polygon at a constant screen width, including keyboard focus. */
+.atlas-relational .relational-feature:focus{outline:none}
+#r-highlight path{fill:none;stroke:var(--map-land);stroke-width:5px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#r-highlight path+path{stroke:var(--atlas-focus);stroke-width:2px}
+#r-highlight.keyboard path+path{stroke-width:2.5px;stroke-dasharray:7 3}
+@media(forced-colors:active){#r-highlight path{stroke:Canvas}#r-highlight path+path{stroke:Highlight}}
 .relational-coast{stroke:var(--map-coast);stroke-width:1.65;stroke-opacity:.62;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .relational-arc{fill:none;stroke:var(--map-soft);stroke-opacity:.30;stroke-dasharray:3 6;vector-effect:non-scaling-stroke}
 .relational-arc.focused{stroke-opacity:.68}
@@ -363,6 +368,8 @@ table{border-collapse:collapse}
 
 .relational-map-heading{position:absolute;top:15px;left:15px;display:flex;flex-direction:column;gap:4px;color:var(--map-soft);pointer-events:none;font-size:11px;max-width:45%}
 .relational-map-heading .cap{color:var(--map-soft);opacity:.8}
+.relational-map-heading,.relational-status{background:color-mix(in srgb,var(--map-water) 92%,transparent);padding:4px 6px}
+#r-location{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .relational-status{position:absolute;bottom:12px;left:15px;color:var(--map-soft);font:10px var(--mono);pointer-events:none}
 .relational-minimap{display:none;position:absolute;right:9px;top:49px;width:134px;height:81px;border:1px solid color-mix(in srgb,var(--map-coast) 30%,transparent);border-radius:0;overflow:hidden;background:var(--map-water);box-shadow:0 4px 15px #0002}
 .relational-minimap.visible{display:block}
@@ -807,7 +814,7 @@ dialog.dm-modal[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 .relational-feature,.relational-coast,.relational-label,.relational-sub{filter:none}
 .workspace-rail .rail-brand .rail-label{letter-spacing:-.05em}
 .rail-brand a{color:var(--ink)!important}
-.relational-feature.selected{fill:color-mix(in srgb,var(--land-color) 38%,var(--map-land));stroke-width:2}
+.relational-feature.selected{fill:color-mix(in srgb,var(--land-color) 38%,var(--map-land))}
 :root:not(.dark) .relational-feature.selected{fill:color-mix(in srgb,var(--land-color) 40%,white)}
 .relational-coast{pointer-events:none}
 .rail-brand .brand-icon-wrap{width:1em;height:1em;margin-block:2px}

@@ -2135,6 +2135,31 @@ def check_production_scale(context, record_page_error):
     search.press("Enter")
     expect(page.get_by_role("heading", name="Scale page 271", exact=True)).to_be_visible()
     expect(atlas.locator(".relational-page.selected")).to_have_count(1)
+    # Native Chromium focus rings grow in SVG units. Trigger actual keyboard
+    # focus and check the whole, often asymmetric cell beside the open sheet.
+    cell = atlas.locator(".relational-page.selected")
+    expect(cell).to_have_attribute("aria-pressed", "true")
+    cell.focus()
+    cell.press("Enter")
+    expect(cell).to_be_focused()
+    expect(cell).to_have_css("outline-style", "none")
+    expect(atlas.locator("#r-highlight.keyboard")).to_have_count(1)
+    assert cell.evaluate("""el => {
+        const svg = el.ownerSVGElement, map = svg.getBoundingClientRect();
+        const cut = document.querySelector('.atlas-inspector').getBoundingClientRect().left;
+        const b = el.getBoundingClientRect();
+        const rims = [...svg.querySelectorAll('#r-highlight path')];
+        return b.width > 0 && b.height > 0 && b.left > map.left + 8 && b.right < cut - 8 &&
+          b.top > map.top + 8 && b.bottom < map.bottom - 8 &&
+          Math.abs((b.left + b.right - map.left - cut) / 2) < 3 &&
+          rims.length === 2 && rims.every(p => p.getAttribute('d') === el.getAttribute('d') &&
+            getComputedStyle(p).pointerEvents === 'none' &&
+            getComputedStyle(p).vectorEffect === 'non-scaling-stroke' &&
+            parseFloat(getComputedStyle(p).strokeWidth) <= 5);
+    }""")
+    cell.evaluate("el => el.blur()")
+    expect(atlas.locator("#r-highlight.keyboard")).to_have_count(0)
+    expect(atlas.locator("#r-highlight path").last).to_have_css("stroke-width", "2px")
     expect(page.locator(".wiki-reading")).to_have_count(1)
     expect(explanation).to_contain_text("Shared project · Secondary")
     assert not page.get_by_role("complementary",name="Inspector").get_by_text(re.compile("^id:")).count()

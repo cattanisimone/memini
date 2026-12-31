@@ -208,13 +208,18 @@ function rFit(id,reserveInspector=false){
   const drawerWidth=Math.min(Math.max(420,window.innerWidth*.44),680,window.innerWidth-58);
   const mapRight=svg?.getBoundingClientRect().right||window.innerWidth;
   const overlap=Math.max(0,mapRight-(window.innerWidth-drawerWidth));
-  const reserve=reserveInspector?Math.min(Math.max(0,w-100),overlap):0;
+  // A phone sheet covers the whole map. Fit the space visible after dismissal.
+  const reserve=reserveInspector&&!phoneMedia.matches?Math.min(Math.max(0,w-100),overlap):0;
   const available=Math.max(76,w-reserve-24);
-  const desired=Math.min(available/Math.max(.001,(x1-x0)*1.12),(h-40)/Math.max(.001,(y1-y0)*1.12))/base;
-  const minZoom=f.kind==='page'?5:f.kind==='region'?2.8:1.55;
-  const zoom=Math.max(minZoom,Math.min(RELATIONAL_MAX_ZOOM,desired*.9));
-  const center=f.kind==='page'?f.anchor:[(x0+x1)/2,(y0+y1)/2];
-  Object.assign(relationalCamera,{x:center[0]+reserve/(2*base*zoom),y:center[1],zoom});
+  const page=f.kind==='page';
+  const head=page?Math.min(52,h*.12):20, foot=page?Math.min(80,h*.18):20;
+  const desired=Math.min(available/Math.max(.001,x1-x0),(h-head-foot)/Math.max(.001,y1-y0))/base;
+  // The label anchor can be far from the middle of a narrow or asymmetric cell.
+  // Frame its full bounds, keeping a margin of neighboring territory in view.
+  const minZoom=page ? .85 : f.kind==='region'?2.8:1.55;
+  const zoom=Math.max(minZoom,Math.min(RELATIONAL_MAX_ZOOM,desired*(page ? .70 : .9/1.12)));
+  const scale=base*zoom;
+  Object.assign(relationalCamera,{x:(x0+x1)/2+reserve/(2*scale),y:(y0+y1)/2+(foot-head)/(2*scale),zoom});
   relationalFocus=id;
 }
 function relationalFind(id){
@@ -251,8 +256,9 @@ function rFeature(f,visible,kind){
   const c=rDominant(ids.filter(id=>visible.has(id)));
   const label=f.kind==='page'?byId[f.id].title:f.label;
   const selected=f.kind==='page'&&S.sel===f.id;
+  const pressed=f.kind==='page'?' aria-pressed="'+selected+'"':'';
   return '<path class="relational-feature relational-'+kind+(selected?' selected':'')+'" data-r-id="'+esc(f.id)+'" data-r-kind="'+kind+
-    '" '+act('relationalPick',f.id)+' role="button" tabindex="-1" aria-label="'+esc(label)+'" d="'+f.path+
+    '" '+act('relationalPick',f.id)+pressed+' role="button" tabindex="-1" aria-label="'+esc(label)+'" d="'+f.path+
     '" fill-rule="evenodd" style="--land-color:'+c.color+';--shade:'+(rHash(f.id)%13)+'"><title>'+esc(label+
     (f.kind==='page'?' · '+degree(f.id)+' links': ' · '+ids.length+' pages'))+'</title></path>';
 }
@@ -270,6 +276,7 @@ function relationalAtlasView(pages,edges){
   return '<div class="atlas-surface relational-surface"><svg id="wiki-atlas" class="atlas-relational" role="group" tabindex="0" aria-label="Wiki page network" data-territory-engine="relational" aria-describedby="atlas-instructions">'+
     '<g id="r-countries">'+layer('country',data.countries)+'</g><g id="r-regions">'+layer('region',data.regions)+'</g>'+
     '<g id="r-pages">'+layer('page',data.pages)+'</g><g pointer-events="none">'+land+'</g><g id="r-arcs" pointer-events="none"></g>'+
+    '<g id="r-highlight" pointer-events="none" aria-hidden="true"><path/><path/></g>'+
     '<g id="r-labels" pointer-events="none"></g></svg>'+
     '<div class="relational-map-heading"><span class="cap" id="r-level">WORLD / RELATIONAL</span><span id="r-location">Whole wiki</span></div>'+
     '<div class="relational-minimap" id="r-minimap"><svg viewBox="0 0 1000 600" aria-label="Map overview">'+mini+'<rect id="r-mini-view" fill="none" stroke="var(--map-text)" stroke-width="7"/></svg></div>'+
@@ -287,7 +294,7 @@ function rProjected(f,v){
   return [(f.bounds[2]-f.bounds[0])*v.scale,(f.bounds[3]-f.bounds[1])*v.scale,f.area*v.scale*v.scale];
 }
 function rDetail(f,v,features){
-  if(f.kind==='country')return true;
+  if(f.kind==='country'||(f.kind==='page'&&relationalFocus===f.id&&S.sel===f.id))return true;
   const [w,h,a]=rProjected(f,v);
   const country=features.get(f.country),parent=f.kind==='page'?features.get(f.region):country;
   const [, ,parentArea]=rProjected(parent,v);
@@ -515,6 +522,19 @@ function rArcs(svg,v,cache){
   }).join('');
   return candidates.length;
 }
+// Native SVG focus outlines follow a scaled rectangle. Paint the actual
+// boundary over adjacent cells and coastlines, without intercepting clicks.
+function rHighlight(svg){
+  const layer=svg.querySelector('#r-highlight');
+  const focused=svg.querySelector('.relational-feature:focus-visible');
+  const current=relationalFocus&&svg.querySelector('[data-r-id="'+CSS.escape(relationalFocus)+'"]');
+  const target=focused||current||svg.querySelector('.relational-page.selected');
+  const path=target&&target.style.display!=='none'?target.getAttribute('d'):'';
+  if(layer.firstElementChild.getAttribute('d')!==path){
+    for(const rim of layer.children)rim.setAttribute('d',path);
+  }
+  layer.classList.toggle('keyboard',!!focused);
+}
 function refreshRelational(svg){
   const cache=relationalCache;if(!cache?.data)return;
   const v=rProjection(svg);if(!v)return;
@@ -527,9 +547,10 @@ function refreshRelational(svg){
     if(el.style.display!==(show?'':'none'))el.style.display=show?'':'none';
     if(show){candidates.push(f);if(f.kind==='page')visibleRegions.add(f.region);if(f.kind==='region')visibleCountries.add(f.country);}
   }
-  const occupied=[[0,0,Math.min(w*.4,215),46],[w-155,h-44,w,h]];
+  rHighlight(svg);
+  const occupied=[[0,0,Math.min(w*.45+15,235),58],[w-155,h-44,w,h],[0,h-39,285,h]];
   const drawer=document.querySelector('.atlas-inspector'),map=svg.getBoundingClientRect();
-  if(drawer){const b=drawer.getBoundingClientRect();occupied.push([b.left-map.left,b.top-map.top,b.right-map.left,b.bottom-map.top],[0,h-82,180,h]);}
+  if(drawer){const b=drawer.getBoundingClientRect();occupied.push([b.left-map.left,b.top-map.top,b.right-map.left,b.bottom-map.top],[0,h-82,285,h]);}
   const mini=document.getElementById('r-minimap'),miniView=document.getElementById('r-mini-view');
   mini?.classList.toggle('visible',relationalCamera.zoom>1.3&&!drawer);
   if(relationalCamera.zoom>1.3&&!drawer)occupied.push([w-142,0,w,101]);
@@ -557,6 +578,8 @@ function bindRelationalAtlas(){
   const redraw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(svg.isConnected)refreshRelational(svg);});};
   relationalResize=new ResizeObserver(redraw);relationalResize.observe(svg);
   svg.addEventListener('relational:camera',redraw);
+  svg.addEventListener('focusin',()=>rHighlight(svg));
+  svg.addEventListener('focusout',()=>rHighlight(svg));
   const zoom=(factor,at)=>{
     const old=relationalCamera.zoom,next=Math.max(.85,Math.min(RELATIONAL_MAX_ZOOM,old*factor));
     if(at){relationalCamera.x=at.x+(relationalCamera.x-at.x)*old/next;relationalCamera.y=at.y+(relationalCamera.y-at.y)*old/next;}
