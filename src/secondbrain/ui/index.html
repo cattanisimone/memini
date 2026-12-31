@@ -288,22 +288,45 @@ table{border-collapse:collapse}
 .atlas-board>section{height:100%;box-sizing:border-box;display:flex;flex-direction:column}
 .atlas-board .legend-keys{display:none!important}
 .atlas-shell{--atlas-drawer-width:min(clamp(420px,44vw,680px),calc(100vw - 58px))}
-.atlas-inspector{position:fixed;top:0;right:0;bottom:0;z-index:20;width:var(--atlas-drawer-width);height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border-left:1px solid var(--line);box-shadow:-12px 0 35px #0003}
-.atlas-inspector h2{overflow-wrap:anywhere}
-.island-heading,.island-why{padding:12px 14px;overflow-wrap:anywhere;color:var(--muted);font-size:12px;line-height:1.55}
-.island-heading h2{margin:0;color:var(--ink);font-size:20px;letter-spacing:-.03em}
-.island-why{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:10px}
-.island-why .cap{margin-bottom:6px}
-.island-why button{display:block;width:100%;padding:8px 0;min-height:44px;text-align:left;background:transparent;color:var(--ink);border:0;font:inherit;overflow-wrap:anywhere;cursor:pointer}
-.island-why button+button{border-top:1px solid var(--line)}
-.island-why button span{display:block;color:var(--muted)}
+.atlas-inspector{--pad:clamp(18px,2vw,30px);position:fixed;inset:0 0 0 auto;z-index:20;width:var(--atlas-drawer-width);height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:64px;overflow-wrap:anywhere;background:var(--paper);border-left:1px solid var(--line);box-shadow:-10px 0 32px #0002}
+.inspector-close{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 10px 0 var(--pad);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
+.inspector-kind,.inspector-color,.inspector-meta>span{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.inspector-kind{flex:none;color:var(--muted);font-size:13px;font-weight:550}
+.inspector-color{font-size:12px;font-weight:550;border-left:1px solid var(--line);padding-left:12px}
+.inspector-color span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inspector-close button{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-left:auto;color:var(--ink)}
+.inspector-close button:focus-visible{outline-offset:-3px}
+.atlas-inspector svg.g{flex:none;width:16px;height:16px}
+.inspector-close button svg.g{width:21px;height:21px;stroke-width:1.9}
+.inspector-heading{padding:22px var(--pad) 18px}
+.inspector-heading h2{margin:0;font-size:clamp(24px,2vw,29px);line-height:1.18;letter-spacing:-.035em;font-weight:660;text-wrap:pretty}
+.inspector-meta{display:flex;flex-wrap:wrap;gap:7px 18px;color:var(--muted);margin-top:11px;font-size:12.5px}
+.inspector-meta svg.g{width:15px;height:15px}
+.inspector-meta .value:first-letter{text-transform:uppercase}
+.inspector-heading p{margin:12px 0 0;font-size:14px;line-height:1.55;color:var(--muted)}
+.island-why{margin:0 var(--pad);font-size:13px;color:var(--muted);line-height:1.5}
+.island-why details{border-block:1px solid var(--line)}
+.island-why summary{display:flex;align-items:center;gap:9px;min-height:44px;list-style:none;color:var(--ink);cursor:pointer;font-weight:560}
+.island-why summary::-webkit-details-marker{display:none}
+.island-why summary:hover{color:var(--mineral-blue)}
+.island-why summary:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.island-why summary .g:last-child{margin-left:auto;color:var(--muted)}
+.island-why details[open] summary .g:last-child{transform:rotate(180deg)}
+.island-why .mono{font-size:11px;color:var(--muted)}
+.island-why .cap{padding-block:20px 8px}
+.island-why .island-reasons{padding-bottom:10px}
+.island-why button,.inspector-links button{width:100%;display:flex;align-items:center;gap:10px;min-height:44px;text-align:left;padding:9px 4px;color:var(--ink)}
+.island-why button+button,.inspector-links button+button{border-top:1px solid var(--line)}
+.island-why button small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.island-why button .g{margin-left:auto;color:var(--muted)}
 .island-why button:disabled{opacity:.65;cursor:default}
-.atlas-inspector .inspector-close{position:sticky;top:0;z-index:1;background:var(--paper);align-items:center;justify-content:space-between!important;padding:12px 16px!important}
-.atlas-inspector .inspector-close .cap{font-size:11px}
+.inspector-section{margin:0 var(--pad);padding:20px 0;border-top:1px solid var(--line)}
+.inspector-section h3{margin:0 0 10px;font-weight:630;letter-spacing:-.02em;font-size:16px}
+.inspector-links .mono{margin-left:auto;color:var(--muted);font-size:11px;text-align:right}
+.inspector-links h3{display:flex;align-items:center}
 .atlas-shell:has(.atlas-inspector) .atlas-tools{left:9px;right:auto}
 .atlas-shell:has(.atlas-inspector) :is(.atlas-hint,.relational-status){bottom:48px}
 @media(max-width:600px){.atlas-shell:has(.atlas-inspector) .atlas-tools{display:none}}
-.atlas-inspector .inspector-close{display:flex;justify-content:flex-end;padding:6px;border-bottom:1px solid var(--line)}
 .atlas-shell.expanded .workspace-rail,.atlas-shell.expanded .atlas-main>header{display:none!important}
 .atlas-surface{position:relative;background:var(--atlas-canvas);flex:1;min-height:0}
 #wiki-atlas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;background:var(--atlas-canvas)}
@@ -382,8 +405,22 @@ table{border-collapse:collapse}
 .nav-i>svg.g{flex:0 0 16px!important;width:16px!important;height:16px!important;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rail-count{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 4px;box-sizing:border-box;font:600 11px var(--sans);border-radius:0;color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
 .rail-active{display:block;width:7px;height:7px;border-radius:50%;background:var(--ok)}
-.wiki-reading{padding:1px 14px 16px;font-size:14px;line-height:1.64;overflow-wrap:anywhere;white-space:pre-wrap}
-.wiki-reading strong{font-weight:650}.wiki-reading h3,.wiki-reading h4{margin:18px 0 6px;font-size:15px;line-height:1.4}.wiki-reading p{margin:0 0 10px}.wiki-reading code{font-size:.9em;background:var(--soft);border-radius:0;padding:1px 3px}
+.wiki-reading{margin:0 var(--pad);padding:20px 0 12px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.inspector-heading+.wiki-reading{border-top:1px solid var(--line)}
+.wiki-reading h3,.wiki-reading h4{margin:23px 0 8px;font-size:18px;font-weight:640;letter-spacing:-.025em;line-height:1.35}
+.wiki-reading>:first-child{margin-top:0}
+.wiki-reading p{margin:0 0 13px;white-space:pre-wrap;text-wrap:pretty}
+.wiki-reading .wiki-claim{border-left:2px solid var(--line);padding-left:14px;margin:14px 0 18px}
+.wiki-claim-meta{display:flex;align-items:baseline;gap:3px 9px;flex-wrap:wrap;margin-bottom:4px;color:var(--muted);font-size:12px;line-height:1.5}
+.wiki-claim-meta b{color:var(--mineral-blue);font-weight:620;text-transform:capitalize}
+.wiki-claim-meta b.preference{color:var(--mineral-jade)}
+.wiki-cite{display:inline-block;vertical-align:super;font:550 12px/1.5 var(--mono);color:var(--mineral-blue);padding:1px 5px;background:var(--soft)}
+.wiki-cite:hover{background:var(--sel);text-decoration:underline}
+.wiki-support{margin-top:24px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.55;color:var(--muted)}
+.wiki-support h3{font-size:16px;color:var(--ink)}
+.wiki-support a{display:block;margin:10px 0;overflow-wrap:anywhere;color:var(--mineral-blue);text-underline-offset:3px}
+.wiki-support a:focus{outline:2px solid currentColor;outline-offset:2px}
+.wiki-support summary{cursor:pointer;color:var(--ink);font-weight:550}
 .dm-subnav{margin:0 0 3px 18px;border-left:1px solid var(--line);display:grid}
 .dm-subnav a.nav-i{min-height:26px;font-size:12px;padding:0 12px;color:var(--muted)}
 .dm-subnav a.nav-i[aria-current=page]{box-shadow:inset 2px 0 var(--atlas-focus);background:var(--sel);color:var(--atlas-focus);font-weight:500}
@@ -1327,6 +1364,56 @@ function refOf(n) {
   return { repo, ref: repo + '@' + n.rev + ':' + n.path + (n.anchor ? '#' + n.anchor : '') };
 }
 
+// Render only text and controls created here. A note can point only to a
+// direct reference already accepted by the page's pinned-source renderer.
+function inspectorBody(target,text,claims,references){
+  const dated=new Set(claims.map(c=>c.kind+' '+c.start+','+(c.end||'')));
+  const numbers=new Map();
+  function prose(el,value){
+    let start=0;
+    for(const match of value.matchAll(/\[\^([^\]\n]+)\](?!:)/g)){
+      const link=references.get(match[1]);
+      if(!link)continue;
+      // Keep the number with the word it annotates.
+      el.append(value.slice(start,match.index).replace(/ $/,'\u00a0'));
+      start=match.index+match[0].length;
+      if(!numbers.has(link)){
+        numbers.set(link,numbers.size+1);
+        link.prepend('['+numbers.size+'] ');
+      }
+      const note=document.createElement('button');
+      note.type='button';
+      note.className='wiki-cite';
+      note.textContent=numbers.get(link);
+      note.title='Source '+note.textContent+' '+match[0];
+      note.setAttribute('aria-label',note.title);
+      note.addEventListener('click',()=>link.focus());
+      el.append(note);
+    }
+    el.append(value.slice(start));
+  }
+  for(const block of text.trimStart().split(/\n\s*\n|\n(?=[-*] \[(?:decision|preference)\] @valid\[)/)){
+    if(!block.trim())continue;
+    const heading=block.match(/^#{1,6}\s+([^\n]+)$/);
+    const el=document.createElement(heading?'h3':'p');
+    let body=(heading?heading[1]:block).replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g,'$1').replace(/\*\*([^*\n]+)\*\*/g,'$1');
+    const fact=!heading&&body.match(/^[-*] \[(decision|preference)\] @valid\[(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)?\) /);
+    if(fact&&dated.has(fact[1]+' '+fact[2]+','+(fact[3]||''))){
+      el.className='wiki-claim';
+      const meta=document.createElement('span'),kind=document.createElement('b');
+      meta.className='wiki-claim-meta';
+      kind.className=fact[1];
+      kind.textContent=fact[1];
+      meta.append(kind,'From '+fact[2]+(fact[3]?' until '+fact[3]+' (exclusive)':''));
+      el.append(meta);
+      body=body.slice(fact[0].length);
+    }
+    prose(el,body.replace(/^[-*] /gm,'• '));
+    target.append(el);
+  }
+  if(!target.childNodes.length)target.textContent='This page has no body text.';
+}
+
 let pageRequest;
 async function readInspector(){
   pageRequest?.abort();
@@ -1342,14 +1429,7 @@ async function readInspector(){
     if(!target.isConnected)return;
     target.replaceChildren();
     const text=data.body.trim().replace(/^# (.+)\n/, (line,title)=>title.trim()===byId[id]?.title?'':line);
-    for(const block of text.split(/\n\s*\n/)){
-      if(!block.trim())continue;
-      const heading=block.match(/^#{1,6}\s+([^\n]+)$/);
-      const el=document.createElement(heading?'h3':'p');
-      el.textContent=(heading?heading[1]:block).replace(/^[-*] /gm,'• ').replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g,'$1').replace(/\*\*([^*\n]+)\*\*/g,'$1');
-      target.append(el);
-    }
-    if(!target.childNodes.length)target.textContent='This page has no body text.';
+    const references=new Map();
     const support=data.support;
     const direct=new Set(support?.direct || []);
     const unresolved=new Set(support?.unresolved || support?.unknown || []);
@@ -1358,6 +1438,7 @@ async function readInspector(){
     const groupByKey=new Map();
     (support?.groups || []).forEach((group,i)=>group.forEach(key=>groupByKey.set(key,i+1)));
     const pins=document.createElement('section');
+    pins.className='wiki-support';
     pins.setAttribute('aria-label','Citation support');
     const extra=document.createElement('details');
     const line=(parent,tag,text)=>{
@@ -1394,7 +1475,7 @@ async function readInspector(){
       link.href=source.url;
       link.target='_blank';
       link.rel='noopener noreferrer';
-      link.style.cssText='display:block;overflow-wrap:anywhere;margin-top:8px;font-size:12px';
+      for(const key of keys)if(!unknownOrigins.has(key))references.set(key,link);
     }
     if(count){
       const summary=document.createElement('summary');
@@ -1402,10 +1483,14 @@ async function readInspector(){
       extra.prepend(summary);
       pins.append(extra);
     }
+    inspectorBody(target,text,support?.claims||[],references);
     if(pins.childNodes.length)target.append(pins);
   }catch(error){
     if(!controller.signal.aborted)target.textContent='Page unavailable at this revision. Refresh the graph to try again.';
   }
+}
+function inspectorIcon(path){
+  return '<svg class="g" aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
 }
 function atlasInspector(){
   const node=byId[S.sel];
@@ -1413,9 +1498,16 @@ function atlasInspector(){
   const focus=S.atlasStyle==='relational'&&relationalCache?.features?.get(relationalFocus);
   const territory=focus&&focus.kind!=='page';
   if(!territory&&!node)return '';
-  return '<aside class="atlas-inspector" aria-label="Inspector" data-node-id="'+esc(territory?focus.id:node.id)+'">'+
-    '<div class="inspector-close"><span class="cap">Inspector</span><button type="button" class="btn hov" '+act('inspect')+'>Close inspector</button></div>'+
-    (territory?rTerritoryInspector(focus):nodeInspector(node))+'</aside>';
+  const kind=territory?'Territory':KIND[node.kind];
+  const icon=territory?'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16':'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4';
+  const color=territory?'':esc(dimEntry(node,S.colorBy)[1]);
+  return `<aside class="atlas-inspector" aria-label="Inspector" data-node-id="${esc(territory?focus.id:node.id)}">
+    <div class="inspector-close">
+      <span class="inspector-kind">${inspectorIcon(icon)}${kind}</span>
+      ${color?`<span class="inspector-color">${ndot(node)}<span title="${color}">${color}</span></span>`:''}
+      <button type="button" class="hov" ${act('inspect')} aria-label="Close inspector" title="Close inspector">${inspectorIcon('M5 5l14 14M19 5L5 19')}</button>
+    </div>
+    ${territory?rTerritoryInspector(focus):nodeInspector(node)}</aside>`;
 }
 function nodeInspector(S0) {
   const { repo, ref } = refOf(S0);
@@ -1424,24 +1516,25 @@ function nodeInspector(S0) {
     const typed = e[2] === 'links' && TOPIC_REL[byId[e[0]]?.relations?.[e[1]]];
     return { o, rel: (typed || REL[e[2]])[out ? 0 : 1], k: e[2] === 'nav' ? 9 : out ? 0 : 1 };
   }).sort((a, b) => a.k - b.k);
-  const chips = ['type: ' + S0.type, 'context: ' + S0.ctx];
-  if(S0.type==='todo') chips.push(...[S0.status,S0.strength,S0.status_date].filter(Boolean));
+  const meta = [
+    ['Page type', S0.type, 'M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5'],
+    ['Context', S0.ctx, 'M3 6h7l2 2h9v12H3zM3 11h18'],
+    ['Last change', S0.when, 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4']
+  ];
+  if(S0.type==='todo')meta.push(['Status',S0.status],['Strength',S0.strength],['Status date',S0.status_date]);
   const classifications = Object.entries(S0.classification || {});
   const facts = [['Repository', repo], ['Path', S0.path], ['Revision', S0.rev], ['Last change', S0.when]];
   const author = isPage(S0) ? `<div style="display:flex;gap:8px;margin-top:10px;padding:8px 10px;border-radius:0;background:var(--soft);font-size:11.5px;line-height:1.5"><i style="${dotStyle(cv(DIMS.author.vals.find(v => v[0] === S0.author)[2]), true)};margin-top:4px"></i><span><b style="font-weight:620">${AUTH[S0.author][0]}</b><br><span style="color:var(--muted)">${esc(AUTH[S0.author][1])}</span></span></div>` : '';
-  return `<div style="display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:0 14px;border-bottom:1px solid var(--line)">
-      <span class="cap">${KIND[S0.kind]}</span>
-      <span style="display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:560">${ndot(S0)}${esc(dimEntry(S0, S.colorBy)[1])}</span>
-    </div>
-    <div style="padding:14px">
-      <h2 style="margin:0 0 6px;font-size:20px;line-height:1.2;letter-spacing:-.035em;font-weight:640">${esc(S0.title)}</h2>
-      <p style="margin:0;font-size:12.5px;line-height:1.55;color:var(--muted)">${esc(S0.desc)}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px">${chips.map(t => `<span class="mono" style="font-size:10.5px;padding:2px 6px;border:1px solid var(--line);border-radius:0;color:var(--muted)">${esc(t)}</span>`).join('')}</div>
+  return `<div class="inspector-heading">
+      <h2>${esc(S0.title)}</h2>
+      <div class="inspector-meta">${meta.filter(([,v])=>v).map(([label,v,icon])=>`
+        <span title="${label}">${icon?inspectorIcon(icon):''}<span class="sr">${label} </span><span class="value">${esc(v)}</span></span>`).join('')}</div>
+      ${S0.desc?`<p>${esc(S0.desc)}</p>`:''}
     </div>
     ${isPage(S0)?rIslandExplanation(S0.id):''}
     ${isPage(S0)?'<article class="wiki-reading" aria-label="Page text" data-page="'+esc(S0.id)+'">Loading page…</article>':''}
-    <div style="padding:12px 14px;border-top:1px solid var(--line)">
-      <div class="cap" style="margin-bottom:8px">Provenance</div>
+    <div class="inspector-section">
+      <h3>Provenance</h3>
       <div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 10px;font-size:11.5px">${facts.map(([k, v]) => `<span style="color:var(--muted)">${k}</span><code style="font-size:11px;overflow-wrap:anywhere">${esc(v)}</code>`).join('')}</div>
       ${author}
       ${S0.review?.length ? `<div class="cluster-info">Review · ${S0.review.map(flag=>esc(({check_citation:"Verify direct source",check_dates:"Check effective dates",same_title:"Compare matching titles",check_type:"Review page type",unresolved_link:"Check unresolved link"})[flag]||flag)).join(' · ')}</div>` : ''}
@@ -1455,9 +1548,9 @@ function nodeInspector(S0) {
           <button type="button" class="hov btn" ${act('copy')} style="flex:none;height:26px;padding:0 8px;font-size:11px;background:var(--paper)">${S.copied === 'fail' ? 'Copy blocked' : S.copied ? 'Copied' : 'Copy reference'}</button>
         </div></div>` : ''}
     </div>
-    <div style="padding:12px 14px;border-top:1px solid var(--line)">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="cap">Connections</span><span class="mono" style="font-size:10.5px;color:var(--muted)">${conns.length}</span></div>
-      ${conns.map(c => `<button type="button" class="hov" ${act('pick', c.o.id)} style="width:100%;display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:31px;padding:0 4px;border-radius:0;text-align:left;font-size:12px">${ndot(c.o)}<span>${esc(c.o.title)}</span><span class="mono" style="font-size:10px;color:var(--muted)">${c.rel}</span></button>`).join('')}
+    <div class="inspector-section inspector-links">
+      <h3>Connections <span class="mono">${conns.length}</span></h3>
+      ${conns.map(c => `<button type="button" class="hov" ${act('pick', c.o.id)}>${ndot(c.o)}<span>${esc(c.o.title)}</span><span class="mono">${c.rel}</span></button>`).join('')}
     </div>
 `;
 }
@@ -3309,7 +3402,12 @@ function render() {
   const drawer=app.querySelector('.arch-inspector');
   if(drawer)drawer.scrollTop=drawerScroll;
   const pageDrawer=app.querySelector('.atlas-inspector');
-  if(pageDrawer)pageDrawer.scrollTop=atlasDrawerScroll;
+  if(pageDrawer){
+    const placement=pageDrawer.querySelector('.island-why details');
+    const prior=atlasDrawer?.querySelector('.island-why details');
+    if(placement&&prior&&pageDrawer.dataset.nodeId===atlasDrawer.dataset.nodeId)placement.open=prior.open;
+    pageDrawer.scrollTop=atlasDrawerScroll;
+  }
   if(phoneMedia.matches){
     if(drawer||pageDrawer){
       app.querySelector('.workspace-main').inert=true;

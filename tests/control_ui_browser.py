@@ -347,7 +347,12 @@ def check_phone(browser, route_request, record_page_error):
     expect(page.locator('meta[name="apple-mobile-web-app-title"]')).to_have_attribute("content", "Memini")
     expect(page.locator('link[rel="apple-touch-icon"]')).to_have_attribute("href", "/apple-touch-icon.png")
     expect(page.locator('link[rel="manifest"]')).to_have_attribute("href", "/manifest.webmanifest")
-    page.get_by_role("button", name="Close inspector").tap()
+    close = page.get_by_role("button", name="Close inspector")
+    expect(close).to_have_text("")
+    expect(close.locator('svg[aria-hidden="true"]')).to_be_visible()
+    assert close.evaluate("el=>el.offsetWidth>=44 && el.offsetHeight>=44")
+    fits(".atlas-inspector")
+    close.tap()
     expect(page.locator(".phone-top")).to_contain_text("Memini")
     expect(page.locator(".phone-top img")).to_have_attribute("src", "/assets/phone-brand-icon.png")
     assert page.locator(".phone-top img").evaluate("async img => {await img.decode(); return img.naturalWidth}") == 180
@@ -647,7 +652,11 @@ def check_browser():
                                        "history_unresolved": True}]}
                 route.fulfill(json={"revision":args["revision"][0],"id":args["id"][0],
                                     "support": support if args["id"][0] == "test-page" else None,
-                                    "sources": refs if args["id"][0] == "test-page" else [], "body":"## Overview\n\nFull synthetic Wiki body.\n\n<img src=x>"})
+                                    "sources": refs if args["id"][0] == "test-page" else [], "body":(
+                                        "## Overview\n\nFull synthetic Wiki body.\n\n<img src=x>\n\n"
+                                        "- [decision] @valid[2025-03-01,) Take the train. [^src-test]\n"
+                                        "- [preference] @valid[2025-03-02,) Take a seat. [^lineage][^ambiguous]\n\n"
+                                        "See the route. [^src-test]")})
                 return
             if url.path == "/api/page-preview":
                 args = parse_qs(url.query)
@@ -790,6 +799,15 @@ def check_browser():
         expect(link).to_have_attribute("href", f"https://github.com/sample/raw/blob/{RAW}/mcp/synthetic.json#L2-L4")
         expect(link).to_have_attribute("rel", "noopener noreferrer")
         expect(link).to_contain_text("[^src-test] group 1")
+        expect(drawer.locator(".wiki-claim")).to_have_count(2)
+        expect(drawer.locator(".wiki-claim").first).to_contain_text("From 2025-03-01")
+        expect(drawer.locator(".wiki-claim").last).to_contain_text("[^lineage][^ambiguous]")
+        notes = drawer.get_by_role("button", name="Source 1 [^src-test]", exact=True)
+        expect(notes).to_have_count(2)
+        expect(drawer.locator(".wiki-cite")).to_have_count(2)
+        notes.first.press("Enter")
+        expect(link).to_be_focused()
+        expect(drawer.get_by_role("button", name="Close inspector")).to_be_in_viewport()
         expect(drawer.get_by_text("decision · 2025-03-01 onward · replaces #old · [^src-test]")).to_be_visible()
         expect(drawer.get_by_role("link", name=re.compile("indirect.json"))).to_have_count(0)
         expect(drawer.get_by_text("1 unresolved · 1 unknown origin")).to_be_visible()
@@ -822,7 +840,10 @@ def check_browser():
         expect(drawer.get_by_text("Full synthetic Wiki body.", exact=True)).to_be_visible()
         expect(link).to_have_count(0)
         expect(drawer.get_by_text("has instance", exact=True)).to_be_visible()
-        drawer.get_by_role("button", name="Close inspector").click()
+        expect(drawer.locator(".wiki-cite")).to_have_count(0)
+        expect(drawer.locator(".wiki-reading")).to_contain_text("[^src-test]")
+        drawer.get_by_role("button", name="Close inspector").press("Enter")
+        expect(page.get_by_role("button", name="Inspector", exact=True)).to_be_focused()
         expect(drawer).to_have_count(0)
         # Re-rendering a closed drawer at an existing deep link must not reopen it.
         page.get_by_label("Color by").select_option("type")
@@ -1836,6 +1857,7 @@ def check_production_scale(context, record_page_error):
     page.get_by_role("button", name="Inspector", exact=True).click()
     explanation = page.get_by_role("region", name="Island placement")
     expect(explanation).to_contain_text("Shared project · Secondary")
+    expect(explanation.locator("details")).to_have_js_property("open", True)
     expect(page.get_by_role("region", name="Territory pages")).to_be_visible()
     islands.select_option("size")
     expect(explanation).to_contain_text("Size packs islands by area")
@@ -2160,7 +2182,14 @@ def check_production_scale(context, record_page_error):
     cell.evaluate("el => el.blur()")
     expect(atlas.locator("#r-highlight.keyboard")).to_have_count(0)
     expect(atlas.locator("#r-highlight path").last).to_have_css("stroke-width", "2px")
-    expect(page.locator(".wiki-reading")).to_have_count(1)
+    expect(page.locator(".wiki-reading")).to_be_in_viewport()
+    placement = explanation.locator("details")
+    expect(placement).to_have_js_property("open", False)
+    expect(explanation.get_by_role("button")).to_have_count(0)
+    placement.locator("summary").press("Enter")
+    expect(explanation.get_by_role("button").first).to_be_visible()
+    placement.locator("summary").press("Space")
+    expect(placement).to_have_js_property("open", False)
     expect(explanation).to_contain_text("Shared project · Secondary")
     assert not page.get_by_role("complementary",name="Inspector").get_by_text(re.compile("^id:")).count()
     page.get_by_role("button", name="Close inspector").click()
