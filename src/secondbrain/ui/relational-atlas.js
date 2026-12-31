@@ -109,7 +109,7 @@ function rIslandExplanation(id){
     unavailable:'No matching page vectors or shared classification could place this island.',
     weak:'No strong reciprocal match or specific shared classification was found.'
   };
-  let content;
+  let content,peersShown=0;
   if(!cache.data.islandLayout||relationalIslands==='size'){
     content=cache.data.islandLayout?'Size packs islands by area. Switch to Relations to see connections.':
       'No cross-island match. The map uses compact placement.';
@@ -127,17 +127,24 @@ function rIslandExplanation(id){
       }[p.reason];
       const detail=['project','subdomain','domain'].includes(p.reason)?' · '+rTitle(p.detail):'';
       const visible=target.members.some(pid=>cache.visible.has(pid));
+      peersShown++;
       const title=esc(source.label)+' ↔ '+esc(target.label);
       return '<button type="button" class="hov" '+act('relationalPick',target.id)+(visible?'':' disabled')+'>'+
-        '<b>'+title+'</b><span>'+esc(reason+detail)+(visible?'':' · Filtered')+'</span></button>';
+        '<span><b>'+title+'</b><small>'+esc(reason+detail)+(visible?'':' · Filtered')+'</small></span>'+
+        inspectorIcon('M9 6l6 6-6 6')+'</button>';
     }).join('');
   }
-  return '<section class="island-why" aria-label="Island placement"><div class="cap">Island placement</div>'+content+'</section>';
+  const count=peersShown?'<span class="mono">'+peersShown+'</span>':'';
+  return '<section class="island-why" aria-label="Island placement">'+
+    '<details'+(f.kind==='page'?'':' open')+'><summary>'+
+    inspectorIcon('M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16')+
+    'Island placement'+count+inspectorIcon('M6 9l6 6 6-6')+'</summary>'+
+    '<div class="island-reasons">'+content+'</div></details></section>';
 }
 function rTerritoryInspector(f){
   const members=f.members.filter(id=>relationalCache.visible.has(id));
-  return '<div class="island-heading"><h2>'+esc(f.label)+'</h2>'+members.length+
-    (members.length===1?' page':' pages')+'</div>'+rIslandExplanation(f.id)+
+  return '<div class="inspector-heading"><h2>'+esc(f.label)+'</h2><div class="inspector-meta">'+members.length+
+    (members.length===1?' page':' pages')+'</div></div>'+rIslandExplanation(f.id)+
     '<section class="island-why" aria-label="Territory pages"><div class="cap">Pages</div>'+
     members.map(id=>'<button type="button" class="hov" '+act('find',id)+'>'+esc(byId[id].title)+'</button>').join('')+'</section>';
 }
