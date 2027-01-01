@@ -80,7 +80,7 @@ def scan(binary, target, scratch):
                "--checks", CHECKS, "--harness", ",".join(CLIENTS), "-r", "json", "-o", str(out)]
     if sys.platform == "darwin":
         profile = """(version 1)(allow default)(deny network*)
-        (deny file-read* (require-all (subpath "/Users") (require-not (subpath (param "ENV")))))
+        (deny file-read-data (require-all (subpath "/Users") (require-not (subpath (param "ENV")))))
         (deny file-write* (require-not (subpath (param "WORK"))))"""
         command = ["/usr/bin/sandbox-exec", "-D", f"ENV={binary.parent.parent.resolve()}",
                    "-D", f"WORK={scratch.resolve()}", "-p", profile, *command]
