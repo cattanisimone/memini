@@ -206,3 +206,61 @@ for rollback. Keep the runner, identities and client installation settings in th
 [Agent Skills evaluation](https://agentskills.io/skill-creation/evaluating-skills) and
 [OpenAI skill evals](https://developers.openai.com/blog/eval-skills) informed the paired
 comparison and near-miss checks. Neither is a runtime dependency.
+
+## Static checks and paired trials
+
+[SkillEvaluator 1.5.0 by NVIDIA](https://github.com/NVIDIA/SkillEvaluator/releases/tag/v1.5.0)
+is a separate development tool. The regular worker still supports Python 3.11.
+With Python 3.12 in a separate virtual environment, install `skillevaluator==1.5.0`.
+Set `MEMINI_SKILLEVALUATOR` in the worker environment to the absolute path of that
+environment's `bin/skillevaluator`. Unset it to disable the adapter. Restrict its
+filesystem and network access at the host boundary. The macOS adapter also applies
+a network denial and limits writes to the temporary directory.
+
+* The [PR check](../.github/workflows/skill-checks.yml) builds a portable ZIP without
+  workspace bindings. Duplicate or malformed YAML metadata fails independently.
+  The optional scan checks schema, PII, Unicode, quality and the Codex and Claude Code
+  profiles for each skill and the assembled package. It runs without a language model.
+  The tool can return success despite an unsupported client. Inspect the JSON summary.
+* After the existing comparisons the worker copies only the chosen SKILL.md and
+  digest-bound Markdown references into a disposable directory. No evidence, answer
+  keys, credentials or provider settings go to the evaluator. Skill review and the
+  weekly receipt show counts and static predictions. Unavailable, partial and
+  timed-out checks never confer approval or veto a decision. A replay reuses the
+  receipt. There is no scan on observation, withdrawal or retirement.
+* The [Agent Skills specification](https://agentskills.io/specification#body-content)
+  permits a body without an H1. Treat `body_heading` as a style suggestion. Codex
+  coverage of the OpenAI plugin extension is partial. Verify ChatGPT import and
+  permissions [separately](../integrations/chatgpt-plugin/README.md).
+
+### Synthetic agent benchmark
+
+The [fixture](../benchmarks/skills/prepare.py) uses six invented requests and a
+disposable stdio MCP service. It stages both arms in Harbor on matching PRs and
+monthly. No agent runs during staging. To reproduce it with a new output directory
+outside the checkout and an isolated Python 3.12 environment, use
+
+```sh
+python -m pip install 'skillevaluator[tier3]==1.5.0'
+python benchmarks/skills/prepare.py skills "$OUT/cases"
+```
+
+A live trial requires Docker and a dedicated provider account with a budget. It
+runs Codex twice per case, once with the skill and once without. Across the three
+skills this allows 12 logical attempts plus model grading, setup and retries.
+On a trusted main branch only, the monthly and manual workflow uses the secret
+`MEMINI_BENCHMARK_OPENAI_KEY` when `MEMINI_LIVE_SKILL_BENCHMARK` is set to
+`enabled`. Leave the variable unset for offline checks only. Never supply production
+MCP credentials. For a local trial with an explicitly configured provider, use
+
+```sh
+skillevaluator tier3 evaluate "$OUT/cases/brain-memory" --agents codex --env-mode docker --n-attempts 1
+```
+
+Inspect paired goal accuracy, activation evidence, duration and token usage
+alongside `tool_sequence_ok` and `unexpected_write`. Investigate any extra write
+before adopting a change. Missing MCP traces are incomplete evidence. The
+fixture records operation names in the disposable container and never saves a note
+or accepts an idea. Agent-visible files are diagnostic evidence only. A single
+pair cannot establish a lasting improvement or certify security. No benchmark
+score feeds the automated publisher. Semantic deduplication remains off.

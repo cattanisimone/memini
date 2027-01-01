@@ -345,6 +345,20 @@ pre{padding:12px;background:var(--rail)}
       "clock",
     );
   }
+  function staticCheck({ static_check: check }) {
+    if (!check) return "";
+    const verdicts = { loads: "compatibile", degraded: "copertura parziale", not_loaded: "scarto previsto" };
+    const detail = check.status === "unavailable"
+      ? "Verifica non disponibile."
+      : [
+          "Codex " + (verdicts[check.clients?.codex] || "non verificato"),
+          "Claude Code " + (verdicts[check.clients?.["claude-code"]] || "non verificato"),
+          Number(check.errors) + " errori e " + Number(check.warnings) + " avvisi",
+          check.heading && "Titolo H1 facoltativo assente",
+          check.duplicate && "Chiave YAML duplicata",
+        ].filter(Boolean).join(" · ");
+    return `<p class="hint"><strong>SkillEvaluator · controllo statico</strong><br>${escape(detail)}<br>Esito informativo. Il caricamento effettivo richiede una prova sul client.</p>`;
+  }
   function stats(r) {
     if (!r?.scores) return '<p class="quiet mt">Nessun confronto disponibile per questa versione.</p>';
     const names = { without: "Senza skill", current: "Attuale", candidate: "Proposta" };
@@ -641,7 +655,7 @@ pre{padding:12px;background:var(--rail)}
       return `<article class="page"><header class="between wrap"><div class="flex wrap"><h2>${fmt(r.operation)} · ${escape(r.name)}</h2>${outcome(r)}</div>${btn("week" + this.data.runs.indexOf(r), "Esecuzione", "btn", "clock")}</header>
  <div class="split"><div>${h("Modifica proposta", r.text ? btn("candidate", "File completo", "link", "code") : "")}
  ${diff ? `<div class="diff mt"><div class="file">SKILL.md</div>${diff}</div>` : '<p class="quiet mt">Nessuna modifica in attesa disponibile.</p>'}
- ${provenance(r)}${comparison(r)}
+ ${staticCheck(r)}${provenance(r)}${comparison(r)}
  ${Object.entries(r.attachments || {}).map(([id, text]) => `<details class="mt"><summary>Riferimento · ${escape(id.slice(0, 10))}</summary><pre>${escape(text)}</pre></details>`).join("")}
  <div class="block">${h("Test comparativi")}${stats(r)}</div></div>
  <aside>${h("Decisione", '<span class="mono hint">' + escape(r.week) + "</span>")}<div class="cardline"><h3 class="green flex">${ic("ok")}Test superati</h3><p class="subline">${saving(r)} ${r.operation === "retire" ? "Il ritiro richiede due valutazioni equivalenti consecutive." : ""}</p></div>
@@ -700,7 +714,7 @@ pre{padding:12px;background:var(--rail)}
       ];
       return `<article class="page">${title}<div class="scaffold"><div class="runlist">${runs.map((v, i) => `<button class="runrow" data-a="run${i}" ${this.run === i ? 'aria-current="true"' : ""}><div class="grow"><div class="between"><strong>${escape(v.week)}</strong>${outcome(v)}</div><span class="meta">${escape(v.name || "Skill Extractor")}</span></div></button>`).join("")}</div>
  <div>${h(stamp(r.at), outcome(r))}<div class="flow">${steps.map(([t, desc], i) => `<div class="step">${ic(["trace", "workflow", "compare", "git"][i])}<strong>${t}</strong><p>${desc}</p></div>`).join("")}</div>
- ${provenance(r)}${comparison(r)}
+ ${staticCheck(r)}${provenance(r)}${comparison(r)}
  <div class="actions">${this.review === r ? btn("tab1", "Vedi revisione", "btn primary") : ""}${same >= 0 ? btn("skill" + same, "Apri skill", "btn") : ""}${r.delivery.published ? btn("tab3", "Distribuzione", "link") : ""}</div>${r.scores ? stats(r) : ""}</div></div></article>`;
     }
     delivery() {

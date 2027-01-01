@@ -1,0 +1,58 @@
+name: Skill checks
+on:
+  pull_request:
+    paths:
+      - 'skills/**'
+      - 'integrations/chatgpt-plugin/**'
+      - 'scripts/build_chatgpt_plugin.py'
+      - 'src/secondbrain/skill*.py'
+      - 'benchmarks/skills/**'
+      - 'tests/test_skill*.py'
+      - 'tests/test_chatgpt_plugin.py'
+      - '.github/workflows/skill-checks.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 1 * *'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Reject ambiguous packaged metadata
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checks"
+          source "$RUNNER_TEMP/checks/bin/activate"
+          python -m pip install PyYAML
+          python scripts/build_chatgpt_plugin.py "$RUNNER_TEMP/portable.zip"
+          python src/secondbrain/skill_checks.py "$RUNNER_TEMP/portable.zip"
+      - name: Inspect client compatibility without credentials
+        continue-on-error: true
+        run: |
+          python3 -m venv "$RUNNER_TEMP/evaluator"
+          source "$RUNNER_TEMP/evaluator/bin/activate"
+          python -m pip install 'skillevaluator==1.5.0'
+          python src/secondbrain/skill_checks.py "$RUNNER_TEMP/portable.zip" --binary "$VIRTUAL_ENV/bin/skillevaluator"
+      - name: Stage paired trials without credentials
+        id: stage
+        continue-on-error: true
+        run: |
+          source "$RUNNER_TEMP/evaluator/bin/activate"
+          python -m pip install 'skillevaluator[tier3]==1.5.0'
+          python benchmarks/skills/prepare.py skills "$RUNNER_TEMP/cases"
+      - name: Compare with and without each skill in Docker
+        if: steps.stage.outcome == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.MEMINI_LIVE_SKILL_BENCHMARK == 'enabled'
+        timeout-minutes: 40
+        env:
+          OPENAI_API_KEY: ${{ secrets.MEMINI_BENCHMARK_OPENAI_KEY }}
+          SKILL_EVAL_LLM_PROVIDER: openai
+        run: |
+          test -n "$OPENAI_API_KEY"
+          source "$RUNNER_TEMP/evaluator/bin/activate"
+          for skill in brain-memory brain-ideas brain-raw-intake; do
+            skillevaluator tier3 evaluate "$RUNNER_TEMP/cases/$skill" --agents codex --env-mode docker --n-attempts 1
+          done

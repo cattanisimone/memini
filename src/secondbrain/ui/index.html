@@ -2616,7 +2616,7 @@ function archLayout(){
 // Direct relationships stay visible in the inspector even when the map bundles
 // multiple operations between the same two hosts into one arrow.
 const ARCH_LINKS = [
-  ['skillSources','skillWorker','Read public indexes and pinned text'], ['bridge','skillWorker','Owner decisions, outcomes and bounded preferences'], ['skillWorker','bridge','Receipts and usage counts'],
+  ['skillSources','skillWorker','Read public indexes and pinned text'], ['bridge','skillWorker','Owner decisions, outcomes and bounded preferences'], ['skillWorker','bridge','Receipts, static checks and usage counts'],
   ['skillStore','bridge','Local catalog and client observations'],
   ['mirror','skillWorker','Read eligible episodes'], ['raw','skillWorker','Read cited spans only'],
   ['skillWorker','skillStore','After tests and policy checks'], ['skillStore','skillWorker','Compare current version'],
@@ -2724,7 +2724,7 @@ function archPeers(id){
 const monitored = id => ['ext','mail','portfolio','raw','dream','wiki','index','db','mcp','encoder'].includes(id);
 const ARCH_NODES = {
   skillSources:['Skill sources','Public catalogs','Configured public repositories and directory suggestions. Only public metadata and pinned text enter the local review. Search terms from user tasks never leave the worker.'],
-  skillWorker:['Skill Curator','Optional worker','Read-only Wiki and optional Raw evidence. The subscription model gets bounded excerpts. Compare native, imported, adapted and combined procedures against the same controls. Refresh pinned text only after policy and regression checks. Owners review version-bound changes in Skills. The worker rechecks releases. Receipts stay local.'],
+  skillWorker:['Skill Curator','Optional worker','Read-only Wiki and optional Raw evidence. The subscription model gets bounded excerpts. Compare native, imported, adapted and combined procedures against the same controls. Refresh pinned text only after policy and regression checks. Owners review version-bound changes in Skills. Optional local SkillEvaluator checks inspect the selected package before publication. Static advice does not grant publication. Receipts stay local.'],
   skillStore:['Skill catalog','Approved text','The worker prepares a local package. An independent publisher can distribute approved versions to opted-in clients. Source excerpts and evaluation traces stay outside this catalog.'],
   projectReads: ['Project access', 'Mac worker · optional', 'The worker reads local Git HEAD under an approved folder or uses a GitHub App, GitHub CLI (gh) or GitHub MCP through Claude Code or an HTTP endpoint. Remote reads send repository and file identifiers. Selected excerpts can reach the configured model. Each repository uses one route. A denial never switches accounts. Only verified revisions can be cited.'],
   docChecks: ['Document checks', 'Optional · external MCP', 'During ingestion the Mac worker discovers configured read-only tools. It can use direct MCP or Claude Code. A pinned connector limits each Claude session to one configured server. An eligible Raw reference can lead to a dated citation. No recent settings were reported. An unavailable page leaves its status unknown.'],

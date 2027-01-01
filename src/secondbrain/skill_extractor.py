@@ -9,7 +9,7 @@ import tempfile
 from datetime import datetime, timezone
 from statistics import median
 
-from . import telemetry, skill_curator, skill_sources
+from . import telemetry, skill_checks, skill_curator, skill_sources
 from .agent_capture_redaction import redact_text
 from .skill_evidence import digest, local_snapshot, sample
 
@@ -413,6 +413,13 @@ def assess(plan, rows, refs, ask, catalog, config, summary, state, previous, ind
     folder = state / "packages" / key
     atomic(folder / "SKILL.md", content)
     save(folder / "tests.json", tests)
+    finish_package(folder, summary, content, {})
+
+
+def finish_package(folder, summary, content, references):
+    binary = os.environ.get("MEMINI_SKILLEVALUATOR")
+    if binary and summary["operation"] != "retire":
+        summary["static_check"] = skill_checks.evaluate(binary, summary["name"], content, references)
     save(folder / "manifest.json", summary)
 
 

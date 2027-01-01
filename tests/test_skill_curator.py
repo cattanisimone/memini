@@ -186,3 +186,19 @@ def test_version_impact_requires_actual_comparable_observations():
     assert not worker.impact([base, dict(current, result="unknown")], {"buoy":"new"})
     assert worker.impact([base, current, current], {"buoy":"new"}) == {
         "buoy":{"cli":{"current":[1,1],"prior":[0,1]}}}
+
+
+def test_selected_bundle_static_check_is_advisory(tmp_path, monkeypatch):
+    from secondbrain import skill_checks
+    seen = []
+
+    def inspect(binary, name, text, files):
+        assert len(files) == 2 and "Check the tidal datum" in text
+        seen.append(name)
+        return {"status": "advisory"}
+
+    monkeypatch.setenv("MEMINI_SKILLEVALUATOR", "test")
+    monkeypatch.setattr(skill_checks, "evaluate", inspect)
+    row = cycle(monkeypatch, tmp_path, [fixture()])
+    assert seen == [row["name"]] and row["status"] == "ready"
+    assert row["static_check"]["status"] == "advisory"
