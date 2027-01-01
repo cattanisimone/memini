@@ -17,7 +17,10 @@ from playwright.sync_api import expect, sync_playwright
 from secondbrain.control_relational import build_map, options as relational_options
 
 
-PORT = int(os.getenv("MEMINI_BROWSER_TEST_PORT", "8765"))
+# Other local previews may already be listening on a well-known port.
+with socket.socket() as probe:
+    probe.bind(("127.0.0.1", int(os.getenv("MEMINI_BROWSER_TEST_PORT", "0"))))
+    PORT = probe.getsockname()[1]
 ORIGIN = f"http://127.0.0.1:{PORT}"
 REVISION = "ab123cd4567890ab123cd4567890ab123cd45678"
 RAW = "de456fa7890123de456fa7890123de456fa78901"
