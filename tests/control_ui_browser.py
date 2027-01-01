@@ -2,6 +2,7 @@
 
 import json
 import os
+import socket
 import struct
 import re
 import subprocess
@@ -428,7 +429,6 @@ def check_phone(browser, route_request, record_page_error):
 
 def check_standalone(browser):
     """Use a fresh OS directory, with no gateway profile or network services."""
-    import socket
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
