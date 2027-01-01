@@ -171,6 +171,8 @@ adaptations and combinations against the same unaided baseline. It tracks pinned
 sources and retains the current release when an update conflicts or fails its tests. The optional **Skills** view in the control room shows proposals, the local catalog,
 comparisons and review settings. Personal catalogs and deployment remain under instance control.
 
+[Skill checks](docs/skill-extractor.md#static-checks-and-paired-trials) report compatibility for Codex and Claude Code. The Curator can run the same offline checks on the selected candidate before publication.
+
 ## Architecture
 
 Dreamer can [assemble an event page](docs/dreamer-graph.md#event-pages)
@@ -348,6 +350,10 @@ The [GitHub Projects schema](https://docs.github.com/en/graphql/reference/projec
 The optional document reader uses Anthropic’s [Claude Agent SDK control protocol](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) to request a permission-checked tool call without a model turn. Memini selects eligible arguments from Raw. This option requires Claude Code at runtime and adds no SDK dependency.
 
 ### Personal skill curation
+
+[NVIDIA SkillEvaluator 1.5.0](https://github.com/NVIDIA/SkillEvaluator/tree/v1.5.0)
+provides the optional static checker and paired agent benchmark. Memini keeps structural
+YAML checks independent and treats predicted client behavior as advice.
 
 The [Agent Skills specification](https://agentskills.io/specification) informed the
 Curator's portable text and reference layout. The [Anthropic catalog](https://github.com/anthropics/skills)

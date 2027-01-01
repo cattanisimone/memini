@@ -17,7 +17,8 @@ from playwright.sync_api import expect, sync_playwright
 from secondbrain.control_relational import build_map, options as relational_options
 
 
-ORIGIN = "http://127.0.0.1:8765"
+PORT = int(os.getenv("MEMINI_BROWSER_TEST_PORT", "8765"))
+ORIGIN = f"http://127.0.0.1:{PORT}"
 REVISION = "ab123cd4567890ab123cd4567890ab123cd45678"
 RAW = "de456fa7890123de456fa7890123de456fa78901"
 STAMP = "2026-03-16T14:19:00Z"
@@ -587,6 +588,8 @@ def check_browser():
                          without=[6,7,6], candidate=[9,9,9]), tokens={}, passed=True,
                          violations=0, episodes=4, calls=12, raw_count=1, mode="review",
                          evidence=[{"success": True, "detail": False}], diff=["+<b>Plain text</b>"],
+                         static_check=dict(status="advisory", errors=1, warnings=2, heading=True,
+                                           clients={"codex": "loads", "claude-code": "loads"}),
                          text="Candidate")
         skill_data = dict(configured=True, week=skill_run["week"], mode="review", modes=["off","observe","review"],
                           raw=False, allowRaw=False, config="c"*64, topics=[], version="1.0.0",
@@ -695,6 +698,8 @@ def check_browser():
         expect(room.get_by_text("Alternative valutate")).to_be_visible()
         expect(room.locator(".diff")).to_contain_text("<b>Plain text</b>")
         expect(room.locator(".diff b")).to_have_count(0)
+        expect(room.get_by_text("SkillEvaluator · controllo statico")).to_be_visible()
+        expect(room.get_by_text("Titolo H1 facoltativo assente", exact=False)).to_be_visible()
         check_review_style(room)
         room.get_by_role("button", name="Approva modifica").click()
         room.get_by_role("button", name="Conferma").click()
@@ -1490,6 +1495,8 @@ def check_architecture_map(page, views):
                 expect(page.locator('#arch-inspector a[href="#skills"]')).to_be_visible()
                 expect(page.locator('#arch-inspector')).to_contain_text("Read cited spans only")
                 expect(page.locator('#arch-inspector')).to_contain_text("Read public indexes")
+                expect(page.locator('#arch-inspector')).to_contain_text("SkillEvaluator")
+                expect(page.locator('#arch-inspector')).to_contain_text("static checks and usage counts")
                 page.keyboard.press("Escape")
             if view == "Ideas":
                 diagram.locator('.arch-node[data-arg="draft"]').press("Enter")
@@ -2232,7 +2239,7 @@ if __name__ == "__main__":
         config.write_text("{}\n", encoding="utf-8")
         command = [
             sys.executable, "-m", "secondbrain.control_ui",
-            "--host", "127.0.0.1", "--port", "8765", "--config", str(config),
+            "--host", "127.0.0.1", "--port", str(PORT), "--config", str(config),
         ]
         with subprocess.Popen(command) as server:
             try:

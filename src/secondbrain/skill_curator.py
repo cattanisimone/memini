@@ -280,4 +280,4 @@ def compare(state, cfg, catalog, ask, task, plan, native, bounded, indexes, repo
             worker.atomic(folder / "references" / (h + ".md"), data)
         package_files(folder, text, report, cfg)
     worker.save(folder / "tests.json", tests)
-    worker.save(folder / "manifest.json", report)
+    worker.finish_package(folder, report, text, files)
