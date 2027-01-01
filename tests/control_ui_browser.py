@@ -2,6 +2,7 @@
 
 import json
 import os
+import socket
 import struct
 import re
 import subprocess
@@ -17,7 +18,10 @@ from playwright.sync_api import expect, sync_playwright
 from secondbrain.control_relational import build_map, options as relational_options
 
 
-PORT = int(os.getenv("MEMINI_BROWSER_TEST_PORT", "8765"))
+# Other local previews may already be listening on a well-known port.
+with socket.socket() as probe:
+    probe.bind(("127.0.0.1", int(os.getenv("MEMINI_BROWSER_TEST_PORT", "0"))))
+    PORT = probe.getsockname()[1]
 ORIGIN = f"http://127.0.0.1:{PORT}"
 REVISION = "ab123cd4567890ab123cd4567890ab123cd45678"
 RAW = "de456fa7890123de456fa7890123de456fa78901"
@@ -425,7 +429,6 @@ def check_phone(browser, route_request, record_page_error):
 
 def check_standalone(browser):
     """Use a fresh OS directory, with no gateway profile or network services."""
-    import socket
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -1049,12 +1052,18 @@ def check_browser():
         direction = page.get_by_role("group", name="Reading direction")
         direction.get_by_role("button", name="Left → right").click()
         assert extractor.bounding_box()["x"] > raw.bounding_box()["x"]
-        assert components.evaluate("""svg=>{
-            const nodes=[...svg.querySelectorAll('.arch-node-box')].map(n=>n.getBoundingClientRect())
-            const labels=[...svg.querySelectorAll('.arch-edge-label')].map(n=>n.getBoundingClientRect())
-            return labels.every(a=>nodes.every(b=>a.right+3<b.left || b.right+3<a.left ||
-                a.bottom+3<b.top || b.bottom+3<a.top))
+        collisions = components.evaluate("""svg=>{
+            const nodes = [...svg.querySelectorAll('.arch-node-box')];
+            const labels = [...svg.querySelectorAll('.arch-edge-label')];
+            return labels.flatMap(label => {
+                const a = label.getBoundingClientRect();
+                return nodes.filter(node => {
+                    const b = node.getBoundingClientRect();
+                    return !(a.right+3<b.left || b.right+3<a.left || a.bottom+3<b.top || b.bottom+3<a.top);
+                }).map(node => [label.textContent, node.parentNode.dataset.arg]);
+            });
         }""")
+        assert not collisions, collisions
         expect(projects.locator(".arch-dot")).to_have_count(0)
         direction.get_by_role("button", name="Top → bottom").click()
         views.get_by_role("button", name="Deployment").click()

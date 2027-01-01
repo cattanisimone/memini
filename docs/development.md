@@ -19,7 +19,7 @@ deno check --frozen mcp/mod.ts deploy/local/serve.ts deploy/supabase/functions/m
 
 The [CLI tests](../tests/test_cli.py) exercise the real MCP handler on loopback with synthetic stores and identities. Install a recent Node.js release to include these checks. Run `memini demo` to check a citation in a fresh Python installation.
 
-For the independent browser suite, install Playwright and its Chromium build. Keep loopback port 8765 free. The suite supplies synthetic responses. Set `CHROMIUM_PATH` to an existing Chromium executable if needed.
+For the independent browser suite, install Playwright and its Chromium build. The suite chooses a free loopback port. Set `MEMINI_BROWSER_TEST_PORT` to choose a specific free port. The suite supplies synthetic responses. Set `CHROMIUM_PATH` to an existing Chromium executable if needed.
 
 ```sh
 python -m pip install playwright
